@@ -338,7 +338,9 @@ async function strafenkasse(ansicht, geraete, jetzt, erzwingen) {
 async function main() {
   const konto = await anmelden();
   const jetzt = Date.now();
-  const testId = (process.env.TEST_TEAM || "").trim();
+  let testId = (process.env.TEST_TEAM || "").trim();
+  const ALLE = testId.toLowerCase() === "alle"; // Testnachricht an alle angemeldeten Geräte (Einrichtung prüfen)
+  if (ALLE) testId = "";
   const MONAT_TEST = process.env.MONAT_TEST === "true";
   let gesamt = 0;
   const bericht = (name, r) => { gesamt += r.n || 0; if (r.n || r.weg || r.erst) log(`${name}: ${r.n || 0} Nachricht(en)${r.weg ? `, ${r.weg} abgemeldete Geräte entfernt` : ""}${r.erst ? " (erster Lauf – nur Stand gemerkt)" : ""}`); };
@@ -352,21 +354,21 @@ async function main() {
     if (testId && plan.id !== testId) continue;
     const geraete = await liste(`hallendienst/${plan.id}/push`);
     if (!geraete.length) continue;
-    if (testId) { await test(plan.titel || "den Hallendienst", geraete, `${HD_SEITE}?plan=${plan.id}`); return; }
+    if (testId || ALLE) { await test(plan.titel || "den Hallendienst", geraete, `${HD_SEITE}?plan=${plan.id}`); if (ALLE) continue; return; }
     bericht(`Hallendienst „${plan.titel}“`, await hallendienst(plan, geraete, jetzt));
   }
   for (const team of await liste("kabine")) {
     if (testId && team.id !== testId) continue;
     const geraete = await liste(`kabine/${team.id}/push`);
     if (!geraete.length) continue;
-    if (testId) { await test(team.titel || "die Kabine", geraete, `${SEITE}?team=${team.id}`); return; }
+    if (testId || ALLE) { await test(team.titel || "die Kabine", geraete, `${SEITE}?team=${team.id}`); if (ALLE) continue; return; }
     bericht(`Kabine „${team.titel}“`, await mannschaft(team, geraete, jetzt));
   }
   for (const ansicht of await liste("strafenkasse_ansicht")) {
     if (testId && ansicht.id !== testId) continue;
     const geraete = await liste(`strafenkasse_ansicht/${ansicht.id}/push`);
     if (!geraete.length) continue;
-    if (testId && !MONAT_TEST) { await test("die Strafenkasse", geraete, `${SK_SEITE}#s=${ansicht.id}`); return; }
+    if ((testId && !MONAT_TEST) || ALLE) { await test("die Strafenkasse", geraete, `${SK_SEITE}#s=${ansicht.id}`); if (ALLE) continue; return; }
     let titel = "Strafenkasse"; try { titel = JSON.parse(ansicht.json).titel || titel; } catch {}
     bericht(`Strafenkasse „${titel}“`, await strafenkasse(ansicht, geraete, jetzt, testId && MONAT_TEST));
     if (testId) return;
@@ -376,6 +378,7 @@ async function main() {
     const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJEKT}/messages:send`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ validate_only: true, message: { token: "probe-ungueltig", webpush: { data: { titel: "x" } } } }) });
     log(r.status === 403 ? "❌ Senden über Firebase Cloud Messaging ist nicht erlaubt (Rolle „Firebase Cloud Messaging API Admin“ fehlt?)" : `✅ Firebase Cloud Messaging erreichbar und erlaubt (Antwort ${r.status} auf das Probe-Token).`);
   }
+  if (ALLE) { console.log("Test an alle Geräte fertig."); return; }
   if (testId) log(`Unter ${testId} gibt es keine angemeldeten Geräte (Mannschaft, Hallendienst-Plan oder Spieler-Ansicht).`);
   console.log(`Fertig (${konto}): ${gesamt} Nachrichten.`);
 }
