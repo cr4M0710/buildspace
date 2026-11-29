@@ -1136,7 +1136,7 @@ const App = {
       + (name ? '<b>' + esc(name) + (freigestellt(name) ? ' ' + rollenEmoji(name) : '') + '</b>' + (freigestellt(name) ? 'Freigestellt (' + esc(rollenText(name)) + ') – Dienste hier nur freiwillig. ' : '') + kommend.length + ' kommende' + (kommend.length === 1 ? 'r Dienst' : ' Dienste') + ' · ' + fmtW(meine.filter(x => istVorbei(x.d)).reduce((sum, x) => sum + eintragWert(x.e, x.d), 0)) + ' geleistet'
               : '<b>Wer bist du?</b>Name einmal festlegen – dann siehst du „Meine“ Dienste.')
       + '</div><button class="btn klein sekundaer" onclick="App.nameModal()">' + (name ? 'Ändern' : 'Festlegen') + '</button></div>'
-      + Strafen.ichHtml() + (Strafen.cfg() ? '' : Kabine.zeileHtml());
+      + Strafen.ichHtml() + (Strafen.cfg() ? '' : Kabine.zeileHtml()) + PushHd.zeileHtml();
     Strafen.knoepfe(ich);
     const heute = isoDatum(new Date());
     const heuteDienste = S.dienste.filter(d => d.datum === heute);
@@ -2818,6 +2818,102 @@ function oeffneModal(html) {
 }
 function schliesseModal() { const m = $('#modal-bg'); if (m) m.remove(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') schliesseModal(); });
+
+// ---------------- Push: Gerät anmelden (gleich in Kabine, Hallendienst, Strafenkasse) ----------------
+// Liegt die App eingebettet in einer anderen (gleiche Website), nutzt sie deren Service Worker und
+// Erlaubnis – auf dem iPhone kann nur die App auf dem Home-Bildschirm Benachrichtigungen empfangen.
+const PushGeraet = {
+  fenster() { try { if (window.top !== window && window.top.location.origin === location.origin) return window.top; } catch (e) {} return window; },
+  istIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); },
+  standalone() { const w = this.fenster(); return !!(w.navigator.standalone || (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches)); },
+  unterstuetzt() { const w = this.fenster(); return 'serviceWorker' in w.navigator && 'PushManager' in w && 'Notification' in w; },
+  erlaubnis() { const w = this.fenster(); return w.Notification ? w.Notification.permission : 'denied'; },
+  // Muss direkt im Tipp aufgerufen werden (iOS)
+  anfragen() { const w = this.fenster(); return w.Notification.permission === 'granted' ? Promise.resolve('granted') : w.Notification.requestPermission(); },
+  async registrierung() {
+    const w = this.fenster();
+    if (w !== window) { const r = await w.navigator.serviceWorker.getRegistration(); if (r) { await w.navigator.serviceWorker.ready; return r; } }
+    const r = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; return r;
+  },
+  async token(skriptLaden) {
+    if (!firebase.messaging) await skriptLaden((window.KB_FIREBASE_BASIS || 'https://www.gstatic.com/firebasejs/10.13.2/') + 'firebase-messaging-compat.js');
+    const reg = await this.registrierung();
+    const token = await firebase.messaging().getToken({ serviceWorkerRegistration: reg });
+    if (!token) throw new Error('Kein Token erhalten');
+    return { token, reg };
+  },
+  async id(token) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+  },
+  plattform() { return (this.istIOS() ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'web') + (this.standalone() ? '-app' : ''); },
+  iosHinweis(app) {
+    return '<div style="background:rgba(217,119,6,.13);border-radius:12px;padding:11px 13px;font-size:.86rem;line-height:1.45;margin-top:10px">Auf iPhone und iPad gehen Benachrichtigungen nur, wenn die ' + app + ' als App auf dem Home-Bildschirm liegt:<br><b>1.</b> In Safari unten auf <b>Teilen</b> (□↑) tippen<br><b>2.</b> <b>Zum Home-Bildschirm</b> wählen<br><b>3.</b> Die App dort öffnen und hier „Einschalten“ tippen.<br><small>(iOS 16.4 oder neuer)</small></div>';
+  },
+  brauchtHomeBildschirm() { return this.istIOS() && !this.standalone(); },
+  blockiertHinweis() { return '<div style="background:rgba(217,119,6,.13);border-radius:12px;padding:11px 13px;font-size:.86rem;line-height:1.45;margin-top:10px">Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen des Geräts (iPhone: Einstellungen › Mitteilungen) und versuche es dann erneut.</div>'; },
+  testZeigen(reg, text) { try { reg.showNotification('🔔 ' + text, { body: 'Benachrichtigungen sind an ✓', icon: 'icon-192.png', tag: 'test' }); } catch (e) {} },
+};
+
+// ---------------- Push-Benachrichtigungen (Hallendienst) ----------------
+// Token in hallendienst/{plan}/push/{id}; verschickt von der GitHub Action „Benachrichtigungen“ (tools/push-senden.mjs).
+const PushHd = {
+  ARTEN: [['erinnerung', '🧹 Erinnerung an deinen Dienst', 'am Abend vorher'], ['neu', '🆕 Neue Dienste', ''], ['offen', '⚠️ Noch freie Plätze', 'bis 2 Tage vor einem Dienst'], ['tausch', '🔁 Tausch gesucht', 'wenn jemand Ersatz sucht']],
+  key() { return 'hd-push-' + S.planId; },
+  stand() { return LS.get(this.key(), null); },
+  zeileHtml() {
+    if (!meinName()) return '';
+    const st = this.stand(), an = st && PushGeraet.erlaubnis() === 'granted';
+    return '<div style="border-top:1px solid var(--rand);margin-top:12px;padding-top:10px;display:flex;align-items:center;gap:10px"><div style="flex:1;font-size:.9rem;line-height:1.4">🔔 <b>Benachrichtigungen</b><br><span style="color:var(--muted);font-size:.8rem">' + (an ? 'An auf diesem Gerät' : 'Erinnerung an deinen Dienst, freie Plätze, Tausch') + '</span></div><button class="btn klein sekundaer" onclick="PushHd.modal()">' + (an ? 'Ändern' : 'Einschalten') + '</button></div>';
+  },
+  modal() {
+    const name = meinName();
+    if (!name) { App.nameModal(); return; }
+    const st = this.stand();
+    let h = '<h3>🔔 Benachrichtigungen</h3>';
+    if (PushGeraet.brauchtHomeBildschirm()) { oeffneModal(h + PushGeraet.iosHinweis(HD_EMBED ? 'App' : 'Hallendienst-App') + '<div class="knoepfe"><button class="btn" data-zu>Verstanden</button></div>'); return; }
+    if (!PushGeraet.unterstuetzt()) { oeffneModal(h + '<div class="unter">Dieser Browser kann keine Benachrichtigungen empfangen.</div><div class="knoepfe"><button class="btn" data-zu>OK</button></div>'); return; }
+    const arten = Object.assign({ erinnerung: true, neu: true, offen: true, tausch: true }, (st && st.arten) || {});
+    h += '<div class="unter">Für <b>' + esc(name) + '</b> auf diesem Gerät. Die Nachrichten kommen mit bis zu 15 Minuten Verzögerung.</div>';
+    if (PushGeraet.erlaubnis() === 'denied') h += PushGeraet.blockiertHinweis();
+    h += '<div style="margin-top:8px">' + this.ARTEN.map(([k, n, u]) => '<label style="display:flex;gap:10px;align-items:center;padding:8px 0;font-size:.92rem;cursor:pointer"><input type="checkbox" data-art="' + k + '"' + (arten[k] ? ' checked' : '') + ' style="width:21px;height:21px;accent-color:var(--rot);flex-shrink:0"><span>' + n + (u ? '<br><small style="color:var(--muted)">' + u + '</small>' : '') + '</span></label>').join('') + '</div>';
+    h += '<div class="knoepfe">' + (st ? '<button class="btn sekundaer" id="pu-aus">Ausschalten</button><button class="btn" id="pu-an">Speichern</button>' : '<button class="btn sekundaer" data-zu>Abbrechen</button><button class="btn" id="pu-an">Einschalten</button>') + '</div>';
+    const m = oeffneModal(h);
+    m.querySelector('#pu-an').onclick = () => {
+      const wahl = {}; m.querySelectorAll('[data-art]').forEach(c => { wahl[c.dataset.art] = c.checked; });
+      const p = PushGeraet.anfragen();
+      m.querySelector('#pu-an').disabled = true;
+      p.then(erg => this.einschalten(erg, wahl, name, m)).catch(e => { m.querySelector('#pu-an').disabled = false; toast('Fehler: ' + (e && e.message || e), 7000); });
+    };
+    const aus = m.querySelector('#pu-aus'); if (aus) aus.onclick = () => this.ausschalten();
+  },
+  async einschalten(erlaubnis, arten, name, m) {
+    if (erlaubnis !== 'granted') { toast('Ohne deine Erlaubnis geht es nicht – du kannst sie in den Einstellungen des Geräts erteilen.', 7000); schliesseModal(); return; }
+    toast('Einen Moment …');
+    try {
+      const u = await Fb.sicherAngemeldet();
+      const { token, reg } = await PushGeraet.token(src => Fb._skript(src));
+      const id = await PushGeraet.id(token);
+      const alt = this.stand();
+      await Fb.planRef().collection('push').doc(id).set({ token, name: name.slice(0, 40), arten, plattform: PushGeraet.plattform(), uid: (u && u.uid) || Fb.auth.currentUser.uid, at: Fb.jetzt() });
+      if (alt && alt.id && alt.id !== id) Fb.planRef().collection('push').doc(alt.id).delete().catch(() => {});
+      LS.set(this.key(), { id, name, arten });
+      schliesseModal();
+      if (!alt) PushGeraet.testZeigen(reg, 'Hallendienst');
+      toast(alt ? 'Gespeichert.' : 'Benachrichtigungen sind an. 🔔');
+      App.renderAlles();
+    } catch (e) {
+      console.warn('Push', e);
+      toast('Benachrichtigungen konnten nicht eingeschaltet werden' + (e && (e.code || e.message) ? ' (' + (e.code || e.message) + ')' : '') + '.', 9000);
+      const b = m.querySelector('#pu-an'); if (b) b.disabled = false;
+    }
+  },
+  async ausschalten() {
+    const st = this.stand();
+    try { if (st && st.id) { await Fb.sicherAngemeldet(); await Fb.planRef().collection('push').doc(st.id).delete().catch(() => {}); } } catch (e) {}
+    LS.del(this.key()); schliesseModal(); toast('Benachrichtigungen sind aus.'); App.renderAlles();
+  },
+};
 
 App.start();
 </script>

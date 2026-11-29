@@ -1,7 +1,7 @@
 /* Service Worker – Hallendienst HSG Wettenberg
    Strategie: network-first für gleiche Herkunft (immer aktuell online, offline aus Cache).
    Fremd-Herkunft (z. B. Firebase) wird nicht angefasst. */
-const CACHE = 'hallendienst-v10';
+const CACHE = 'hallendienst-v11';
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 
@@ -34,5 +34,29 @@ self.addEventListener('fetch', event => {
       }
       throw err;
     }
+  })());
+});
+
+// ---------- Push-Benachrichtigungen (Firebase Cloud Messaging, versendet von tools/push-senden.mjs) ----------
+// Gleich in Kabine, Hallendienst und Strafenkasse: eingebettete Apps nutzen den Service Worker der äußeren App.
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { data: { text: event.data ? event.data.text() : '' } }; }
+  const daten = d.data || {}, n = d.notification || {};
+  const titel = daten.titel || n.title || 'HSG Wettenberg';
+  const opt = { body: daten.text || n.body || '', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: daten.url || './' } };
+  if (daten.tag) opt.tag = daten.tag;
+  event.waitUntil(self.registration.showNotification(titel, opt));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const basis = new URL('./', self.location.href).href;
+  const ziel = new URL((event.notification.data && event.notification.data.url) || './', self.location.href).href;
+  event.waitUntil((async () => {
+    const fenster = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const c = fenster.find(f => f.url.startsWith(basis)) || fenster[0];
+    if (c && 'focus' in c) { await c.focus(); if (!('navigate' in c)) return; try { await c.navigate(ziel); return; } catch (e) {} }
+    await self.clients.openWindow(ziel);
   })());
 });
