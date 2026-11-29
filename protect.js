@@ -1891,7 +1891,9 @@
            Unterrichts-Tools: dort kein „Für Lernende freigeben“, kein QR-Aushang, keine
            Bewertung, keine Bestenliste und kein Zurück-Link. Impressum/Datenschutz verlinkt
            jede Handball-App selbst ganz unten in ihren Einstellungen. */
-        const schlicht = cat === "handball";
+        /* data-schlicht="1": eigenständige Apps außerhalb von Handball (z. B. Hitwerk) –
+           ebenfalls ohne QR-Aushang, Freigabe, Bewertung, Bestenliste und Zurück-Link. */
+        const schlicht = cat === "handball" || !!(scriptTag && scriptTag.dataset && scriptTag.dataset.schlicht === "1");
         if (!schlicht) addShareButton(cat);
         if (!isHomeApp_() && !schlicht) { addBackLink(); addPosterButton(); }
         if (!schlicht) { initFeedbackWidget(cat); initHighscoreWidget(); }
