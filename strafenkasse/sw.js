@@ -1,7 +1,7 @@
 /* Service Worker – Strafenkasse HSG Wettenberg (alle Mannschaften)
    Strategie: network-first für gleiche Herkunft (immer aktuell online, offline aus Cache).
    Fremd-Herkunft (z. B. Supabase-API) wird nicht angefasst. */
-const CACHE = 'strafenkasse-v15';
+const CACHE = 'strafenkasse-v16';
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 
@@ -21,7 +21,8 @@ self.addEventListener('fetch', event => {
 
   event.respondWith((async () => {
     try {
-      const net = await fetch(req, req.mode === 'navigate' ? undefined : { cache: 'no-cache' });
+      // Seiten immer frisch vom Server holen (sonst liefert der Browser-Cache bis zu 10 Min. die alte Version)
+      const net = await (req.mode === 'navigate' ? fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(req, { cache: 'no-cache' }));
       const cache = await caches.open(CACHE);
       cache.put(req, net.clone());
       return net;
