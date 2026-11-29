@@ -156,6 +156,15 @@ video.scan{width:100%;max-width:480px;border-radius:18px;background:#000;display
 body:has(#protect-back-link) header.top .in{padding-left:64px}
 @media(min-width:521px){body:has(#protect-back-link) header.top .in{padding-left:140px}}
 .bar .chk.btn{white-space:normal;text-align:left;line-height:1.2;max-width:100%}
+
+#yearchip{position:fixed;right:12px;top:calc(64px + var(--safe-t));z-index:40;width:min(320px,calc(100vw - 24px));background:rgba(21,21,29,.96);border:1px solid var(--line);border-radius:16px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.45);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#yearchip .yc-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+#yearchip .yc-t{flex:1;font-size:.82rem;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#yearchip .btn.sm{min-height:32px;padding:5px 10px}
+#yearchip .yc-cur{font-size:.72rem;color:var(--mut);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#yearchip.yc-mini{width:auto;right:12px;top:calc(66px + var(--safe-t));padding:0;border-radius:999px;z-index:25}
+#yearchip.yc-mini button{border:0;background:transparent;color:var(--txt);font:inherit;font-size:.8rem;font-weight:700;padding:8px 12px;display:flex;align-items:center;gap:6px;cursor:pointer;min-height:36px;white-space:nowrap}
+#yearchip.yc-mini .eq{height:12px}#yearchip.yc-mini .eq i{width:3px}
 </style>
 </head>
 <body>
@@ -3770,7 +3779,7 @@ var qrcode = function() {
     toast(fresh.length + ' Karten importiert' + (dup ? ' (' + dup + ' doppelte übersprungen)' : ''));
     render();
     if (fresh.length) {
-      modal('<h2>' + fresh.length + ' Karten importiert</h2><p>Spotify liefert oft das Jahr eines <b>Remasters oder Samplers</b> statt des Originals. Soll Hitwerk die Originaljahre über die freie Musikdatenbank MusicBrainz prüfen? Das dauert etwa 1 Sekunde pro Song.</p><div class="row"><button class="btn pri" id="cy-go">Jetzt prüfen</button><button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Später</button></div>', m => { $('#cy-go', m).onclick = () => { closeModal(); checkYears(d, fresh.map(c => c.id)); }; });
+      modal('<h2>' + fresh.length + ' Karten importiert</h2><p>Spotify liefert oft das Jahr eines <b>Remasters oder Samplers</b> statt des Originals. Soll Hitwerk die Originaljahre über die freie Musikdatenbank MusicBrainz prüfen? Das dauert etwa 1 Sekunde pro Song und läuft im Hintergrund – du kannst währenddessen weiterarbeiten oder spielen.</p><div class="row"><button class="btn pri" id="cy-go">Jetzt prüfen</button><button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Später</button></div>', m => { $('#cy-go', m).onclick = () => { closeModal(); checkYears(d, fresh.map(c => c.id)); }; });
     }
   }
   function foreignHelp(name, spotifyMade) {
@@ -3780,25 +3789,64 @@ var qrcode = function() {
     modal('<h2>Spotify verbinden</h2><p>' + esc(msg) + '</p>' + (S.clientId() ? '<button class="btn grn" data-act="spLogin">Mit Spotify anmelden</button>' : '<p class="mut small">Dafür braucht Hitwerk einmalig eine eigene Spotify-Client-ID (kostenlos, 2 Minuten).</p><a class="btn pri" href="#/settings" onclick="this.closest(\'.modal\').remove()">Zur Einrichtung</a>') + ' <button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Abbrechen</button>');
   }
   ACT.checkYears = (el) => checkYears(deckById(el.dataset.id));
-  async function checkYears(d, ids) {
-    const list = d.cards.filter(c => !ids || ids.includes(c.id));
-    if (!list.length) return;
-    let stop = false, changed = 0, done = 0;
-    const m = modal('<h2>Originaljahre prüfen</h2><div class="progress"><i id="cy-bar"></i></div><p class="small mut" id="cy-txt">Starte…</p><button class="btn ghost" id="cy-stop">Abbrechen</button>');
-    $('#cy-stop', m).onclick = () => { stop = true; };
-    for (const c of list) {
-      if (stop || !document.body.contains(m)) break;
-      $('#cy-txt', m).textContent = (done + 1) + ' / ' + list.length + ': ' + c.artist + ' – ' + c.title;
-      try {
-        const y = await S.originalYear(c);
-        if (y && (!c.year || y < c.year)) { if (!c.spYear) c.spYear = c.year; c.year = y; c.yearChanged = true; c.yearOk = false; changed++; }
-      } catch (e) { console.warn(e); }
-      done++; $('#cy-bar', m).style.width = Math.round(done / list.length * 100) + '%';
-      if (done % 5 === 0) saveDecks();
-    }
-    saveDecks(); closeModal(); render();
-    toast(done + ' geprüft · ' + changed + ' Jahr(e) korrigiert');
+  // ---- Originaljahre im Hintergrund prüfen (Warteschlange, übersteht Neuladen) ----
+  const yj = { running: false, paused: false, done: 0, changed: 0, total: 0, cur: '' };
+  (function () { const st = store.get('hw.yearJob', null); if (st) { yj.done = st.done || 0; yj.changed = st.changed || 0; yj.total = st.total || 0; } })();
+  const yq = () => store.get('hw.yearQueue', []);
+  function yqSave(q) { store.set('hw.yearQueue', q); store.set('hw.yearJob', { done: yj.done, changed: yj.changed, total: yj.total }); }
+  function checkYears(d, ids) {
+    const q = yq();
+    if (!q.length) { yj.done = 0; yj.changed = 0; yj.total = 0; }
+    const have = new Set(q.map(x => x.d + '|' + x.c));
+    let added = 0;
+    d.cards.filter(c => !ids || ids.includes(c.id)).forEach(c => { if (!have.has(d.id + '|' + c.id)) { q.push({ d: d.id, c: c.id }); added++; } });
+    yj.total += added; yqSave(q);
+    if (!added) return toast('Diese Karten werden schon geprüft.');
+    toast('Originaljahre werden im Hintergrund geprüft – du kannst weiterarbeiten.');
+    yj.paused = false; runYears();
   }
+  async function runYears() {
+    if (yj.running) return; yj.running = true; yearChip();
+    try {
+      while (!yj.paused) {
+        const q = yq(); if (!q.length) break;
+        const job = q[0]; const d = deckById(job.d); const c = d && d.cards.find(x => x.id === job.c);
+        if (c) {
+          yj.cur = c.artist + ' – ' + c.title; yearChip();
+          try {
+            const y = await S.originalYear(c);
+            if (y && (!c.year || y < c.year)) { if (!c.spYear) c.spYear = c.year; c.year = y; c.yearChanged = true; c.yearOk = false; yj.changed++; }
+          } catch (e) { console.warn(e); if (!navigator.onLine) { yj.paused = true; toast('Keine Internetverbindung – Prüfung pausiert.', true); break; } }
+          saveDecks();
+        }
+        const q2 = yq(); if (q2.length && q2[0].d === job.d && q2[0].c === job.c) q2.shift();
+        yj.done++; yqSave(q2); yearChip();
+        const r = route(); if (r.v === 'deck' && r.args[0] === job.d && !$('.modal')) { const l = $('#card-list'); if (l && d) l.innerHTML = cardRows(d); }
+      }
+    } finally {
+      yj.running = false;
+      if (!yq().length && yj.total) {
+        toast('Originaljahre fertig: ' + yj.done + ' geprüft · ' + yj.changed + ' korrigiert');
+        const r = route(); if (r.v === 'deck' && !$('.modal')) { const y = scrollY; render(); scrollTo(0, y); }
+        yj.done = yj.changed = yj.total = 0; store.del('hw.yearJob');
+      }
+      yearChip();
+    }
+  }
+  function yearChip() {
+    let el = $('#yearchip'); const q = yq();
+    if (!q.length && !yj.running) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.id = 'yearchip'; document.body.appendChild(el); }
+    const pct = yj.total ? Math.round(yj.done / yj.total * 100) : 0;
+    el.className = yj.open ? 'yc-open' : 'yc-mini';
+    if (!yj.open) { el.innerHTML = '<button data-act="yearOpen" aria-label="Originaljahr-Prüfung anzeigen">' + (yj.paused ? '⏸' : '<span class="eq"><i></i><i></i><i></i><i></i></span>') + ' Jahre ' + yj.done + '/' + yj.total + '</button>'; return; }
+    el.innerHTML = '<div class="yc-row"><span class="yc-t">' + (yj.paused ? '⏸ Jahre-Prüfung pausiert' : '<span class="eq"><i></i><i></i><i></i><i></i></span> Originaljahre') + ' <b>' + yj.done + '/' + yj.total + '</b>' + (yj.changed ? ' · ' + yj.changed + ' korrigiert' : '') + '</span>' +
+      '<button class="btn sm ghost" data-act="yearOpen" aria-label="Einklappen">▴</button><button class="btn sm ghost" data-act="yearPause">' + (yj.paused ? 'Weiter' : 'Pause') + '</button><button class="btn sm ghost" data-act="yearStop" aria-label="Prüfung abbrechen">✕</button></div>' +
+      '<div class="progress"><i style="width:' + pct + '%"></i></div>' + (yj.cur && !yj.paused ? '<div class="yc-cur">' + esc(yj.cur) + '</div>' : '');
+  }
+  ACT.yearOpen = () => { yj.open = !yj.open; yearChip(); };
+  ACT.yearPause = () => { yj.paused = !yj.paused; if (!yj.paused) runYears(); yearChip(); };
+  ACT.yearStop = () => { yj.paused = true; store.set('hw.yearQueue', []); toast('Prüfung beendet: ' + yj.done + ' geprüft · ' + yj.changed + ' korrigiert'); yj.done = yj.changed = yj.total = 0; store.del('hw.yearJob'); yj.cur = ''; yearChip(); setTimeout(() => { yj.paused = false; }, 1500); };
   ACT.fillLinks = async (el) => {
     const d = deckById(el.dataset.id);
     if (!S.loggedIn()) return spotifyNeeded('Zum Ergänzen der Spotify-Links muss Hitwerk mit Spotify verbunden sein.');
@@ -4302,8 +4350,9 @@ var qrcode = function() {
       }
     } catch (e) { toast('Spotify-Anmeldung fehlgeschlagen: ' + e.message, true); }
     render();
+    if (yq().length) { yj.paused = false; runYears(); }
   }
-  window.__hw = { net, setup, decks: () => decks, render, store, E };
+  window.__hw = { yj, net, setup, decks: () => decks, render, store, E };
   boot();
 })();
 </script>
