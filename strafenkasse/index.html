@@ -3728,17 +3728,20 @@ const PushGeraet = {
   erlaubnis() { const w = this.fenster(); return w.Notification ? w.Notification.permission : 'denied'; },
   // Muss direkt im Tipp aufgerufen werden (iOS)
   anfragen() { const w = this.fenster(); return w.Notification.permission === 'granted' ? Promise.resolve('granted') : w.Notification.requestPermission(); },
-  async registrierung() {
-    const w = this.fenster();
-    if (w !== window) { const r = await w.navigator.serviceWorker.getRegistration(); if (r) { await w.navigator.serviceWorker.ready; return r; } }
-    const r = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; return r;
-  },
   // Eigene Firebase-App „push“: Messaging braucht appId und messagingSenderId, die die Apps sonst nicht laden
   KONFIG: { apiKey: 'AIzaSyAt35KpU63iGk8UAX5X4T5Vj18zPf_JUus', authDomain: 'kanban-board-281da.firebaseapp.com', projectId: 'kanban-board-281da', messagingSenderId: '210909884248', appId: '1:210909884248:web:10ffacb3a74f7b3c887f2d' },
+  // Holt das Geräte-Token. Eingebettet läuft alles im Fenster der äußeren App (deren Service Worker,
+  // deren Firebase), weil Firebase die Registrierung nur aus dem eigenen Fenster akzeptiert.
   async token(skriptLaden) {
-    if (!firebase.messaging) await skriptLaden((window.KB_FIREBASE_BASIS || 'https://www.gstatic.com/firebasejs/10.13.2/') + 'firebase-messaging-compat.js');
-    const reg = await this.registrierung();
-    const app = firebase.apps.find(a => a.name === 'push') || firebase.initializeApp(this.KONFIG, 'push');
+    const basis = window.KB_FIREBASE_BASIS || 'https://www.gstatic.com/firebasejs/10.13.2/';
+    const w = this.fenster();
+    let reg = null, R = window;
+    if (w !== window) { try { reg = await w.navigator.serviceWorker.getRegistration(); if (reg) { await w.navigator.serviceWorker.ready; R = w; } } catch (e) { reg = null; } }
+    if (!reg) { reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; }
+    const laden = src => R === window ? skriptLaden(src) : new Promise((res, rej) => { const s = R.document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; R.document.head.appendChild(s); });
+    if (!R.firebase) await laden(basis + 'firebase-app-compat.js');
+    if (!R.firebase.messaging) await laden(basis + 'firebase-messaging-compat.js');
+    const app = R.firebase.apps.find(a => a.name === 'push') || R.firebase.initializeApp(this.KONFIG, 'push');
     const token = await app.messaging().getToken({ serviceWorkerRegistration: reg });
     if (!token) throw new Error('Kein Token erhalten');
     return { token, reg };
