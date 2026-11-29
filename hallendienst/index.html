@@ -172,17 +172,16 @@
   .slot.tausch::after { content: ' ⇄'; color: var(--gelb); }
   .slot.zu { opacity: .5; cursor: default; }
   .vergangen { opacity: .62; }
-  /* Dienste auf-/zuklappen (Standard: zu) */
-  .dienst .d-kopf { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .dienst .d-inhalt { display: none; }
-  .dienst.offen .d-inhalt { display: block; }
-  .d-pfeil { color: var(--muted); font-size: 1.1rem; width: 18px; text-align: center; flex-shrink: 0; transition: transform .18s; }
-  .dienst.offen .d-pfeil { transform: rotate(90deg); }
-  .d-namen { color: var(--text) !important; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .dienst.offen .d-namen { display: none !important; }
-  .dienst.hat-mein .d-ico { box-shadow: 0 0 0 2px var(--gruen); }
-  .tag-kopf { cursor: pointer; }
-  .tag-kopf .alle { font-size: .72rem; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  /* Spieltage auf-/zuklappen (Standard: zu) */
+  .tag-kopf { cursor: pointer; -webkit-tap-highlight-color: transparent; align-items: center; }
+  .tag:not(.offen) .tag-kopf { border-bottom: 0; }
+  .tag .tag-inhalt { display: none; }
+  .tag.offen .tag-inhalt { display: block; }
+  .tag-pfeil { color: var(--muted); font-size: 1.15rem; width: 16px; text-align: center; flex-shrink: 0; transition: transform .18s; align-self: center; }
+  .tag.offen .tag-pfeil { transform: rotate(90deg); }
+  .tag-kopf .tk-txt { flex: 1; min-width: 0; }
+  .tag-kopf .tk-txt small { display: block; font-size: .76rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
+  .tag-kopf .tk-txt small .mein { color: var(--gruen); font-weight: 800; }
 
   /* ---------- Übersicht/Statistik ---------- */
   .kennzahlen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; margin-bottom: 6px; }
@@ -781,7 +780,7 @@ const Fb = {
 
 // ---------------- Zustand ----------------
 const S = {
-  offeneDienste: new Set(), // aufgeklappte Dienste (Standard: alle zu)
+  offeneTage: new Set(), // aufgeklappte Spieltage (Standard: alle zu)
   planId: null, plan: null, dienste: [], eintraege: [], admin: null,
   istAdmin: false, istBesitzer: false,
   tab: 'dienste', filter: LS.get(K.filter, 'alle'), vergangene: false, uebZeitraum: 'kommend',
@@ -1177,16 +1176,20 @@ const App = {
       const tag = ausDatum(datum, '12:00');
       const freiSum = S.dienste.filter(d => d.datum === datum).reduce((s, d) => s + frei(d), 0);
       const vorbei = ds.every(istVorbei);
-      html += '<div class="tag' + (vorbei ? ' vergangen' : '') + '"><div class="tag-kopf"><span class="datum">' + esc(tagLang(tag)) + '</span><span class="rel">' + esc(relativ(tag)) + '</span>'
-        + '<span class="frei-sum' + (freiSum ? '' : ' ok') + '">' + (freiSum ? freiSum + ' frei' : '✓ voll') + '</span>'
-        + '<span class="alle" data-alle="' + esc(datum) + '">' + (ds.every(d => S.offeneDienste.has(d.id)) ? 'alle zu ▴' : 'alle auf ▾') + '</span></div>';
+      const offen = S.offeneTage.has(datum);
+      const mitMir = ds.some(d => eintraegeVon(d.id).some(istMein));
+      const spiele = [...new Set(ds.map(d => d.gruppe).filter(Boolean))];
+      html += '<div class="tag' + (vorbei ? ' vergangen' : '') + (offen ? ' offen' : '') + '" data-tag="' + esc(datum) + '"><div class="tag-kopf" role="button" aria-expanded="' + offen + '">'
+        + '<span class="tag-pfeil">›</span><div class="tk-txt"><span class="datum">' + esc(tagLang(tag)) + '</span> <span class="rel">' + esc(relativ(tag)) + '</span>'
+        + '<small>' + ds.length + (ds.length === 1 ? ' Dienst' : ' Dienste') + (spiele.length ? ' · ' + spiele.length + (spiele.length === 1 ? ' Spiel' : ' Spiele') : '') + (mitMir ? ' · <span class="mein">✓ du bist dabei</span>' : '') + '</small></div>'
+        + '<span class="frei-sum' + (freiSum ? '' : ' ok') + '">' + (freiSum ? freiSum + ' frei' : '✓ voll') + '</span></div><div class="tag-inhalt">';
       let gruppe = null;
       ds.forEach(d => {
         if ((d.gruppe || '') !== gruppe) { gruppe = d.gruppe || ''; if (gruppe) html += '<div class="gruppe">' + esc(gruppe) + '</div>'; }
         html += this.dienstHtml(d);
       });
       if (S.istAdmin) html += '<div style="padding:4px 14px 12px"><button class="btn klein sekundaer" data-plus="' + esc(datum) + '">+ Weiteres Spiel / Dienst an diesem Tag</button></div>';
-      html += '</div>';
+      html += '</div></div>';
     }
     $('#dienst-liste').innerHTML = html;
     $('#plan-hinweis').querySelectorAll('[data-ab]').forEach(b => b.onclick = () => this.abgleichAktion(b.dataset.ab, b.dataset.q));
@@ -1196,25 +1199,15 @@ const App = {
       const [id, platz, eid] = b.dataset.slot.split('|');
       if (eid) this.eintragModal(eid); else this.eintragenModal(id, +platz);
     });
-    $('#dienst-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = ev => { ev.stopPropagation(); this.dienstModal(dienstById(b.dataset.edit)); });
-    // Auf-/Zuklappen ohne neu zu zeichnen (Zustand bleibt bei Live-Updates erhalten)
-    $('#dienst-liste').querySelectorAll('.dienst .d-kopf').forEach(k => k.onclick = () => {
-      const el = k.parentElement, id = el.dataset.d, auf = !el.classList.contains('offen');
-      el.classList.toggle('offen', auf); k.setAttribute('aria-expanded', auf);
-      if (auf) S.offeneDienste.add(id); else S.offeneDienste.delete(id);
-      this.alleKnopfAktualisieren(el.closest('.tag'));
-    });
+    $('#dienst-liste').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => this.dienstModal(dienstById(b.dataset.edit)));
+    // Spieltage auf-/zuklappen ohne neu zu zeichnen (Zustand bleibt bei Live-Updates erhalten)
     $('#dienst-liste').querySelectorAll('.tag-kopf').forEach(k => k.onclick = () => {
-      const tag = k.closest('.tag'), ds = [...tag.querySelectorAll('.dienst')];
-      const auf = ds.some(el => !el.classList.contains('offen'));
-      ds.forEach(el => { el.classList.toggle('offen', auf); el.querySelector('.d-kopf').setAttribute('aria-expanded', auf); if (auf) S.offeneDienste.add(el.dataset.d); else S.offeneDienste.delete(el.dataset.d); });
-      this.alleKnopfAktualisieren(tag);
+      const tag = k.parentElement, auf = !tag.classList.contains('offen');
+      tag.classList.toggle('offen', auf); k.setAttribute('aria-expanded', auf);
+      if (auf) S.offeneTage.add(tag.dataset.tag); else S.offeneTage.delete(tag.dataset.tag);
     });
   },
-  alleKnopfAktualisieren(tag) {
-    const a = tag && tag.querySelector('[data-alle]'); if (!a) return;
-    a.textContent = [...tag.querySelectorAll('.dienst')].every(el => el.classList.contains('offen')) ? 'alle zu ▴' : 'alle auf ▾';
-  },
+
   dienstHtml(d) {
     const art = ARTEN[d.art] || ARTEN.sonstiges;
     const es = eintraegeVon(d.id);
@@ -1226,13 +1219,9 @@ const App = {
       if (e) slots += '<button class="slot' + (istMein(e) ? ' mein' : '') + (e.tausch ? ' tausch' : '') + '" data-slot="' + esc(d.id) + '|' + i + '|' + esc(e.id) + '"' + (freigestellt(e.name) ? ' title="' + esc(rollenText(e.name)) + ' – freiwillig übernommen"' : '') + '>' + esc(e.name) + (freigestellt(e.name) ? ' ' + rollenEmoji(e.name) : '') + (typeof e.wert === 'number' && e.wert !== dienstWert(d) ? ' · ' + fmtW(e.wert) + '×' : '') + '</button>';
       else if (i < d.plaetze) slots += zu ? '<span class="slot frei zu">' + (vorbei ? 'nicht besetzt' : 'frei') + '</span>' : '<button class="slot frei" data-slot="' + esc(d.id) + '|' + i + '|">' + (vorbei ? '+ Nachtragen' : '+ Eintragen') + '</button>';
     }
-    // Zugeklappt: Kopf + eingetragene Namen; aufgeklappt: Aufgabe und die Felder zum Eintragen
-    const namen = es.slice().sort((a, b) => a.platz - b.platz).map(e => e.name);
-    const offen = S.offeneDienste.has(d.id);
-    return '<div class="dienst' + (vorbei ? ' vergangen' : '') + (offen ? ' offen' : '') + (es.some(istMein) ? ' hat-mein' : '') + '" data-d="' + esc(d.id) + '">'
-      + '<div class="d-kopf" role="button" aria-expanded="' + offen + '"><span class="d-pfeil">›</span><div class="d-ico">' + art.e + '</div><div class="d-txt"><b>' + esc(d.titel) + '</b><small>'
-      + esc(zeitText(d)) + (d.ort ? ' · ' + esc(d.ort) : '') + (dienstWert(d) !== 1 ? ' · zählt ' + fmtW(dienstWert(d)) + '×' : '') + '</small>'
-      + (namen.length ? '<small class="d-namen">👤 ' + namen.map(esc).join(', ') + '</small>' : '') + '</div>'
+    return '<div class="dienst' + (vorbei ? ' vergangen' : '') + '" data-d="' + esc(d.id) + '">'
+      + '<div class="d-kopf"><div class="d-ico">' + art.e + '</div><div class="d-txt"><b>' + esc(d.titel) + '</b><small>'
+      + esc(zeitText(d)) + (d.ort ? ' · ' + esc(d.ort) : '') + (dienstWert(d) !== 1 ? ' · zählt ' + fmtW(dienstWert(d)) + '×' : '') + '</small></div>'
       + '<span class="d-frei' + (f ? '' : ' ok') + '">' + (f ? f + ' frei' : '✓') + '</span>'
       + (S.istAdmin ? '<button class="d-mehr" data-edit="' + esc(d.id) + '" title="Bearbeiten">⋯</button>' : '') + '</div>'
       + '<div class="d-inhalt">' + aufgabeHtml(d.notiz)
