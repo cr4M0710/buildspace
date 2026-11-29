@@ -371,6 +371,11 @@ async function main() {
     bericht(`Strafenkasse „${titel}“`, await strafenkasse(ansicht, geraete, jetzt, testId && MONAT_TEST));
     if (testId) return;
   }
+  if (PROBE) {
+    // Darf das Dienstkonto über FCM senden? (Probe-Nachricht an ein ungültiges Token, nur geprüft)
+    const r = await fetch(`https://fcm.googleapis.com/v1/projects/${PROJEKT}/messages:send`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" }, body: JSON.stringify({ validate_only: true, message: { token: "probe-ungueltig", webpush: { data: { titel: "x" } } } }) });
+    log(r.status === 403 ? "❌ Senden über Firebase Cloud Messaging ist nicht erlaubt (Rolle „Firebase Cloud Messaging API Admin“ fehlt?)" : `✅ Firebase Cloud Messaging erreichbar und erlaubt (Antwort ${r.status} auf das Probe-Token).`);
+  }
   if (testId) log(`Unter ${testId} gibt es keine angemeldeten Geräte (Mannschaft, Hallendienst-Plan oder Spieler-Ansicht).`);
   console.log(`Fertig (${konto}): ${gesamt} Nachrichten.`);
 }
