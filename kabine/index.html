@@ -614,6 +614,8 @@ const App = {
     let id = q.get('team') || (!q.has('start') ? LS.get(K.letzter, null) : null);
     // Aus Hallendienst/Strafenkasse kommend: gewählten Namen übernehmen (?ich=Name)
     this._ichHinweis = q.get('ich') || null;
+    this._terminOeffnen = q.get('termin') || null;
+    if (['home', 'termine', 'pinnwand', 'team', 'mehr'].includes(q.get('tab'))) S.tab = q.get('tab');
     if (id) this.teamOeffnen(id); else this.startZeigen();
     try { await Fb.laden(); } catch (e) { S.fehler = 'Keine Verbindung zur Datenbank (offline?)'; this.renderAlles(); return; }
     if ('serviceWorker' in navigator && !window.KB_EMULATOR && !KB_EMBED) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -680,6 +682,7 @@ const App = {
       if (S.teamId !== id) return;
       S.termine = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => startVon(a) - startVon(b));
       render(); Anwurf.abgleich();
+      if (App._terminOeffnen && terminById(App._terminOeffnen)) { const tid = App._terminOeffnen; App._terminOeffnen = null; setTimeout(() => Detail.oeffnen(tid), 150); }
     }, fehler));
     S.abos.push(Fb.col('antworten').where('start', '>=', ab).onSnapshot(s => {
       if (S.teamId !== id) return;
@@ -1089,6 +1092,7 @@ Object.assign(App, {
     let h = '<h2>Ich</h2><div class="card flach">'
       + '<div class="zeile klick" onclick="App.ichWaehlen()"><div class="t"><b>' + (i ? esc(i.name) : 'Wer bist du?') + '</b><small>' + (i ? 'Auf diesem Gerät · tippen zum Wechseln' : 'Namen wählen, um zu antworten') + '</small></div><span class="pfeil">›</span></div>'
       + (i ? '<div class="zeile klick" onclick="Profil.oeffnen(\'' + i.id + '\')"><div class="t"><b>Meine Statistik</b><small>Trainingsbeteiligung, Antworten</small></div><span class="pfeil">›</span></div>' : '')
+      + Push.zeileHtml()
       + '<div class="zeile klick" onclick="Abwesenheit.modal()"><div class="t"><b>🏖️ Abwesenheit eintragen</b><small>Urlaub, Verletzung … automatisch absagen</small></div><span class="pfeil">›</span></div>'
       + '</div>';
     h += '<h2>Kalender</h2><div class="card flach">'
@@ -2064,7 +2068,7 @@ const Verwaltung = {
     if (!(await fragen('Mannschaft löschen?', 'Die Mannschaft verschwindet für alle. Termine und Antworten sind danach nicht mehr erreichbar. Das lässt sich nicht rückgängig machen.', 'Endgültig löschen', true))) return;
     try {
       const id = S.teamId;
-      for (const c of ['termine', 'antworten', 'aufgaben', 'abwesenheiten', 'posts', 'kommentare', 'stimmen']) {
+      for (const c of ['termine', 'antworten', 'aufgaben', 'abwesenheiten', 'posts', 'kommentare', 'stimmen', 'push']) {
         const s = await Fb.col(c).get();
         for (let i = 0; i < s.docs.length; i += 400) { const b = Fb.db.batch(); s.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); await b.commit(); }
       }
@@ -2466,6 +2470,91 @@ const Anwurf = {
       };
     };
     m.querySelector('#aw-team').onchange = zeigen; zeigen();
+  },
+};
+
+// ---------------- Push-Benachrichtigungen ----------------
+// Gerät meldet sich über Firebase Cloud Messaging an; das Token liegt in kabine/{team}/push/{id}.
+// Verschickt wird von der GitHub Action „Kabine – Benachrichtigungen“ (tools/kabine-push.mjs, alle 15 Min.).
+const Push = {
+  ARTEN: [['frist', '⏰ Erinnerung, wenn deine Antwort fehlt', 'ein paar Stunden vor der Antwortfrist'], ['termine', '🆕 Neue Termine und Absagen', ''], ['pinnwand', '💬 Pinnwand', 'neue Beiträge und Umfragen'], ['hallendienst', '🧹 Hallendienst', 'am Abend vor deinem Dienst']],
+  key() { return 'kb-push-' + S.teamId; },
+  stand() { return LS.get(this.key(), null); },
+  unterstuetzt() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; },
+  zeileHtml() {
+    if (KB_EMBED) return '';
+    const st = this.stand();
+    const an = st && typeof Notification !== 'undefined' && Notification.permission === 'granted';
+    return '<div class="zeile klick" onclick="Push.modal()"><div class="t"><b>🔔 Benachrichtigungen</b><small>' + (an ? 'An auf diesem Gerät' + (st.spieler !== ichId() ? ' (für ' + esc(mName(st.spieler)) + ')' : '') : 'Erinnerungen und Neuigkeiten aufs Handy') + '</small></div><span class="pfeil">›</span></div>';
+  },
+  async messaging() {
+    if (!firebase.messaging) await Fb._skript((window.KB_FIREBASE_BASIS || 'https://www.gstatic.com/firebasejs/10.13.2/') + 'firebase-messaging-compat.js');
+    return firebase.messaging();
+  },
+  async idVon(token) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+  },
+  modal() {
+    const i = ich();
+    if (!i) { App.ichWaehlen(); return; }
+    const st = this.stand();
+    const erlaubt = typeof Notification !== 'undefined' ? Notification.permission : 'nicht';
+    let h = '<h3>🔔 Benachrichtigungen</h3>';
+    if (Fb.istIOS() && !Fb.standalone()) {
+      h += '<div class="warnbox">Auf iPhone und iPad gehen Benachrichtigungen nur, wenn die Kabine als App auf dem Home-Bildschirm liegt:<br><b>1.</b> In Safari unten auf <b>Teilen</b> (□↑) tippen<br><b>2.</b> <b>Zum Home-Bildschirm</b> wählen<br><b>3.</b> Die Kabine dort öffnen und hier „Einschalten“ tippen.<br><small>(iOS 16.4 oder neuer)</small></div>';
+      oeffneModal(h + '<div class="knoepfe"><button class="btn" data-zu>Verstanden</button></div>', { zu: true });
+      return;
+    }
+    if (!this.unterstuetzt()) { oeffneModal(h + '<div class="warnbox">Dieser Browser kann keine Benachrichtigungen empfangen.</div><div class="knoepfe"><button class="btn" data-zu>OK</button></div>', { zu: true }); return; }
+    const arten = Object.assign({ frist: true, termine: true, pinnwand: true, hallendienst: true }, (st && st.arten) || {});
+    h += '<div class="unter">Für <b>' + esc(i.name) + '</b> auf diesem Gerät. Die Nachrichten kommen mit bis zu 15 Minuten Verzögerung.</div>';
+    if (erlaubt === 'denied') h += '<div class="warnbox" style="margin-top:10px">Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen des Geräts (iPhone: Einstellungen › Mitteilungen › Kabine) und versuche es dann erneut.</div>';
+    h += '<div style="margin-top:8px">' + this.ARTEN.filter(([k]) => k !== 'hallendienst' || (S.team && S.team.hallendienst)).map(([k, n, u]) => '<label class="check"><input type="checkbox" data-art="' + k + '"' + (arten[k] ? ' checked' : '') + '><span>' + n + (u ? '<small>' + u + '</small>' : '') + '</span></label>').join('') + '</div>';
+    h += '<div class="knoepfe">' + (st ? '<button class="btn gefahr" id="pu-aus">Ausschalten</button><button class="btn" id="pu-an">Speichern</button>' : '<button class="btn sekundaer" data-zu>Abbrechen</button><button class="btn" id="pu-an">Einschalten</button>') + '</div>';
+    const m = oeffneModal(h, { zu: true });
+    m.querySelector('#pu-an').onclick = () => {
+      const wahl = {}; m.querySelectorAll('[data-art]').forEach(c => { wahl[c.dataset.art] = c.checked; });
+      // Erlaubnis muss direkt im Tipp angefragt werden (iOS)
+      const p = Notification.permission === 'granted' ? Promise.resolve('granted') : Notification.requestPermission();
+      m.querySelector('#pu-an').disabled = true;
+      p.then(erg => this.einschalten(erg, wahl, i.id, m.parentNode)).catch(e => { m.querySelector('#pu-an').disabled = false; toast('Fehler: ' + (e && e.message || e), 7000); });
+    };
+    const aus = m.querySelector('#pu-aus');
+    if (aus) aus.onclick = () => this.ausschalten(m.parentNode);
+  },
+  async einschalten(erlaubnis, arten, mid, bg) {
+    if (erlaubnis !== 'granted') { toast('Ohne deine Erlaubnis geht es nicht – du kannst sie in den Einstellungen des Geräts erteilen.', 7000); Modal.schliessen(bg); return; }
+    toast('Einen Moment …');
+    try {
+      const reg = await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
+      await Fb.sicherAngemeldet();
+      const ms = await this.messaging();
+      const token = await ms.getToken({ serviceWorkerRegistration: reg });
+      if (!token) throw new Error('Kein Token erhalten');
+      const id = await this.idVon(token);
+      const alt = this.stand();
+      await Fb.col('push').doc(id).set({ token, spieler: mid, arten, plattform: (Fb.istIOS() ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'web') + (Fb.standalone() ? '-app' : ''), uid: Fb.uid(), at: Fb.jetzt() });
+      if (alt && alt.id && alt.id !== id) Fb.col('push').doc(alt.id).delete().catch(() => {});
+      LS.set(this.key(), { id, spieler: mid, arten });
+      Modal.schliessen(bg);
+      if (!alt) reg.showNotification('Kabine', { body: 'Benachrichtigungen sind an ✓', icon: 'icon-192.png', tag: 'kb-test' }).catch(() => {});
+      toast(alt ? 'Gespeichert.' : 'Benachrichtigungen sind an. 🔔');
+      App.renderAlles();
+    } catch (e) {
+      console.warn('Push', e);
+      toast('Benachrichtigungen konnten nicht eingeschaltet werden' + (e && (e.code || e.message) ? ' (' + (e.code || e.message) + ')' : '') + '.', 9000);
+      const b = bg.querySelector('#pu-an'); if (b) b.disabled = false;
+    }
+  },
+  async ausschalten(bg) {
+    const st = this.stand();
+    try {
+      if (st && st.id) { await Fb.sicherAngemeldet(); await Fb.col('push').doc(st.id).delete().catch(() => {}); }
+      try { const ms = await this.messaging(); await ms.deleteToken(); } catch (e) {}
+      LS.del(this.key()); Modal.schliessen(bg); toast('Benachrichtigungen sind aus.'); App.renderAlles();
+    } catch (e) { toast(fehlerText(e), 6000); }
   },
 };
 

@@ -1,7 +1,7 @@
 /* Service Worker – Kabine HSG Wettenberg
    Strategie: network-first für gleiche Herkunft (immer aktuell online, offline aus Cache).
    Fremd-Herkunft (z. B. Firebase) wird nicht angefasst. */
-const CACHE = 'kabine-v1';
+const CACHE = 'kabine-v2';
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 
@@ -34,5 +34,29 @@ self.addEventListener('fetch', event => {
       }
       throw err;
     }
+  })());
+});
+
+// ---------- Push-Benachrichtigungen (Firebase Cloud Messaging, versendet von tools/kabine-push.mjs) ----------
+self.addEventListener('push', event => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = { data: { text: event.data ? event.data.text() : '' } }; }
+  const daten = d.data || {}, n = d.notification || {};
+  const titel = daten.titel || n.title || 'Kabine';
+  const opt = { body: daten.text || n.body || '', icon: 'icon-192.png', badge: 'icon-192.png', data: { url: daten.url || './' } };
+  if (daten.tag) opt.tag = daten.tag;
+  event.waitUntil(self.registration.showNotification(titel, opt));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const basis = new URL('./', self.location.href).href;
+  const ziel = new URL((event.notification.data && event.notification.data.url) || './', self.location.href).href;
+  event.waitUntil((async () => {
+    const fenster = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of fenster) {
+      if (c.url.startsWith(basis) && 'focus' in c) { await c.focus(); if ('navigate' in c) { try { await c.navigate(ziel); } catch (e) {} } return; }
+    }
+    await self.clients.openWindow(ziel);
   })());
 });

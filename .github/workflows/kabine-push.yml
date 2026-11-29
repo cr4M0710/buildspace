@@ -1,0 +1,49 @@
+name: Kabine – Benachrichtigungen
+# Verschickt alle 15 Minuten die Push-Benachrichtigungen der Kabine (tools/kabine-push.mjs).
+# Braucht das Geheimnis FIREBASE_SERVICE_ACCOUNT mit den Rollen „Cloud Datastore User“ und
+# „Firebase Cloud Messaging API Admin“ (firebase/ANLEITUNG.md, Abschnitt „Kabine – Benachrichtigungen“).
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_team:
+        description: "Nur Testnachricht an alle Geräte dieser Mannschaft (ID aus dem Kabine-Link, ?team=…)"
+        type: string
+        default: ""
+      probe:
+        description: "Nur anzeigen, was verschickt würde"
+        type: boolean
+        default: false
+concurrency: kabine-push
+jobs:
+  senden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Geheimnis vorhanden?
+        id: geheim
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "Das Geheimnis FIREBASE_SERVICE_ACCOUNT fehlt (firebase/ANLEITUNG.md)." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "da=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "da=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.geheim.outputs.da == 'true'
+        with:
+          sparse-checkout: tools
+      - uses: actions/setup-node@v4
+        if: steps.geheim.outputs.da == 'true'
+        with:
+          node-version: 20
+      - name: Benachrichtigungen verschicken
+        if: steps.geheim.outputs.da == 'true'
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          TEST_TEAM: ${{ inputs.test_team }}
+          PROBE: ${{ inputs.probe }}
+        run: node tools/kabine-push.mjs

@@ -549,6 +549,20 @@ service cloud.firestore {
           && kb_neu().uid == request.auth.uid && kb_neu().at == request.time;
         allow delete: if kb_angemeldet();
       }
+      // Push-Benachrichtigungen: Geräte-Token je Mitglied (ID = Hash des Tokens).
+      // Lesen nur das eigene Gerät; verschickt wird serverseitig (tools/kabine-push.mjs).
+      match /push/{p} {
+        allow get: if kb_admin(team) || (kb_angemeldet() && resource.data.uid == request.auth.uid);
+        allow list: if kb_admin(team);
+        allow create, update: if kb_angemeldet()
+          && kb_nur(['token', 'spieler', 'arten', 'plattform', 'uid', 'at'])
+          && kb_text(kb_neu().token, 500) && kb_neu().token.size() > 20
+          && kb_mitglied(team, kb_neu().spieler)
+          && kb_neu().arten is map && kb_neu().arten.size() <= 10
+          && kb_text(kb_neu().plattform, 40)
+          && kb_neu().uid == request.auth.uid && kb_neu().at == request.time;
+        allow delete: if kb_admin(team) || (kb_angemeldet() && resource.data.uid == request.auth.uid);
+      }
     }
 
     // Newsletter: läuft NICHT über Firestore (Google Apps Script) – nichts zu tun.
