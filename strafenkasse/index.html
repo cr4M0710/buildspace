@@ -2851,7 +2851,7 @@ const App = {
       unten = `<div class="mein-wert" style="color:${sd > 0 ? 'var(--rot)' : 'var(--gruen)'}">${eur(Math.max(0, sd))}</div>
         <div class="mein-sub">${sd > 0 ? 'offen' : (sd < 0 ? 'Guthaben: ' + eur(-sd) : 'alles bezahlt')}${sd > 0 && daten.paypal && !daten.paypalme ? ' · zahlbar per PayPal an ' + esc(daten.paypal) : ''}</div>
         ${sd > 0 && kannPaypal() ? `<button class="btn" style="width:100%;margin-top:10px" onclick="App.jetztZahlen('${ich.id}')">Jetzt per PayPal zahlen (${eur(sd)})</button>` : ''}
-        <button class="btn sekundaer klein" style="width:100%;margin-top:10px" onclick="App.spielerDetail('${ich.id}')">Meine Buchungen</button>`;
+        <button class="btn sekundaer klein" style="width:100%;margin-top:10px" onclick="App.spielerDetail('${ich.id}')">Meine Buchungen</button>${PushSk.knopfHtml(ich)}`;
     }
     el.innerHTML = `<div class="sync-status" style="margin-bottom:8px">Mein Stand</div>
       ${EINGEBETTET && ich ? `<div class="mein-name">${esc(ich.name)}</div>` : `<select onchange="App.uiSet('ichBin', this.value)"><option value="">Ich bin …</option>${opts}</select>`}${unten}<div id="hd-dienste"></div>`;
@@ -3717,6 +3717,106 @@ if (window.__SK_VERWALTEN) {
     try { localStorage.setItem(SYNC_KEY, JSON.stringify({ typ: 'firebase', code, autoSync: true, rev: null, lastJson: null, lastAt: null })); } catch (e) {}
   }
 }
+// ---------------- Push: Gerät anmelden (gleich in Kabine, Hallendienst, Strafenkasse) ----------------
+// Liegt die App eingebettet in einer anderen (gleiche Website), nutzt sie deren Service Worker und
+// Erlaubnis – auf dem iPhone kann nur die App auf dem Home-Bildschirm Benachrichtigungen empfangen.
+const PushGeraet = {
+  fenster() { try { if (window.top !== window && window.top.location.origin === location.origin) return window.top; } catch (e) {} return window; },
+  istIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); },
+  standalone() { const w = this.fenster(); return !!(w.navigator.standalone || (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches)); },
+  unterstuetzt() { const w = this.fenster(); return 'serviceWorker' in w.navigator && 'PushManager' in w && 'Notification' in w; },
+  erlaubnis() { const w = this.fenster(); return w.Notification ? w.Notification.permission : 'denied'; },
+  // Muss direkt im Tipp aufgerufen werden (iOS)
+  anfragen() { const w = this.fenster(); return w.Notification.permission === 'granted' ? Promise.resolve('granted') : w.Notification.requestPermission(); },
+  async registrierung() {
+    const w = this.fenster();
+    if (w !== window) { const r = await w.navigator.serviceWorker.getRegistration(); if (r) { await w.navigator.serviceWorker.ready; return r; } }
+    const r = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; return r;
+  },
+  async token(skriptLaden) {
+    if (!firebase.messaging) await skriptLaden((window.KB_FIREBASE_BASIS || 'https://www.gstatic.com/firebasejs/10.13.2/') + 'firebase-messaging-compat.js');
+    const reg = await this.registrierung();
+    const token = await firebase.messaging().getToken({ serviceWorkerRegistration: reg });
+    if (!token) throw new Error('Kein Token erhalten');
+    return { token, reg };
+  },
+  async id(token) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    return Array.from(new Uint8Array(h), b => b.toString(16).padStart(2, '0')).join('').slice(0, 40);
+  },
+  plattform() { return (this.istIOS() ? 'ios' : /Android/.test(navigator.userAgent) ? 'android' : 'web') + (this.standalone() ? '-app' : ''); },
+  iosHinweis(app) {
+    return '<div style="background:rgba(217,119,6,.13);border-radius:12px;padding:11px 13px;font-size:.86rem;line-height:1.45;margin-top:10px">Auf iPhone und iPad gehen Benachrichtigungen nur, wenn die ' + app + ' als App auf dem Home-Bildschirm liegt:<br><b>1.</b> In Safari unten auf <b>Teilen</b> (□↑) tippen<br><b>2.</b> <b>Zum Home-Bildschirm</b> wählen<br><b>3.</b> Die App dort öffnen und hier „Einschalten“ tippen.<br><small>(iOS 16.4 oder neuer)</small></div>';
+  },
+  brauchtHomeBildschirm() { return this.istIOS() && !this.standalone(); },
+  blockiertHinweis() { return '<div style="background:rgba(217,119,6,.13);border-radius:12px;padding:11px 13px;font-size:.86rem;line-height:1.45;margin-top:10px">Benachrichtigungen sind für diese Seite blockiert. Erlaube sie in den Einstellungen des Geräts (iPhone: Einstellungen › Mitteilungen) und versuche es dann erneut.</div>'; },
+  testZeigen(reg, text) { try { reg.showNotification('🔔 ' + text, { body: 'Benachrichtigungen sind an ✓', icon: 'icon-192.png', tag: 'test' }); } catch (e) {} },
+};
+
+// ---------------- Push: Monatsübersicht der Strafen (Spieler-Ansicht) ----------------
+// Token in strafenkasse_ansicht/{token}/push/{id}; am 1. des Monats verschickt die GitHub Action
+// „Benachrichtigungen“ (tools/push-senden.mjs) neue Strafen des Vormonats und den offenen Betrag.
+const PushSk = {
+  token() { return nurLesen && Sync.cfg && Sync.cfg.typ === 'spieleransicht' ? Sync.cfg.token : null; },
+  key() { return 'sk-push-' + this.token(); },
+  stand() { return this.token() ? JSON.parse(localStorage.getItem(this.key()) || 'null') : null; },
+  knopfHtml(ich) {
+    if (!this.token() || !ich) return '';
+    const st = this.stand(), an = st && st.spieler === ich.id && PushGeraet.erlaubnis() === 'granted';
+    return `<button class="btn sekundaer klein" style="width:100%;margin-top:8px" onclick="PushSk.modal()">${an ? '🔔 Monatsübersicht ist an' : '🔔 Monatlich benachrichtigen'}</button>`;
+  },
+  modal() {
+    const ich = daten.spieler.find(s => s.id === prefs.ichBin) || null;
+    if (!ich) { App.toast('Wähle zuerst deinen Namen.'); return; }
+    const st = this.stand();
+    let h = '<h3>🔔 Monatsübersicht</h3>';
+    if (PushGeraet.brauchtHomeBildschirm()) { App.modal(h + PushGeraet.iosHinweis(EINGEBETTET ? 'App' : 'Strafenkasse') + '<div class="knoepfe"><button class="btn" onclick="App.modalZu()">Verstanden</button></div>'); return; }
+    if (!PushGeraet.unterstuetzt()) { App.modal(h + '<div class="hinweis">Dieser Browser kann keine Benachrichtigungen empfangen.</div><div class="knoepfe"><button class="btn" onclick="App.modalZu()">OK</button></div>'); return; }
+    h += `<div class="hinweis" style="margin-top:0">Am 1. jedes Monats bekommt <b>${esc(ich.name)}</b> auf diesem Gerät eine Nachricht: neue Strafen im Vormonat und was noch offen ist. Ist nichts neu und alles bezahlt, kommt nichts.</div>`;
+    if (PushGeraet.erlaubnis() === 'denied') h += PushGeraet.blockiertHinweis();
+    h += '<div class="knoepfe">' + (st ? '<button class="btn sekundaer" id="pu-aus">Ausschalten</button>' : '<button class="btn sekundaer" onclick="App.modalZu()">Abbrechen</button>') + `<button class="btn" id="pu-an">${st ? 'Erneuern' : 'Einschalten'}</button></div>`;
+    App.modal(h);
+    const an = document.getElementById('pu-an'), aus = document.getElementById('pu-aus');
+    an.onclick = () => {
+      const p = PushGeraet.anfragen(); an.disabled = true;
+      p.then(erg => this.einschalten(erg, ich)).catch(e => { an.disabled = false; App.toast('Fehler: ' + (e && e.message || e)); });
+    };
+    if (aus) aus.onclick = () => this.ausschalten();
+  },
+  async einschalten(erlaubnis, ich) {
+    if (erlaubnis !== 'granted') { App.toast('Ohne deine Erlaubnis geht es nicht – du kannst sie in den Einstellungen des Geräts erteilen.'); App.modalZu(); return; }
+    App.toast('Einen Moment …');
+    try {
+      await Fb.laden();
+      const auth = firebase.auth();
+      if (!auth.currentUser) await auth.signInAnonymously();
+      const { token, reg } = await PushGeraet.token(src => Fb._skript(src));
+      const id = await PushGeraet.id(token);
+      const alt = this.stand();
+      const ref = Fb.db.collection('strafenkasse_ansicht').doc(this.token()).collection('push');
+      await ref.doc(id).set({ token, spieler: ich.id, name: String(ich.name).slice(0, 60), arten: { monat: true }, plattform: PushGeraet.plattform(), uid: auth.currentUser.uid, at: firebase.firestore.FieldValue.serverTimestamp() });
+      if (alt && alt.id && alt.id !== id) ref.doc(alt.id).delete().catch(() => {});
+      localStorage.setItem(this.key(), JSON.stringify({ id, spieler: ich.id }));
+      App.modalZu();
+      if (!alt) PushGeraet.testZeigen(reg, 'Strafenkasse');
+      App.toast('Monatsübersicht ist an. 🔔');
+      App.rendernMeinStand();
+    } catch (e) {
+      console.warn('Push', e);
+      App.toast('Konnte nicht eingeschaltet werden' + (e && (e.code || e.message) ? ' (' + (e.code || e.message) + ')' : ''));
+      const b = document.getElementById('pu-an'); if (b) b.disabled = false;
+    }
+  },
+  async ausschalten() {
+    const st = this.stand();
+    try {
+      if (st && st.id) { await Fb.laden(); const auth = firebase.auth(); if (!auth.currentUser) await auth.signInAnonymously(); await Fb.db.collection('strafenkasse_ansicht').doc(this.token()).collection('push').doc(st.id).delete().catch(() => {}); }
+    } catch (e) {}
+    try { localStorage.removeItem(this.key()); } catch (e) {}
+    App.modalZu(); App.toast('Monatsübersicht ist aus.'); App.rendernMeinStand();
+  },
+};
+
 Sync.init();
 
 // Team-Ansicht (nur Lesen): per Link (#v=...) aktivieren UND dauerhaft merken,
