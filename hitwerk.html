@@ -3230,7 +3230,14 @@ var qrcode = function() {
     if (r.status === 429 && retry) { const s = +(r.headers.get('Retry-After') || 2); await sleep(s * 1000); return api(path, opts, false); }
     if (r.status === 204 || r.status === 202) return null;
     const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { }
-    if (!r.ok) { const e = new Error((j && j.error && j.error.message) || ('HTTP ' + r.status)); e.status = r.status; e.reason = j && j.error && j.error.reason; throw e; }
+    if (!r.ok) {
+      const raw = (j && j.error && (j.error.message || j.error)) || ('HTTP ' + r.status);
+      let msg = String(raw);
+      if (r.status === 404) msg = 'Bei Spotify nicht gefunden (' + msg + '). Spotify-eigene Playlists und Mixe sind für private Apps gesperrt.';
+      else if (r.status === 403 && /registered|developer\.spotify/i.test(msg)) msg = 'Dieses Spotify-Konto ist in deiner Spotify-App nicht freigegeben. Im Developer-Dashboard unter „User Management“ eintragen oder mit dem Konto anmelden, mit dem die App erstellt wurde.';
+      else if (r.status === 403) msg = 'Spotify verweigert den Zugriff (' + msg + ').';
+      const e = new Error(msg); e.status = r.status; e.reason = j && j.error && j.error.reason; throw e;
+    }
     return j;
   }
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
@@ -3276,16 +3283,22 @@ var qrcode = function() {
       return { name: a.name, cards: cards.filter(Boolean) };
     }
     // Playlist
-    const meta = await api('/playlists/' + L.id + '?fields=name,owner(display_name,id)');
+    const spotifyMade = /^37i9dQZ/.test(L.id);
+    let meta = null;
+    try { meta = await api('/playlists/' + L.id + '?fields=name,owner(display_name,id)'); }
+    catch (e) {
+      if (e.auth || /User Management/.test(e.message)) throw e;
+      if (e.status !== 404 && e.status !== 403) throw e;
+    }
     const cards = []; let url = '/playlists/' + L.id + '/items?limit=50&additional_types=track';
     let total = null;
     while (url) {
       let page;
       try { page = await api(url); }
       catch (e) {
-        if (e.status === 403 || e.status === 404) {
+        if ((e.status === 403 || e.status === 404) && !/User Management/.test(e.message)) {
           const err = new Error('Spotify gibt die Lieder dieser Playlist nicht heraus. Seit 2026 geht das nur noch bei Playlists, die dir selbst gehören.');
-          err.foreign = true; err.playlistName = meta && meta.name; throw err;
+          err.foreign = true; err.spotifyMade = spotifyMade || !meta; err.playlistName = meta && meta.name; throw err;
         }
         throw e;
       }
@@ -3294,10 +3307,10 @@ var qrcode = function() {
       if (onProgress) onProgress(cards.length, total);
       url = page.next;
     }
-    if (!cards.length && meta && !('items' in (meta || {}))) {
-      const err = new Error('Diese Playlist ist leer oder gehört nicht dir.'); err.foreign = true; err.playlistName = meta.name; throw err;
+    if (!cards.length) {
+      const err = new Error('Diese Playlist ist leer oder gehört nicht dir.'); err.foreign = true; err.spotifyMade = spotifyMade; err.playlistName = meta && meta.name; throw err;
     }
-    return { name: meta.name, cards };
+    return { name: (meta && meta.name) || 'Spotify-Playlist', cards };
   }
   async function search(q) {
     const j = await api('/search?type=track&limit=1&q=' + encodeURIComponent(q));
@@ -3743,7 +3756,7 @@ var qrcode = function() {
     try { res = await S.importLink(link, (a, b) => setP(a, b)); }
     catch (e) {
       if (prog) prog.classList.add('hide');
-      if (e.foreign) return foreignHelp(e.playlistName);
+      if (e.foreign) return foreignHelp(e.playlistName, e.spotifyMade);
       if (e.auth) return spotifyNeeded(e.message);
       throw e;
     }
@@ -3760,8 +3773,8 @@ var qrcode = function() {
       modal('<h2>' + fresh.length + ' Karten importiert</h2><p>Spotify liefert oft das Jahr eines <b>Remasters oder Samplers</b> statt des Originals. Soll Hitwerk die Originaljahre über die freie Musikdatenbank MusicBrainz prüfen? Das dauert etwa 1 Sekunde pro Song.</p><div class="row"><button class="btn pri" id="cy-go">Jetzt prüfen</button><button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Später</button></div>', m => { $('#cy-go', m).onclick = () => { closeModal(); checkYears(d, fresh.map(c => c.id)); }; });
     }
   }
-  function foreignHelp(name) {
-    modal('<h2>Playlist gehört nicht dir</h2><p>Spotify gibt seit 2026 für private Apps nur noch die Lieder <b>eigener</b> Playlists heraus' + (name ? ' – „' + esc(name) + '“ gehört jemand anderem' : '') + '.</p><h3>So klappt es trotzdem (30 Sekunden):</h3><ol class="steps"><li>Playlist in der Spotify-App öffnen.</li><li><b>•••</b> → <b>Zu anderer Playlist hinzufügen</b> → <b>Neue Playlist</b>.</li><li>Die neue (eigene) Playlist teilen → <b>Link kopieren</b> und hier einfügen.</li></ol><p class="mut small">Einzelne Songs und Alben funktionieren immer.</p><button class="btn pri" onclick="this.closest(\'.modal\').remove()">Verstanden</button>');
+  function foreignHelp(name, spotifyMade) {
+    modal('<h2>' + (spotifyMade ? 'Playlist von Spotify' : 'Playlist gehört nicht dir') + '</h2><p>' + (spotifyMade ? 'Playlists und Mixe, die Spotify selbst erstellt (z. B. „Top Hits“, „All Out 80s“, Daily Mix), sind für private Apps komplett gesperrt.' : 'Spotify gibt seit 2026 für private Apps nur noch die Lieder <b>eigener</b> Playlists heraus' + (name ? ' – „' + esc(name) + '“ gehört jemand anderem' : '') + '.') + '</p><h3>So klappt es trotzdem (30 Sekunden):</h3><ol class="steps"><li>Playlist in der Spotify-App öffnen.</li><li><b>•••</b> → <b>Zu anderer Playlist hinzufügen</b> → <b>Neue Playlist</b>.</li><li>Die neue (eigene) Playlist teilen → <b>Link kopieren</b> und hier einfügen.</li></ol><p class="mut small">Einzelne Songs und Alben funktionieren immer.</p><button class="btn pri" onclick="this.closest(\'.modal\').remove()">Verstanden</button>');
   }
   function spotifyNeeded(msg) {
     modal('<h2>Spotify verbinden</h2><p>' + esc(msg) + '</p>' + (S.clientId() ? '<button class="btn grn" data-act="spLogin">Mit Spotify anmelden</button>' : '<p class="mut small">Dafür braucht Hitwerk einmalig eine eigene Spotify-Client-ID (kostenlos, 2 Minuten).</p><a class="btn pri" href="#/settings" onclick="this.closest(\'.modal\').remove()">Zur Einrichtung</a>') + ' <button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Abbrechen</button>');
