@@ -1,15 +1,22 @@
-// Kabine – Push-Benachrichtigungen verschicken (läuft alle 15 Minuten als GitHub Action,
-// siehe .github/workflows/kabine-push.yml und firebase/ANLEITUNG.md, Abschnitt „Kabine – Benachrichtigungen“).
+// Push-Benachrichtigungen für Kabine, Hallendienst und Strafenkasse verschicken (läuft alle 15 Minuten
+// als GitHub Action, siehe .github/workflows/push.yml und firebase/ANLEITUNG.md, Abschnitt „Benachrichtigungen“).
 //
-// Pro Mannschaft mit angemeldeten Geräten (kabine/{team}/push/*):
+// Kabine – pro Mannschaft mit angemeldeten Geräten (kabine/{team}/push/*):
 //  • ⏰ Antwort fehlt – bis zu 3 Std. vor der Antwortfrist an alle Eingeladenen ohne Antwort
 //  • 🆕 Neue Termine und ❌ Absagen
 //  • 💬 Neue Pinnwand-Beiträge und Umfragen (nicht an das Gerät, das gepostet hat)
 //  • 🧹 Hallendienst am Abend (17–21 Uhr) vor dem eigenen Dienst
-// Was schon verschickt wurde, steht in kabine/{team}/pushlog/stand (für die App gesperrt).
+// Hallendienst – pro Plan (hallendienst/{plan}/push/*):
+//  • 🧹 Erinnerung am Vorabend (17–21 Uhr) an den eigenen Dienst
+//  • 🆕 Neue Dienste, ⚠️ noch freie Plätze bis 2 Tage vorher, 🔁 Tausch gesucht
+// Strafenkasse – pro Spieler-Ansicht (strafenkasse_ansicht/{token}/push/*):
+//  • 💰 Monatsübersicht am 1. des Monats (17–21 Uhr): neue Strafen im Vormonat und offener Betrag
+// Was schon verschickt wurde, steht jeweils in …/pushlog/stand (für die Apps gesperrt).
+// Liegt dasselbe Gerät in mehreren Apps (eingebettet), geht jede Nachricht nur einmal raus.
 //
 // Umgebung: FIREBASE_SA (Schlüssel-JSON des Dienstkontos), TEST_TEAM=<id> schickt nur eine
-// Testnachricht an alle Geräte dieser Mannschaft, PROBE=true zeigt nur an, was verschickt würde.
+// Testnachricht an alle Geräte dieser Mannschaft/dieses Plans/dieser Spieler-Ansicht,
+// PROBE=true zeigt nur an, was verschickt würde.
 import fs from "node:fs";
 import crypto from "node:crypto";
 import { leseSchluessel } from "./firestore-regeln.mjs";
@@ -17,6 +24,8 @@ import { leseSchluessel } from "./firestore-regeln.mjs";
 const PROJEKT = "kanban-board-281da";
 const DB = `https://firestore.googleapis.com/v1/projects/${PROJEKT}/databases/(default)/documents`;
 const SEITE = "https://buildspaceos.de/kabine/index.html";
+const HD_SEITE = "https://buildspaceos.de/hallendienst/index.html";
+const SK_SEITE = "https://buildspaceos.de/strafenkasse/index.html";
 const FRIST_VORLAUF = 3 * 3600e3;
 const summary = process.env.GITHUB_STEP_SUMMARY;
 const log = (t) => { console.log(t); if (summary) fs.appendFileSync(summary, t + "\n"); };
@@ -196,49 +205,173 @@ async function mannschaft(teamDoc, geraete, jetzt) {
         const k = `h_${d.id}_${m.id}`;
         if (schonDa(k)) continue;
         markieren(k);
-        an((g) => g.spieler === m.id && art(g, "hallendienst"), { titel: `🧹 Morgen Hallendienst`, text: `${d.titel || "Dienst"} · ${d.von || ""}${d.bis ? "–" + d.bis : ""} Uhr`, url: `https://buildspaceos.de/hallendienst/index.html?plan=${team.hallendienst}`, tag: k });
+        an((g) => g.spieler === m.id && art(g, "hallendienst"), { titel: `🧹 Morgen Hallendienst`, text: `${d.titel || "Dienst"} · ${d.von || ""}${d.bis ? "–" + d.bis : ""} Uhr`, url: `${HD_SEITE}?plan=${team.hallendienst}`, tag: `hd_${d.id}`, einmal: `hd_${d.id}|${norm(e.name)}` });
       }
     }
   }
 
-  // Versenden
-  let ok = 0, weg = 0;
-  for (const n of nachrichten) {
-    const r = await senden(n.g.token, n);
-    if (r === "ok") ok++;
-    else if (r === "weg") { weg++; if (!PROBE) await loeschen(n.g.pfad); n.g.token = ""; }
-    if (PROBE) log(`  → ${n.g.spieler}: ${n.titel} | ${n.text}`);
+  const r = await verschicken(nachrichten);
+  await standSpeichern(`kabine/${T}/pushlog/stand`, jetzt, gesendet);
+  return { ...r, erst };
+}
+
+// Gemeinsam für alle Apps: verschicken (je Gerät + „einmal“-Schlüssel nur einmal pro Lauf), Stand
+const EINMAL = new Set();
+async function verschicken(nachrichten) {
+  let n = 0, weg = 0;
+  for (const x of nachrichten) {
+    if (!x.g.token) continue;
+    if (x.einmal) { const k = x.g.token + "|" + x.einmal; if (EINMAL.has(k)) continue; EINMAL.add(k); }
+    const r = await senden(x.g.token, x);
+    if (r === "ok") n++;
+    else if (r === "weg") { weg++; if (!PROBE) await loeschen(x.g.pfad); x.g.token = ""; }
+    if (PROBE) log(`  → ${x.g.spieler || x.g.name}: ${x.titel} | ${x.text}`);
   }
-  // Stand speichern (alte Einträge nach 30 Tagen vergessen)
-  for (const [k, t] of Object.entries(gesendet)) if (jetzt - t > 30 * 864e5) delete gesendet[k];
-  if (!PROBE) await schreiben(`kabine/${T}/pushlog/stand`, { zuletzt: jetzt, gesendet });
-  return { n: ok, weg, erst };
+  return { n, weg };
+}
+async function standLesen(pfad) {
+  const d = await lesen(pfad);
+  return d && d.json ? JSON.parse(d.json) : null;
+}
+async function standSpeichern(pfad, jetzt, gesendet) {
+  for (const [k, t] of Object.entries(gesendet)) if (jetzt - t > 40 * 864e5) delete gesendet[k];
+  if (!PROBE) await schreiben(pfad, { zuletzt: jetzt, gesendet });
+}
+
+// ---------- Hallendienst ----------
+async function hallendienst(plan, geraete, jetzt) {
+  const P = plan.id;
+  geraete = geraete.filter((g) => g.token && g.name);
+  if (!geraete.length) return { n: 0 };
+  const art = (g, a) => !g.arten || g.arten[a] !== false;
+  const stand = await standLesen(`hallendienst/${P}/pushlog/stand`);
+  const erst = !stand, zuletzt = stand ? stand.zuletzt : jetzt, gesendet = (stand && stand.gesendet) || {};
+  const schonDa = (k) => !!gesendet[k], markieren = (k) => { gesendet[k] = jetzt; };
+  const heute = isoBerlin(jetzt), morgen = isoBerlin(jetzt + 864e5), std = stundeBerlin(jetzt);
+  const dienste = (await abfrage(`hallendienst/${P}`, "dienste", "datum", "GREATER_THAN_OR_EQUAL", heute)).filter((d) => d.start > jetzt);
+  if (!dienste.length) { await standSpeichern(`hallendienst/${P}/pushlog/stand`, jetzt, gesendet); return { n: 0, erst }; }
+  const eintraege = (await liste(`hallendienst/${P}/eintraege`)).filter((e) => dienste.some((d) => d.id === e.dienst && e.platz < d.plaetze));
+  const von = (d) => eintraege.filter((e) => e.dienst === d.id);
+  const frei = (d) => Math.max(0, d.plaetze - von(d).length);
+  const wann = (d) => `${tagText(d.start)} ${d.von || uhr(d.start)}${d.bis ? "–" + d.bis : ""}`;
+  const link = `${HD_SEITE}?plan=${P}`;
+  const nachrichten = [];
+  const an = (filter, n) => geraete.filter(filter).forEach((g) => nachrichten.push({ g, ...n }));
+
+  // 🧹 Erinnerung am Vorabend
+  if (std >= 17 && std <= 21) {
+    for (const d of dienste.filter((d) => d.datum === morgen)) {
+      for (const e of von(d)) {
+        const k = `e_${d.id}_${norm(e.name)}`;
+        if (schonDa(k)) continue; markieren(k);
+        an((g) => norm(g.name) === norm(e.name) && art(g, "erinnerung"), { titel: "🧹 Morgen Hallendienst", text: `${d.titel || "Dienst"} · ${d.von || ""}${d.bis ? "–" + d.bis : ""} Uhr`, url: link, tag: `hd_${d.id}`, einmal: `hd_${d.id}|${norm(e.name)}` });
+      }
+    }
+  }
+  // 🆕 Neue Dienste (pro Gerät zusammengefasst)
+  const neu = dienste.filter((d) => d.erstellt && d.erstellt > zuletzt - 60e3 && !schonDa(`n_${d.id}`));
+  neu.forEach((d) => markieren(`n_${d.id}`));
+  if (!erst && neu.length && !plan.gesperrt) {
+    const freiNeu = neu.reduce((s, d) => s + frei(d), 0);
+    const d0 = neu.slice().sort((a, b) => a.start - b.start)[0];
+    an((g) => art(g, "neu"), neu.length === 1
+      ? { titel: `🆕 Neuer Dienst: ${d0.titel || "Hallendienst"}`, text: `${wann(d0)} · ${frei(d0)} ${frei(d0) === 1 ? "Platz" : "Plätze"} frei – jetzt eintragen.`, url: link, tag: `n_${d0.id}` }
+      : { titel: `🆕 ${neu.length} neue Dienste`, text: `Ab ${tagText(d0.start)} · ${freiNeu} Plätze frei – jetzt eintragen.`, url: link, tag: `n_${P}` });
+  }
+  // ⚠️ Noch freie Plätze (bis 2 Tage vorher, tagsüber)
+  if (!erst && !plan.gesperrt && std >= 9 && std <= 21) {
+    for (const d of dienste.filter((d) => frei(d) > 0 && d.start - jetzt < 2 * 864e5 && !schonDa(`o_${d.id}`))) {
+      markieren(`o_${d.id}`);
+      const drin = new Set(von(d).map((e) => norm(e.name)));
+      an((g) => art(g, "offen") && !drin.has(norm(g.name)), { titel: `⚠️ Noch ${frei(d)} ${frei(d) === 1 ? "Platz" : "Plätze"} frei`, text: `${d.titel || "Hallendienst"} · ${wann(d)} – kannst du einspringen?`, url: link, tag: `o_${d.id}` });
+    }
+  }
+  // 🔁 Tausch gesucht
+  for (const e of eintraege.filter((e) => e.tausch && !schonDa(`t_${e.id}`))) {
+    markieren(`t_${e.id}`);
+    if (erst) continue;
+    const d = dienste.find((x) => x.id === e.dienst);
+    an((g) => art(g, "tausch") && norm(g.name) !== norm(e.name), { titel: "🔁 Tausch gesucht", text: `${e.name} kann ${d.titel || "den Dienst"} am ${wann(d)} nicht – übernimmst du?`, url: link, tag: `t_${e.id}` });
+  }
+  const r = await verschicken(nachrichten);
+  await standSpeichern(`hallendienst/${P}/pushlog/stand`, jetzt, gesendet);
+  return { ...r, erst };
+}
+
+// ---------- Strafenkasse (Spieler-Ansicht) ----------
+const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+const euro = (n) => (Math.round(n * 100) / 100).toLocaleString("de-DE", { style: "currency", currency: "EUR" });
+async function strafenkasse(ansicht, geraete, jetzt, erzwingen) {
+  const A = ansicht.id;
+  geraete = geraete.filter((g) => g.token && g.spieler);
+  if (!geraete.length) return { n: 0 };
+  const heute = isoBerlin(jetzt), std = stundeBerlin(jetzt);
+  if (!erzwingen && !(heute.endsWith("-01") && std >= 17 && std <= 21)) return { n: 0 };
+  let daten; try { daten = JSON.parse(ansicht.json); } catch { return { n: 0 }; }
+  const [j, m] = heute.split("-").map(Number);
+  const vj = m === 1 ? j - 1 : j, vm = m === 1 ? 12 : m - 1;
+  const vormonat = `${vj}-${String(vm).padStart(2, "0")}`;
+  const stand = await standLesen(`strafenkasse_ansicht/${A}/pushlog/stand`);
+  const gesendet = (stand && stand.gesendet) || {};
+  const buchungen = daten.buchungen || [];
+  const saldo = (id) => buchungen.reduce((s, b) => s + (b.spielerId === id ? (b.art === "strafe" ? 1 : b.art === "zahlung" ? -1 : 0) * (Number(b.betrag) || 0) : 0), 0);
+  const team = ansicht.team ? `?team=${encodeURIComponent(ansicht.team)}` : "";
+  const nachrichten = [];
+  for (const g of geraete) {
+    if (g.arten && g.arten.monat === false) continue;
+    const k = `m_${vormonat}_${g.spieler}`;
+    if (!erzwingen && gesendet[k]) continue;
+    const neu = buchungen.filter((b) => b.spielerId === g.spieler && b.art === "strafe" && String(b.datum || "").startsWith(vormonat));
+    const summe = neu.reduce((s, b) => s + (Number(b.betrag) || 0), 0);
+    const offen = Math.max(0, saldo(g.spieler));
+    gesendet[k] = jetzt;
+    if (!neu.length && offen <= 0) continue; // nichts zu melden
+    const teile = [neu.length ? `${neu.length} neue ${neu.length === 1 ? "Strafe" : "Strafen"} (${euro(summe)})` : "keine neuen Strafen", offen > 0 ? `offen: ${euro(offen)}` : "alles bezahlt 👍"];
+    nachrichten.push({ g, titel: `💰 ${daten.titel || "Strafenkasse"} – ${MONATE[vm - 1]}`, text: teile.join(" · "), url: `${SK_SEITE}${team}#s=${A}`, tag: `m_${vormonat}` });
+  }
+  const r = await verschicken(nachrichten);
+  if (!erzwingen) await standSpeichern(`strafenkasse_ansicht/${A}/pushlog/stand`, jetzt, gesendet);
+  return r;
 }
 
 // ---------- Hauptprogramm ----------
 async function main() {
   const konto = await anmelden();
   const jetzt = Date.now();
-  let teams;
-  try { teams = await liste("kabine"); }
-  catch (e) { throw e; }
-  const testTeam = (process.env.TEST_TEAM || "").trim();
+  const testId = (process.env.TEST_TEAM || "").trim();
+  const MONAT_TEST = process.env.MONAT_TEST === "true";
   let gesamt = 0;
-  for (const team of teams) {
-    if (testTeam && team.id !== testTeam) continue;
+  const bericht = (name, r) => { gesamt += r.n || 0; if (r.n || r.weg || r.erst) log(`${name}: ${r.n || 0} Nachricht(en)${r.weg ? `, ${r.weg} abgemeldete Geräte entfernt` : ""}${r.erst ? " (erster Lauf – nur Stand gemerkt)" : ""}`); };
+  const test = async (name, geraete, url) => {
+    let n = 0;
+    for (const g of geraete) { const r = await senden(g.token, { titel: "🔔 Testnachricht", text: `Benachrichtigungen für ${name} funktionieren.`, url, tag: "test" }); if (r === "ok") n++; else if (r === "weg" && !PROBE) await loeschen(g.pfad); }
+    log(`Test „${name}“: ${n} von ${geraete.length} Geräten erreicht.`);
+  };
+  // Hallendienst zuerst (die Kabine erinnert dann nicht ein zweites Mal ans selbe Gerät)
+  for (const plan of await liste("hallendienst")) {
+    if (testId && plan.id !== testId) continue;
+    const geraete = await liste(`hallendienst/${plan.id}/push`);
+    if (!geraete.length) continue;
+    if (testId) { await test(plan.titel || "den Hallendienst", geraete, `${HD_SEITE}?plan=${plan.id}`); return; }
+    bericht(`Hallendienst „${plan.titel}“`, await hallendienst(plan, geraete, jetzt));
+  }
+  for (const team of await liste("kabine")) {
+    if (testId && team.id !== testId) continue;
     const geraete = await liste(`kabine/${team.id}/push`);
     if (!geraete.length) continue;
-    if (testTeam) {
-      let n = 0;
-      for (const g of geraete) { const r = await senden(g.token, { titel: "🔔 Testnachricht", text: `Benachrichtigungen für ${team.titel || "die Kabine"} funktionieren.`, url: `${SEITE}?team=${team.id}`, tag: "test" }); if (r === "ok") n++; else if (r === "weg") await loeschen(g.pfad); }
-      log(`Test „${team.titel}“: ${n} von ${geraete.length} Geräten erreicht.`);
-      return;
-    }
-    const r = await mannschaft(team, geraete, jetzt);
-    gesamt += r.n;
-    if (r.n || r.weg || r.erst) log(`„${team.titel}“: ${r.n} Nachricht(en)${r.weg ? `, ${r.weg} abgemeldete Geräte entfernt` : ""}${r.erst ? " (erster Lauf – nur Stand gemerkt)" : ""}`);
+    if (testId) { await test(team.titel || "die Kabine", geraete, `${SEITE}?team=${team.id}`); return; }
+    bericht(`Kabine „${team.titel}“`, await mannschaft(team, geraete, jetzt));
   }
-  if (testTeam) log(`Mannschaft ${testTeam} hat keine angemeldeten Geräte (oder gibt es nicht).`);
+  for (const ansicht of await liste("strafenkasse_ansicht")) {
+    if (testId && ansicht.id !== testId) continue;
+    const geraete = await liste(`strafenkasse_ansicht/${ansicht.id}/push`);
+    if (!geraete.length) continue;
+    if (testId && !MONAT_TEST) { await test("die Strafenkasse", geraete, `${SK_SEITE}#s=${ansicht.id}`); return; }
+    let titel = "Strafenkasse"; try { titel = JSON.parse(ansicht.json).titel || titel; } catch {}
+    bericht(`Strafenkasse „${titel}“`, await strafenkasse(ansicht, geraete, jetzt, testId && MONAT_TEST));
+    if (testId) return;
+  }
+  if (testId) log(`Unter ${testId} gibt es keine angemeldeten Geräte (Mannschaft, Hallendienst-Plan oder Spieler-Ansicht).`);
   console.log(`Fertig (${konto}): ${gesamt} Nachrichten.`);
 }
 

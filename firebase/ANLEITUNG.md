@@ -12,12 +12,17 @@
 4. **JSON-Datei löschen** (auch aus „Zuletzt gelöscht“).
 5. **Ersten Lauf starten:** https://github.com/cr4M0710/buildspace/actions/workflows/firestore-regeln.yml → „Run workflow“. Grüner Haken = Regeln sind live.
 
-## Kabine – Benachrichtigungen (seit 29.11.2026)
-Die GitHub Action **„Kabine – Benachrichtigungen“** (`.github/workflows/kabine-push.yml`, Skript `tools/kabine-push.mjs`) verschickt alle 15 Minuten Push-Nachrichten über Firebase Cloud Messaging: fehlende Antworten (3 Std. vor der Frist), neue Termine, Absagen, Pinnwand und Hallendienst am Vorabend. Sie nutzt dasselbe Geheimnis `FIREBASE_SERVICE_ACCOUNT`.
+## Benachrichtigungen – Kabine, Hallendienst, Strafenkasse (seit 29.11.2026)
+Die GitHub Action **„Benachrichtigungen (Kabine, Hallendienst, Strafenkasse)“** (`.github/workflows/push.yml`, Skript `tools/push-senden.mjs`) verschickt alle 15 Minuten Push-Nachrichten über Firebase Cloud Messaging:
+- **Kabine:** fehlende Antworten (3 Std. vor der Frist), neue Termine, Absagen, Pinnwand, Hallendienst am Vorabend
+- **Hallendienst:** Erinnerung am Vorabend, neue Dienste, noch freie Plätze (bis 2 Tage vorher), Tausch gesucht
+- **Strafenkasse (Spieler-Ansicht):** Monatsübersicht am 1. des Monats ab 17 Uhr (neue Strafen im Vormonat, offener Betrag)
 
-**Einmalig:** In https://console.cloud.google.com/iam-admin/iam?project=kanban-board-281da beim Dienstkonto `regeln-einspielen@…` auf den Stift → „Weitere Rolle hinzufügen“ → **Cloud Datastore User** und **Firebase Cloud Messaging API Admin** → Speichern. Außerdem muss die **Firebase Cloud Messaging API** aktiv sein: https://console.cloud.google.com/apis/library/fcm.googleapis.com?project=kanban-board-281da → „Aktivieren“.
+Ein- und ausgeschaltet wird in jeder App pro Gerät. Liegt eine App eingebettet in einer anderen (z. B. Hallendienst in der Kabine), nutzt sie die Anmeldung der äußeren App; jede Nachricht kommt trotzdem nur einmal. Die Action nutzt dasselbe Geheimnis `FIREBASE_SERVICE_ACCOUNT`.
 
-**Testen:** https://github.com/cr4M0710/buildspace/actions/workflows/kabine-push.yml → „Run workflow“ → bei „test_team“ die Mannschafts-ID aus dem Kabine-Link (`?team=…`) eintragen. Alle Geräte der Mannschaft mit eingeschalteten Benachrichtigungen bekommen eine Testnachricht. „probe“ zeigt nur an, was verschickt würde.
+**Einmalig:** In https://console.cloud.google.com/iam-admin/iam?project=kanban-board-281da beim Dienstkonto `regeln-einspielen@…` auf den Stift → „Weitere Rolle hinzufügen“ → **Cloud Datastore User** (Cloud Datastore-Nutzer) und **Firebase Cloud Messaging API Admin** → Speichern. Die **Firebase Cloud Messaging API** ist bereits aktiv.
+
+**Testen:** https://github.com/cr4M0710/buildspace/actions/workflows/push.yml → „Run workflow“ → bei „test_team“ die ID aus dem Link eintragen (Kabine `?team=…`, Hallendienst `?plan=…`, Strafenkasse `#s=…`). Alle Geräte mit eingeschalteten Benachrichtigungen bekommen eine Testnachricht. Mit „monat_test“ geht bei der Strafenkasse stattdessen sofort die Monatsübersicht raus. „probe“ zeigt nur an, was verschickt würde.
 
 > **Stand 31.10.2026:** In der Konsole laufen Marcs bisherige Regeln. Nur die Blöcke `boards`, `tool_feedback`, `highscores` und (11:35 Uhr) `taskProgress` wurden durch die abgesicherten Fassungen aus `firestore.rules` ersetzt. Der Sicherheits-Check meldet danach alles geschützt. Die Vorversion vom 29.10. steht im Regelverlauf der Konsole und lässt sich mit einem Klick wiederherstellen. `firestore.rules` ist die vollständige Referenzfassung, falls die Regeln einmal komplett neu geschrieben werden.
 

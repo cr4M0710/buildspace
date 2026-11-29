@@ -193,6 +193,23 @@ service cloud.firestore {
       allow create: if kassenwart(request.resource.data.team);
       allow update: if kassenwart(resource.data.team) && request.resource.data.team == resource.data.team;
       allow delete: if kassenwart(resource.data.team);
+
+      // Push: Monatsübersicht für Spieler:innen (ID = Hash des Geräte-Tokens); verschickt wird
+      // serverseitig (tools/push-senden.mjs). Lesen nur das eigene Gerät bzw. Kassenwart:innen.
+      match /push/{p} {
+        allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+        allow list: if kassenwart(get(/databases/$(database)/documents/strafenkasse_ansicht/$(token)).data.team);
+        allow create, update: if request.auth != null
+          && exists(/databases/$(database)/documents/strafenkasse_ansicht/$(token))
+          && request.resource.data.keys().hasOnly(['token', 'spieler', 'name', 'arten', 'plattform', 'uid', 'at'])
+          && request.resource.data.token is string && request.resource.data.token.size() > 20 && request.resource.data.token.size() <= 500
+          && request.resource.data.spieler is string && request.resource.data.spieler.size() <= 40
+          && request.resource.data.name is string && request.resource.data.name.size() <= 60
+          && request.resource.data.arten is map && request.resource.data.arten.size() <= 10
+          && request.resource.data.plattform is string && request.resource.data.plattform.size() <= 40
+          && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time;
+        allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      }
     }
 
     // =================================================================
@@ -280,6 +297,20 @@ service cloud.firestore {
           && hd_nur(['dienst', 'eintraege', 'geloescht', 'von'])
           && hd_neu().dienst is map && hd_neu().eintraege is list && hd_neu().eintraege.size() <= 40
           && hd_neu().geloescht == request.time;
+      }
+
+      // Push-Benachrichtigungen: Geräte-Token je Name (ID = Hash des Tokens); verschickt wird
+      // serverseitig (tools/push-senden.mjs). Lesen nur das eigene Gerät und die Verwaltung.
+      match /push/{p} {
+        allow get: if hd_admin(plan) || (hd_angemeldet() && resource.data.uid == request.auth.uid);
+        allow list: if hd_admin(plan);
+        allow create, update: if hd_angemeldet()
+          && hd_nur(['token', 'name', 'arten', 'plattform', 'uid', 'at'])
+          && hd_text(hd_neu().token, 500) && hd_neu().token.size() > 20
+          && hd_name(hd_neu().name)
+          && hd_neu().arten is map && hd_neu().arten.size() <= 10 && hd_text(hd_neu().plattform, 40)
+          && hd_neu().uid == request.auth.uid && hd_neu().at == request.time;
+        allow delete: if hd_admin(plan) || (hd_angemeldet() && resource.data.uid == request.auth.uid);
       }
 
       // Ein Dokument pro belegtem Platz, ID = <dienst>_<platz>:
