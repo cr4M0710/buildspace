@@ -815,7 +815,8 @@
     "turnier-arena.html",
     "spielesalon.html",
     "lernwerk.html",
-    "kritzelei.html"
+    "kritzelei.html",
+    "hitwerk.html"
   ];
   function isMultiplayerPage_() { return MULTIPLAYER_FILES.indexOf(currentPageFile()) !== -1; }
   function joinKey_() { return "buildspace_join_" + currentPageFile(); }
