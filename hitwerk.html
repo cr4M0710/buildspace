@@ -3792,63 +3792,78 @@ var qrcode = function() {
   }
   ACT.checkYears = (el) => checkYears(deckById(el.dataset.id));
   // ---- Originaljahre im Hintergrund prüfen (Warteschlange, übersteht Neuladen) ----
-  const yj = { running: false, paused: false, done: 0, changed: 0, total: 0, cur: '' };
-  (function () { const st = store.get('hw.yearJob', null); if (st) { yj.done = st.done || 0; yj.changed = st.changed || 0; yj.total = st.total || 0; } })();
+  // Fortschritt = Gesamt − Rest der Warteschlange (kann nie über 100 % laufen).
+  // Nur EIN Tab/Fenster prüft gleichzeitig (Sperre in localStorage), ein Abbruch beendet alte Durchläufe sicher.
+  const yj = { running: false, paused: false, changed: 0, total: 0, cur: '', gen: 0, me: uid() };
+  (function () { const st = store.get('hw.yearJob', null); if (st) { yj.changed = st.changed || 0; yj.total = st.total || 0; } })();
   const yq = () => store.get('hw.yearQueue', []);
-  function yqSave(q) { store.set('hw.yearQueue', q); store.set('hw.yearJob', { done: yj.done, changed: yj.changed, total: yj.total }); }
+  const yDone = () => Math.max(0, Math.min(yj.total, yj.total - yq().length));
+  function yqSave(q) { store.set('hw.yearQueue', q); store.set('hw.yearJob', { changed: yj.changed, total: Math.max(yj.total, q.length) }); }
+  function yLock() { const l = store.get('hw.yearLock', null); if (l && l.o !== yj.me && Date.now() - l.t < 15000) return false; store.set('hw.yearLock', { o: yj.me, t: Date.now() }); return true; }
   function checkYears(d, ids) {
     const q = yq();
-    if (!q.length) { yj.done = 0; yj.changed = 0; yj.total = 0; }
+    if (!q.length) { yj.changed = 0; yj.total = 0; }
     const have = new Set(q.map(x => x.d + '|' + x.c));
     let added = 0;
-    d.cards.filter(c => !ids || ids.includes(c.id)).forEach(c => { if (!have.has(d.id + '|' + c.id)) { q.push({ d: d.id, c: c.id }); added++; } });
-    yj.total += added; yqSave(q);
+    d.cards.filter(c => !ids || ids.includes(c.id)).forEach(c => { if (!have.has(d.id + '|' + c.id)) { q.push({ d: d.id, c: c.id }); have.add(d.id + '|' + c.id); added++; } });
+    yj.total = (q.length - added === 0 ? 0 : Math.max(yj.total, q.length - added)) + added; yqSave(q);
     if (!added) return toast('Diese Karten werden schon geprüft.');
     toast('Originaljahre werden im Hintergrund geprüft – du kannst weiterarbeiten.');
     yj.paused = false; runYears();
   }
   async function runYears() {
-    if (yj.running) return; yj.running = true; yearChip();
+    if (yj.running) return;
+    if (!yLock()) { yearChip(); setTimeout(() => { if (yq().length && !yj.paused) runYears(); }, 16000); return; }
+    const my = ++yj.gen; yj.running = true; yearChip();
     try {
-      while (!yj.paused) {
+      while (!yj.paused && my === yj.gen) {
         const q = yq(); if (!q.length) break;
+        if (!yLock()) break;
         const job = q[0]; const d = deckById(job.d); const c = d && d.cards.find(x => x.id === job.c);
         if (c) {
           yj.cur = c.artist + ' – ' + c.title; yearChip();
-          try {
-            const y = await S.originalYear(c);
-            if (y && (!c.year || y < c.year)) { if (!c.spYear) c.spYear = c.year; c.year = y; c.yearChanged = true; c.yearOk = false; yj.changed++; }
-          } catch (e) { console.warn(e); if (!navigator.onLine) { yj.paused = true; toast('Keine Internetverbindung – Prüfung pausiert.', true); break; } }
+          let y = null;
+          try { y = await S.originalYear(c); }
+          catch (e) { console.warn(e); if (!navigator.onLine) { yj.paused = true; toast('Keine Internetverbindung – Prüfung pausiert.', true); break; } }
+          if (my !== yj.gen) return;            // abgebrochen/neu gestartet: Ergebnis verwerfen
+          if (y && (!c.year || y < c.year)) { if (!c.spYear) c.spYear = c.year; c.year = y; c.yearChanged = true; c.yearOk = false; yj.changed++; }
           saveDecks();
         }
-        const q2 = yq(); if (q2.length && q2[0].d === job.d && q2[0].c === job.c) q2.shift();
-        yj.done++; yqSave(q2); yearChip();
+        const q2 = yq().filter(x => !(x.d === job.d && x.c === job.c));
+        yqSave(q2); yearChip();
         const r = route(); if (r.v === 'deck' && r.args[0] === job.d && !$('.modal')) { const l = $('#card-list'); if (l && d) l.innerHTML = cardRows(d); }
       }
     } finally {
-      yj.running = false;
-      if (!yq().length && yj.total) {
-        toast('Originaljahre fertig: ' + yj.done + ' geprüft · ' + yj.changed + ' korrigiert');
-        const r = route(); if (r.v === 'deck' && !$('.modal')) { const y = scrollY; render(); scrollTo(0, y); }
-        yj.done = yj.changed = yj.total = 0; store.del('hw.yearJob');
+      if (my === yj.gen) {
+        yj.running = false;
+        const l = store.get('hw.yearLock', null); if (l && l.o === yj.me) store.del('hw.yearLock');
+        if (!yq().length && yj.total) {
+          toast('Originaljahre fertig: ' + yj.total + ' geprüft · ' + yj.changed + ' korrigiert');
+          const r = route(); if (r.v === 'deck' && !$('.modal')) { const y = scrollY; render(); scrollTo(0, y); }
+          yj.changed = yj.total = 0; store.del('hw.yearJob');
+        }
+        yearChip();
       }
-      yearChip();
     }
   }
   function yearChip() {
     let el = $('#yearchip'); const q = yq();
     if (!q.length && !yj.running) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement('div'); el.id = 'yearchip'; document.body.appendChild(el); }
-    const pct = yj.total ? Math.round(yj.done / yj.total * 100) : 0;
+    const done = yDone(); const pct = yj.total ? Math.round(done / yj.total * 100) : 0;
     el.className = yj.open ? 'yc-open' : 'yc-mini';
-    if (!yj.open) { el.innerHTML = '<button data-act="yearOpen" aria-label="Originaljahr-Prüfung anzeigen">' + (yj.paused ? '⏸' : '<span class="eq"><i></i><i></i><i></i><i></i></span>') + ' Jahre ' + yj.done + '/' + yj.total + '</button>'; return; }
-    el.innerHTML = '<div class="yc-row"><span class="yc-t">' + (yj.paused ? '⏸ Jahre-Prüfung pausiert' : '<span class="eq"><i></i><i></i><i></i><i></i></span> Originaljahre') + ' <b>' + yj.done + '/' + yj.total + '</b>' + (yj.changed ? ' · ' + yj.changed + ' korrigiert' : '') + '</span>' +
+    if (!yj.open) { el.innerHTML = '<button data-act="yearOpen" aria-label="Originaljahr-Prüfung anzeigen">' + (yj.paused ? '⏸' : '<span class="eq"><i></i><i></i><i></i><i></i></span>') + ' Jahre ' + done + '/' + yj.total + '</button>'; return; }
+    el.innerHTML = '<div class="yc-row"><span class="yc-t">' + (yj.paused ? '⏸ Jahre-Prüfung pausiert' : '<span class="eq"><i></i><i></i><i></i><i></i></span> Originaljahre') + ' <b>' + done + '/' + yj.total + '</b>' + (yj.changed ? ' · ' + yj.changed + ' korrigiert' : '') + '</span>' +
       '<button class="btn sm ghost" data-act="yearOpen" aria-label="Einklappen">▴</button><button class="btn sm ghost" data-act="yearPause">' + (yj.paused ? 'Weiter' : 'Pause') + '</button><button class="btn sm ghost" data-act="yearStop" aria-label="Prüfung abbrechen">✕</button></div>' +
       '<div class="progress"><i style="width:' + pct + '%"></i></div>' + (yj.cur && !yj.paused ? '<div class="yc-cur">' + esc(yj.cur) + '</div>' : '');
   }
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'hw.yearQueue' || e.key === 'hw.yearJob') { const st = store.get('hw.yearJob', null); yj.total = st ? st.total || 0 : (yq().length ? yj.total : 0); yj.changed = st ? st.changed || 0 : 0; yearChip(); }
+    if (e.key === 'hw.decks') { decks = store.get(LSK.decks, decks); }
+  });
   ACT.yearOpen = () => { yj.open = !yj.open; yearChip(); };
-  ACT.yearPause = () => { yj.paused = !yj.paused; if (!yj.paused) runYears(); yearChip(); };
-  ACT.yearStop = () => { yj.paused = true; store.set('hw.yearQueue', []); toast('Prüfung beendet: ' + yj.done + ' geprüft · ' + yj.changed + ' korrigiert'); yj.done = yj.changed = yj.total = 0; store.del('hw.yearJob'); yj.cur = ''; yearChip(); setTimeout(() => { yj.paused = false; }, 1500); };
+  ACT.yearPause = () => { yj.paused = !yj.paused; if (yj.paused) { yj.gen++; yj.running = false; store.del('hw.yearLock'); } else runYears(); yearChip(); };
+  ACT.yearStop = () => { const done = yDone(); yj.gen++; yj.running = false; yj.paused = false; store.set('hw.yearQueue', []); store.del('hw.yearLock'); toast('Prüfung beendet: ' + done + ' geprüft · ' + yj.changed + ' korrigiert'); yj.changed = yj.total = 0; store.del('hw.yearJob'); yj.cur = ''; yearChip(); };
   ACT.fillLinks = async (el) => {
     const d = deckById(el.dataset.id);
     if (!S.loggedIn()) return spotifyNeeded('Zum Ergänzen der Spotify-Links muss Hitwerk mit Spotify verbunden sein.');
