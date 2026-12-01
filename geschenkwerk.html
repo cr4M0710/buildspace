@@ -499,8 +499,8 @@ function vStart() {
 function vPersonen() {
   if (S.ui.person && S.st.personen[S.ui.person]) return vPerson(S.st.personen[S.ui.person], S.ui.person);
   const pers = vals(S.st.personen).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
-  let h = `<div class="row" style="margin:4px 2px 12px"><h1 style="margin:0;flex:1">Personen</h1><button class="btn pri sm" data-act="newperson">＋ Person</button></div>`;
-  if (!pers.length) return h + `<div class="card empty"><div class="big">👪</div><p>Noch niemand eingetragen.<br>Lege Familie und Freunde an, die du beschenken möchtest.</p><button class="btn pri" data-act="newperson">Erste Person anlegen</button></div>`;
+  let h = `<div class="row" style="margin:4px 2px 12px"><h1 style="margin:0;flex:1">Personen</h1><button class="btn sm" data-act="import">📇 Import</button><button class="btn pri sm" data-act="newperson">＋ Person</button></div>`;
+  if (!pers.length) return h + `<div class="card empty"><div class="big">👪</div><p>Noch niemand eingetragen.<br>Lege Familie und Freunde an, die du beschenken möchtest – oder übernimm sie mit Geburtstagen aus deinen iPhone-Kontakten.</p><div class="row" style="justify-content:center"><button class="btn pri" data-act="newperson">Erste Person anlegen</button><button class="btn" data-act="import">📇 Aus Kontakten / Kalender</button></div></div>`;
   const gs = vals(S.st.geschenke), wj = weihnachtsJahr();
   pers.forEach(p => {
     const ng = naechsterGeburtstag(p); const pg = gs.filter(g => g.person === p.id && +g.jahr >= wj - 0 && g.status !== 'verschenkt');
@@ -637,7 +637,7 @@ function formPerson(pid) {
     <label class="f">Name<input class="in-f" id="pName" value="${esc(p.name || '')}" placeholder="z. B. Mama, Lisa, Opa Kurt" maxlength="60"></label>
     <label class="f">Beziehung <small>(optional)</small><input class="in-f" id="pBez" value="${esc(p.beziehung || '')}" placeholder="Familie, Freundeskreis, Team …" maxlength="40"></label>
     <label class="f">Symbol</label>${emojiWahl(PERSON_EMOJI, p.emoji || '🙂')}
-    <label class="f">Geburtstag <small>(Jahr optional – dann wird das Alter angezeigt)</small><input type="date" class="in-f" id="pGeb" value="${esc(p.geburtstag || '')}"></label>
+    <label class="f">Geburtstag <small>(Jahr unbekannt? 1900 eintragen – sonst wird das Alter angezeigt)</small><input type="date" class="in-f" id="pGeb" value="${esc(p.geburtstag || '')}"></label>
     <div class="grid2"><label class="f">Budget Weihnachten<input class="in-f" id="pBW" inputmode="decimal" value="${p.budgetW != null ? String(p.budgetW).replace('.', ',') : ''}" placeholder="€"></label><label class="f">Budget Geburtstag<input class="in-f" id="pBG" inputmode="decimal" value="${p.budgetG != null ? String(p.budgetG).replace('.', ',') : ''}" placeholder="€"></label></div>
     <label class="f">Notizen <small>(Größen, Vorlieben, Hobbys …)</small><textarea class="in-f" id="pNotiz" maxlength="800">${esc(p.notiz || '')}</textarea></label>
     <button class="btn pri block" style="margin-top:16px" id="pSave">Speichern</button>`, r => {
@@ -841,6 +841,138 @@ function beitrittsDialog(ws) {
   });
 }
 
+/* ======================= Geburtstage importieren (vCard / iCalendar) ======================= */
+function entfalten(t) { return String(t).replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n[ \t]/g, ''); }
+function vWert(v) { return v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').trim(); }
+function qpDecode(v) { try { const b = v.replace(/=\n/g, '').replace(/=([0-9A-F]{2})/gi, (m, h) => '%' + h); return decodeURIComponent(b); } catch (e) { return v; } }
+function datumAus(roh, ohneJahr) {
+  roh = String(roh || '').trim(); let m;
+  if ((m = roh.match(/^--(\d{2})-?(\d{2})/))) return '1900-' + m[1] + '-' + m[2];
+  if ((m = roh.match(/^(\d{4})-?(\d{2})-?(\d{2})/))) { let y = +m[1]; if (ohneJahr || y < 1880 || y > new Date().getFullYear()) y = 1900; if (+m[2] < 1 || +m[2] > 12 || +m[3] < 1 || +m[3] > 31) return ''; return y + '-' + m[2] + '-' + m[3]; }
+  return '';
+}
+function parseVcard(text) {
+  const out = [];
+  entfalten(text).split(/BEGIN:VCARD/i).slice(1).forEach(block => {
+    let fn = '', n = '', bday = '', org = '';
+    block.split('\n').forEach(z => {
+      const i = z.indexOf(':'); if (i < 0) return;
+      const kopf = z.slice(0, i), wert = z.slice(i + 1); const key = kopf.split(';')[0].replace(/^item\d+\./i, '').toUpperCase();
+      let v = /QUOTED-PRINTABLE/i.test(kopf) ? qpDecode(wert) : wert;
+      if (key === 'FN') fn = vWert(v);
+      else if (key === 'N') { const t = v.split(';').map(vWert); n = [t[1], t[0]].filter(Boolean).join(' '); }
+      else if (key === 'ORG') org = vWert(v.split(';')[0]);
+      else if (key === 'BDAY') bday = datumAus(v, /X-APPLE-OMIT-YEAR/i.test(kopf));
+    });
+    const name = (fn || n || org).slice(0, 60);
+    if (name) out.push({ name, geburtstag: bday });
+  });
+  return out;
+}
+function nameAusTitel(t) {
+  t = t.replace(/[🎂🎉🎈🥳🎁]/gu, '').trim(); let m;
+  if ((m = t.match(/^Geburtstag\s+(?:von\s+)?(.+)$/i))) return m[1];
+  if ((m = t.match(/^(.+?)\s+hat\s+Geburtstag/i))) return m[1];
+  if ((m = t.match(/^(.+?)(?:’s?|'s?)\s+(?:\d+\.\s*)?Geburtstag$/i))) return m[1];
+  if ((m = t.match(/^(.+?)\s+(?:\d+\.\s*)?Geburtstag$/i))) return m[1];
+  if ((m = t.match(/^(.+?)(?:’s|'s)\s+(?:\d+\w*\s+)?Birthday$/i))) return m[1];
+  if ((m = t.match(/^Birthday\s*(?:of|:|-)?\s*(.+)$/i))) return m[1];
+  if ((m = t.match(/^(?:Geb\.|Gbt\.?|Bday)\s*:?\s*(.+)$/i))) return m[1];
+  return t;
+}
+function parseIcs(text) {
+  const out = [];
+  entfalten(text).split(/BEGIN:VEVENT/i).slice(1).forEach(block => {
+    let sum = '', start = '', jaehrlich = false;
+    block.split('\n').forEach(z => {
+      const i = z.indexOf(':'); if (i < 0) return; const key = z.slice(0, i).split(';')[0].toUpperCase(); const v = z.slice(i + 1);
+      if (key === 'SUMMARY') sum = vWert(v);
+      else if (key === 'DTSTART') start = v.trim();
+      else if (key === 'RRULE' && /FREQ=YEARLY/i.test(v)) jaehrlich = true;
+    });
+    const istGeb = /geburtstag|birthday|🎂|\bgeb\b|bday/i.test(sum);
+    if (!sum || !start || !(istGeb || jaehrlich)) return;
+    const name = nameAusTitel(sum).trim().slice(0, 60); if (!name) return;
+    /* Erster Termin = Geburtsjahr nur bei sich jährlich wiederholenden Geburtstagsterminen aus der Vergangenheit */
+    const y = +start.slice(0, 4);
+    out.push({ name, geburtstag: datumAus(start, !jaehrlich || y >= new Date().getFullYear() - 1), vorschlag: istGeb });
+  });
+  return out;
+}
+function importDialog() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  sheet(`${kopf('📇 Geburtstage importieren')}
+    <p class="small" style="margin:0 0 10px">Übernimm Familie und Freunde samt Geburtstag aus deinen Kontakten oder einem Kalender. Die Daten werden nur hier auf dem Gerät gelesen – nichts wird hochgeladen, solange deine Liste nicht geteilt ist.</p>
+    <div class="card tight" style="background:var(--bg);box-shadow:none">
+      <h3 style="margin:2px 0 6px">📱 Aus den iPhone-Kontakten <span class="chip g">empfohlen</span></h3>
+      <ol class="small" style="margin:0;padding-left:20px;line-height:1.6">
+        <li>App <b>Kontakte</b> öffnen, oben links auf <b>Listen</b> tippen.</li>
+        <li><b>Alle Kontakte</b> (oder eine eigene Liste, z. B. „Familie“) <b>lange drücken</b> → <b>Exportieren</b>.</li>
+        <li><b>In „Dateien“ sichern</b> wählen.</li>
+        <li>Hier auf <b>Datei auswählen</b> tippen und die gespeicherte <b>.vcf</b>-Datei öffnen.</li>
+      </ol>
+      <p class="tiny mut" style="margin:6px 0 0">Einzelne Person: Kontakt öffnen → „Kontakt teilen“ → „In Dateien sichern“. Auf dem Mac: Kontakte auswählen → Ablage › Exportieren › vCard.</p>
+    </div>
+    <div class="card tight" style="background:var(--bg);box-shadow:none">
+      <h3 style="margin:2px 0 6px">📅 Aus einem Kalender (.ics)</h3>
+      <p class="small" style="margin:0">Der Geburtstagskalender des iPhones kommt aus den Kontakten – dafür also besser den Weg oben nutzen. Geburtstage, die als eigene Termine in einem Kalender stehen (z. B. Google Kalender: Einstellungen › Import &amp; Export › Exportieren, oder Mac-Kalender: Kalender auswählen › Ablage › Exportieren), lassen sich als <b>.ics</b>-Datei übernehmen. Erkannt werden jährliche Termine wie „Geburtstag Oma“ oder „Lisas Geburtstag“ – die Namen kannst du vor dem Übernehmen noch anpassen.</p>
+    </div>
+    <label class="btn pri block" style="cursor:pointer;margin-top:6px">📂 Datei auswählen (.vcf oder .ics)<input type="file" id="impFile" accept=".vcf,.vcard,.ics,.ical,text/vcard,text/x-vcard,text/calendar" ${ios ? '' : 'multiple'} hidden></label>`, r => {
+    r.querySelector('#impFile').onchange = async e => {
+      const files = [...e.target.files]; if (!files.length) return;
+      let liste = [];
+      for (const f of files) {
+        if (f.size > 15e6) { toast('Datei ist zu groß'); continue; }
+        const t = await f.text();
+        if (/BEGIN:VCARD/i.test(t)) liste = liste.concat(parseVcard(t));
+        else if (/BEGIN:VCALENDAR|BEGIN:VEVENT/i.test(t)) liste = liste.concat(parseIcs(t));
+      }
+      importVorschau(liste);
+    };
+  });
+}
+function importVorschau(liste) {
+  const vorh = {}; vals(S.st.personen).forEach(p => vorh[p.name.trim().toLowerCase()] = p);
+  const gesehen = new Set();
+  const zeilen = liste.filter(x => { const k = x.name.toLowerCase(); if (gesehen.has(k)) return false; gesehen.add(k); return true; }).map((x, i) => {
+    const p = vorh[x.name.toLowerCase()];
+    const aktion = !p ? 'neu' : (!p.geburtstag && x.geburtstag) ? 'ergaenzen' : 'da';
+    return Object.assign({ i, aktion, pid: p && p.id }, x);
+  });
+  if (!zeilen.length) { sheet(`${kopf('📇 Import')}<div class="empty"><div class="big">🤷</div><p>In der Datei wurden keine Kontakte oder Geburtstagstermine gefunden.</p><button class="btn" data-act="import">Andere Datei wählen</button></div>`); return; }
+  const mitGeb = zeilen.filter(z => z.geburtstag);
+  zeilen.sort((a, b) => (!!b.geburtstag - !!a.geburtstag) || a.name.localeCompare(b.name, 'de'));
+  const fmt = g => { if (!g) return '<span class="mut">ohne Geburtstag</span>'; const [y, m, d] = g.split('-').map(Number); return `🎂 ${d}.${m}.${y > 1900 ? y : ''}`; };
+  sheet(`${kopf('📇 Auswählen')}
+    <p class="small" style="margin:0 0 8px">${zeilen.length} gefunden, davon ${mitGeb.length} mit Geburtstag. Wähle aus, wen du übernehmen möchtest – meist nur Familie und enge Freunde.</p>
+    <div class="row" style="margin-bottom:8px"><input class="in-f" id="impSuche" placeholder="🔍 Suchen" style="margin:0;flex:1;min-width:150px"><label class="check small" style="padding:0"><input type="checkbox" id="impNurGeb" ${mitGeb.length ? 'checked' : ''}> nur mit Geburtstag</label></div>
+    <div id="impListe" style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff">${zeilen.map(z => `<label class="row imp-z" data-name="${esc(z.name.toLowerCase())}" data-geb="${z.geburtstag ? 1 : 0}" style="padding:9px 12px;border-bottom:1px solid var(--line);gap:10px;cursor:pointer;flex-wrap:nowrap">
+      <input type="checkbox" data-i="${z.i}" ${z.aktion === 'da' ? 'disabled' : ''} style="width:22px;height:22px;accent-color:var(--grn);flex:none">
+      <span style="flex:1;min-width:0"><input class="in-f imp-name" data-i="${z.i}" value="${esc(z.name)}" maxlength="60" aria-label="Name" style="margin:0;min-height:34px;padding:5px 8px;font-weight:800" ${z.aktion === 'da' ? 'disabled' : ''}><span class="tiny">${fmt(z.geburtstag)}</span></span>
+      <span class="chip ${z.aktion === 'neu' ? 'g' : z.aktion === 'ergaenzen' ? 'y' : ''}" style="flex:none">${z.aktion === 'neu' ? 'neu' : z.aktion === 'ergaenzen' ? 'Geburtstag ergänzen' : 'schon da'}</span></label>`).join('')}</div>
+    <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="impAlle">Alle sichtbaren wählen</button><button class="btn ghost sm" id="impKeine">Keine</button></div>
+    <button class="btn pri block" style="margin-top:12px" id="impOk" disabled>Übernehmen</button>`, r => {
+    const boxen = () => [...r.querySelectorAll('#impListe input[type=checkbox]')];
+    const sichtbar = el => el.closest('.imp-z').style.display !== 'none';
+    const zaehle = () => { const n = boxen().filter(b => b.checked).length; const b = r.querySelector('#impOk'); b.disabled = !n; b.textContent = n ? `${n} übernehmen` : 'Übernehmen'; };
+    const filtern = () => { const q = r.querySelector('#impSuche').value.trim().toLowerCase(); const nurG = r.querySelector('#impNurGeb').checked; r.querySelectorAll('.imp-z').forEach(z => { z.style.display = (!q || z.dataset.name.includes(q)) && (!nurG || z.dataset.geb === '1') ? '' : 'none'; }); };
+    r.querySelector('#impSuche').oninput = filtern; r.querySelector('#impNurGeb').onchange = filtern; filtern();
+    r.querySelector('#impListe').addEventListener('change', zaehle);
+    r.querySelector('#impAlle').onclick = () => { boxen().forEach(b => { if (!b.disabled && sichtbar(b)) b.checked = true; }); zaehle(); };
+    r.querySelector('#impKeine').onclick = () => { boxen().forEach(b => b.checked = false); zaehle(); };
+    r.querySelector('#impOk').onclick = () => {
+      let neu = 0, erg = 0;
+      boxen().filter(b => b.checked).forEach(b => {
+        const z = zeilen.find(x => x.i === +b.dataset.i); if (!z) return;
+        const nm = (r.querySelector(`.imp-name[data-i="${z.i}"]`).value.trim() || z.name).slice(0, 60);
+        if (z.aktion === 'neu') { setze(['personen', neueId()], { name: nm, beziehung: '', emoji: '🙂', geburtstag: z.geburtstag || '', budgetW: null, budgetG: null, notiz: '' }, true); neu++; }
+        else if (z.aktion === 'ergaenzen') { setze(['personen', z.pid, 'geburtstag'], z.geburtstag, true); erg++; }
+      });
+      zu(); toast([neu && neu + ' Person' + (neu > 1 ? 'en' : '') + ' angelegt', erg && erg + ' Geburtstag' + (erg > 1 ? 'e' : '') + ' ergänzt'].filter(Boolean).join(' · ') || 'Nichts übernommen');
+    };
+  });
+}
+
 /* ======================= Wunschliste teilen ======================= */
 async function listeTeilen(lid) {
   const l = S.st.wunschlisten[lid];
@@ -999,6 +1131,7 @@ document.addEventListener('click', e => {
     case 'close': zu(); break;
     case 'settings': einstellungen(); break;
     case 'newperson': formPerson(); break;
+    case 'import': importDialog(); break;
     case 'editperson': formPerson(id); break;
     case 'person': S.ui.tab = 'personen'; S.ui.person = id; speichern(); render(); window.scrollTo(0, 0); break;
     case 'back': S.ui.person = null; S.ui.liste = null; speichern(); render(); break;
