@@ -596,6 +596,61 @@ service cloud.firestore {
       }
     }
 
+    // =================================================================
+    // Geschenkwerk (geschenkwerk.html)
+    // - geschenkwerk/{liste}: gemeinsame Geschenkeliste. Die ID (24
+    //   Zeichen) im Einladungslink ist der Zugang – lesen/schreiben mit
+    //   (anonymer) Sitzung, Listen nie.
+    // - geschenkwerk_schluessel/{uid}: welche Liste dieses Gerät kennt
+    //   (nur für das eigene Gerät lesbar). Dient als Nachweis fürs
+    //   Bearbeiten der geteilten Wunschlisten, ohne die Listen-ID dort
+    //   offenzulegen.
+    // - geschenkwerk_wunsch/{ansicht}: veröffentlichte Wunschliste.
+    //   Lesen mit Link; bearbeiten nur, wer die zugehörige Liste kennt
+    //   (sha256(Listen-ID) == kHash); Besucher:innen dürfen nur das Feld
+    //   „reserviert“ ändern.
+    // =================================================================
+    function gw_kennt(kHash) {
+      let pfad = /databases/$(database)/documents/geschenkwerk_schluessel/$(request.auth.uid);
+      return angemeldet() && exists(pfad)
+        && hashing.sha256(get(pfad).data.k).toHexString().lower() == kHash;
+    }
+    match /geschenkwerk/{liste} {
+      allow get: if angemeldet() && liste.matches('^[A-Za-z0-9]{24}$');
+      allow list: if false;
+      allow create, update: if angemeldet() && liste.matches('^[A-Za-z0-9]{24}$')
+        && neu().keys().hasOnly(['v', 'mitglieder', 'personen', 'geschenke', 'wunschlisten', 'erstellt', 'geaendert'])
+        && neu().get('mitglieder', {}) is map && neu().get('mitglieder', {}).size() <= 30
+        && neu().get('personen', {}) is map && neu().get('personen', {}).size() <= 300
+        && neu().get('geschenke', {}) is map && neu().get('geschenke', {}).size() <= 3000
+        && neu().get('wunschlisten', {}) is map && neu().get('wunschlisten', {}).size() <= 50;
+      allow delete: if false;
+    }
+    match /geschenkwerk_schluessel/{uid} {
+      allow get: if angemeldet() && request.auth.uid == uid;
+      allow create, update: if angemeldet() && request.auth.uid == uid
+        && nurFelder(['k']) && neu().k is string && neu().k.matches('^[A-Za-z0-9]{24}$')
+        && exists(/databases/$(database)/documents/geschenkwerk/$(neu().k));
+      allow list, delete: if false;
+    }
+    match /geschenkwerk_wunsch/{ansicht} {
+      function gw_inhalt() {
+        return nurFelder(['titel', 'name', 'anlass', 'thema', 'gruss', 'wuensche', 'kHash', 'reserviert', 'aktualisiert'])
+          && istText(neu().titel, 120) && istText(neu().name, 60) && istText(neu().anlass, 80)
+          && neu().thema in ['weihnachten', 'geburtstag', 'schlicht'] && istText(neu().gruss, 600)
+          && neu().wuensche is list && neu().wuensche.size() <= 100
+          && neu().kHash is string && neu().kHash.size() == 64
+          && neu().get('reserviert', {}) is map && neu().get('reserviert', {}).size() <= 100;
+      }
+      allow get: if true;
+      allow list: if false;
+      allow create: if ansicht.matches('^[A-Za-z0-9]{24}$') && gw_inhalt() && gw_kennt(neu().kHash);
+      allow update: if (gw_inhalt() && gw_kennt(alt().kHash) && neu().kHash == alt().kHash)
+        || (angemeldet() && geaendert().hasOnly(['reserviert'])
+            && neu().reserviert is map && neu().reserviert.size() <= 100);
+      allow delete: if gw_kennt(alt().kHash);
+    }
+
     // Newsletter: läuft NICHT über Firestore (Google Apps Script) – nichts zu tun.
   }
 }

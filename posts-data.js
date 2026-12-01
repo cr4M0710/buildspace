@@ -1429,4 +1429,16 @@ const posts = [
     titleEn: "Hitwerk – Music Cards",
     excerptEn: "Make your own music timeline cards: paste a Spotify playlist, album or song, pick a genre look and icons and print them double-sided as a PDF (backs mirrored to match). Original release years are checked via MusicBrainz. Play digitally on one device or with everyone on their own phone, songs play hidden via Spotify, and printed cards can be scanned."
    },
+   {
+    title: "Geschenkwerk – Geschenke & Wunschlisten",
+    excerpt: "Weihnachts- und Geburtstagsgeschenke für Familie und Freunde sammeln: Ideen mit Link und Preis, Status von Idee bis verschenkt, Budgets und Geburtstags-Erinnerungen. Gemeinsame Geschenke werden in der Kasse fair aufgeteilt (wer schuldet wem wie viel). Die Liste lässt sich mit Partner:in oder Familie teilen und live gemeinsam bearbeiten. Außerdem: eigene Wunschliste als schön gestaltetes PDF mit klickbaren Links und QR-Codes oder als Link, über den andere Wünsche heimlich reservieren.",
+    date: "2026-12-01",
+    category: "freizeit",
+    subcategory: null,
+    url: "geschenkwerk.html",
+    emoji: "🎁",
+    tags: ["tool"],
+    titleEn: "Geschenkwerk – Gifts & Wish Lists",
+    excerptEn: "Collect Christmas and birthday gifts for family and friends: ideas with link and price, status from idea to given, budgets and birthday reminders. Shared gifts are split fairly in the cash book (who owes whom how much). Share the list with your partner or family and edit it together live. Plus: your own wish list as a beautifully designed PDF with clickable links and QR codes, or as a link where others can secretly reserve wishes."
+   },
 ];
