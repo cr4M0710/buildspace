@@ -90,6 +90,11 @@ PATCHES = {
    'replace': [('Online mit Raumcode oder zusammen an einem Gerät, zum Beispiel am iPad mit Beamer.', 'Alle spielen zusammen an einem Gerät, zum Beispiel am iPad mit Beamer.')],
    'js': note('#cardLocal', HINT),
  },
+ 'gleichungs-waage.html': {
+   'css': '#modes .pick[data-mode="net"],#netTabs{display:none!important}#modes{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}',
+   'replace': [('Allein, zu zweit an einem Gerät oder zu zweit an zwei Geräten mit Code.', 'Allein oder zu zweit abwechselnd an einem Gerät.')],
+   'js': note('#modes', HINT),
+ },
  'millionenquiz.html': {},   # blendet das Klassenspiel ohne PeerJS selbst aus
  'spielesalon.html': {
    'css': '.card:has(#inCode)>.lbl:not(:first-child),.card:has(#inCode) .joinrow,.card:has(#inCode) .hint,#joinNote,#mFriends{display:none!important}',
