@@ -3244,7 +3244,9 @@ var qrcode = function() {
     if (!r.ok) {
       const raw = (j && j.error && (j.error.message || j.error)) || ('HTTP ' + r.status);
       let msg = String(raw);
-      if (r.status === 404) msg = 'Bei Spotify nicht gefunden (' + msg + '). Spotify-eigene Playlists und Mixe sind für private Apps gesperrt.';
+      if (r.status >= 500) msg = 'Spotify ist gerade nicht erreichbar (Fehler ' + r.status + '). Bitte gleich nochmal versuchen.';
+      else if (r.status === 404 && /\/me\/player/.test(path)) msg = 'Spotify-Gerät nicht gefunden.';
+      else if (r.status === 404) msg = 'Bei Spotify nicht gefunden (' + msg + '). Spotify-eigene Playlists und Mixe sind für private Apps gesperrt.';
       else if (r.status === 403 && /registered|developer\.spotify/i.test(msg)) msg = 'Dieses Spotify-Konto ist in deiner Spotify-App nicht freigegeben. Im Developer-Dashboard unter „User Management“ eintragen oder mit dem Konto anmelden, mit dem die App erstellt wurde.';
       else if (r.status === 403) msg = 'Spotify verweigert den Zugriff (' + msg + ').';
       const e = new Error(msg); e.status = r.status; e.reason = j && j.error && j.error.reason; throw e;
@@ -3330,16 +3332,32 @@ var qrcode = function() {
 
   // ---- Wiedergabe (Spotify Connect, Premium) ----
   async function devices() { const j = await api('/me/player/devices'); return (j && j.devices) || []; }
+  // Spielt einen Song über Spotify Connect. iOS legt die Spotify-App im Hintergrund oft schlafen –
+  // Spotify antwortet dann mit 502/503/404. Deshalb: Gerät neu suchen, Wiedergabe dorthin holen, erneut versuchen.
   async function play(sid, positionMs, deviceId) {
-    let dev = deviceId;
-    if (!dev) {
-      const ds = await devices();
-      const d = ds.find(x => x.is_active) || ds[0];
-      if (!d) { const e = new Error('Kein Spotify-Gerät gefunden. Öffne kurz die Spotify-App auf dem Gerät, das abspielen soll, und versuche es erneut.'); e.noDevice = true; throw e; }
-      dev = d.id;
+    const body = JSON.stringify({ uris: ['spotify:track:' + sid], position_ms: positionMs || 0 });
+    let last = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        let dev = attempt === 0 ? deviceId : null;
+        if (!dev) {
+          const ds = await devices();
+          const d = ds.find(x => x.is_active) || ds.find(x => /smartphone/i.test(x.type)) || ds[0];
+          if (!d) { const e = new Error('Kein Spotify-Gerät gefunden. Öffne kurz die Spotify-App auf dem Gerät, das abspielen soll, und versuche es erneut.'); e.noDevice = true; throw e; }
+          dev = d.id;
+          if (attempt > 0 || !d.is_active) { try { await api('/me/player', { method: 'PUT', body: JSON.stringify({ device_ids: [dev], play: false }) }); await sleep(400); } catch (e) { } }
+        }
+        await api('/me/player/play?device_id=' + encodeURIComponent(dev), { method: 'PUT', body });
+        return dev;
+      } catch (e) {
+        if (e.noDevice || e.auth) throw e;
+        last = e;
+        if (!(e.status >= 500 || e.status === 404)) throw e;
+        await sleep(500 * (attempt + 1));
+      }
     }
-    await api('/me/player/play?device_id=' + encodeURIComponent(dev), { method: 'PUT', body: JSON.stringify({ uris: ['spotify:track:' + sid], position_ms: positionMs || 0 }) });
-    return dev;
+    const e = new Error('Die Spotify-App antwortet gerade nicht (sie schläft meist im Hintergrund). Tippe „In Spotify öffnen“ – der Song startet dann direkt in Spotify. Oder Spotify kurz öffnen, zurückkommen und „Nochmal abspielen“.');
+    e.unreachable = true; e.status = last && last.status; throw e;
   }
   async function pause() { try { await api('/me/player/pause', { method: 'PUT' }); } catch (e) { if (e.status !== 403 && e.status !== 404) throw e; } }
 
@@ -3864,17 +3882,23 @@ var qrcode = function() {
   ACT.yearOpen = () => { yj.open = !yj.open; yearChip(); };
   ACT.yearPause = () => { yj.paused = !yj.paused; if (yj.paused) { yj.gen++; yj.running = false; store.del('hw.yearLock'); } else runYears(); yearChip(); };
   ACT.yearStop = () => { const done = yDone(); yj.gen++; yj.running = false; yj.paused = false; store.set('hw.yearQueue', []); store.del('hw.yearLock'); toast('Prüfung beendet: ' + done + ' geprüft · ' + yj.changed + ' korrigiert'); yj.changed = yj.total = 0; store.del('hw.yearJob'); yj.cur = ''; yearChip(); };
+  async function fillLinks(d) {
+    const list = d.cards.filter(c => !c.sid); let ok = 0;
+    if (!list.length) return 0;
+    const m = modal('<h2>Spotify-Links ergänzen</h2><p class="small mut">Damit jeder QR-Code direkt zum Song führt.</p><div class="progress"><i id="fl-bar"></i></div><p class="small mut" id="fl-txt"></p>');
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i]; const t = $('#fl-txt', m); if (t) t.textContent = c.artist + ' – ' + c.title;
+      try { const r = await S.search('track:' + c.title + ' artist:' + c.artist.split(',')[0]) || await S.search(c.artist + ' ' + c.title); if (r) { c.sid = r.sid; ok++; } }
+      catch (e) { if (e.auth) { closeModal(); spotifyNeeded(e.message); return ok; } }
+      const b = $('#fl-bar', m); if (b) b.style.width = Math.round((i + 1) / list.length * 100) + '%';
+    }
+    saveDecks(); closeModal(); toast(ok + ' von ' + list.length + ' Spotify-Links ergänzt');
+    return ok;
+  }
   ACT.fillLinks = async (el) => {
     const d = deckById(el.dataset.id);
     if (!S.loggedIn()) return spotifyNeeded('Zum Ergänzen der Spotify-Links muss Hitwerk mit Spotify verbunden sein.');
-    const list = d.cards.filter(c => !c.sid); let ok = 0;
-    const m = modal('<h2>Spotify-Links ergänzen</h2><div class="progress"><i id="fl-bar"></i></div><p class="small mut" id="fl-txt"></p>');
-    for (let i = 0; i < list.length; i++) {
-      const c = list[i]; $('#fl-txt', m).textContent = c.artist + ' – ' + c.title;
-      try { const r = await S.search('track:' + c.title + ' artist:' + c.artist.split(',')[0]) || await S.search(c.artist + ' ' + c.title); if (r) { c.sid = r.sid; ok++; } } catch (e) { if (e.auth) { closeModal(); return spotifyNeeded(e.message); } }
-      $('#fl-bar', m).style.width = Math.round((i + 1) / list.length * 100) + '%';
-    }
-    saveDecks(); closeModal(); render(); toast(ok + ' von ' + list.length + ' Links ergänzt');
+    await fillLinks(d); render();
   };
 
   // ================= DRUCK =================
@@ -3912,8 +3936,17 @@ var qrcode = function() {
     }
   };
   ACT.prSet = (el) => { const v = el.dataset.v; pr[el.dataset.k] = /^\d+$/.test(v) ? +v : v; store.set('hw.print', pr); render(); };
-  ACT.makePdf = async (el) => {
+  ACT.makePdf = async (el, ev, force) => {
     const d = deckById(el.dataset.id); if (!d.cards.length) return toast('Das Deck hat noch keine Karten.', true);
+    const missing = d.cards.filter(c => !c.sid).length;
+    if (missing && !force) {
+      if (S.loggedIn()) { await fillLinks(d); }
+      const still = d.cards.filter(c => !c.sid).length;
+      if (still) {
+        return modal('<h2>' + still + ' Karte(n) ohne Spotify-Song</h2><p>Bei diesen Karten führt der QR-Code nur zur <b>Spotify-Suche</b> statt direkt zum Song.' + (S.loggedIn() ? ' Spotify hat sie nicht gefunden – du kannst den Link in der Kartenliste über ✎ selbst eintragen.' : ' Verbinde Spotify, dann ergänzt Hitwerk die Links vor dem Druck automatisch.') + '</p><div class="row">' + (S.loggedIn() ? '' : '<a class="btn grn" href="#/settings" onclick="this.closest(\'.modal\').remove()">Spotify verbinden</a>') + '<button class="btn pri" id="pdf-anyway">Trotzdem PDF erstellen</button><button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Abbrechen</button></div>', m => { $('#pdf-anyway', m).onclick = () => { closeModal(); ACT.makePdf(el, null, true); }; });
+      }
+      el = $('[data-act=makePdf]') || el;
+    }
     el.disabled = true; const out = $('#pdf-out'); out.innerHTML = '<div class="progress" style="margin-top:10px"><i></i></div>';
     const res = await P.build(d.cards.map(c => ({ card: c, deck: d })), Object.assign({ margin: 6 }, pr), (p) => { const b = $('#pdf-out i'); if (b) b.style.width = Math.round(p * 100) + '%'; });
     const blob = new Blob([res.bytes], { type: 'application/pdf' });
@@ -4126,6 +4159,7 @@ var qrcode = function() {
     catch (e) {
       play.device = null;
       if (e.noDevice) modal('<h2>Kein Spotify-Gerät</h2><p>' + esc(e.message) + '</p><div class="row"><button class="btn grn" data-act="retryPlay">Nochmal versuchen</button><button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Schließen</button></div>');
+      else if (e.unreachable) modal('<h2>Spotify reagiert nicht</h2><p>' + esc(e.message) + '</p><div class="row"><a class="btn cy" href="' + esc(R.cardLink(card)) + '" target="_blank" rel="noopener" onclick="this.closest(\'.modal\').remove()">▶︎ In Spotify öffnen</a><button class="btn grn" data-act="retryPlay">Nochmal abspielen</button><button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Schließen</button></div>');
       else if (e.status === 403) toast('Spotify erlaubt die Steuerung nur mit Premium.', true);
       else toast('Abspielen fehlgeschlagen: ' + e.message, true);
       play.playing = false;
@@ -4327,6 +4361,10 @@ var qrcode = function() {
   };
   function stopScanner() { if (sc.stream) { sc.stream.getTracks().forEach(t => t.stop()); sc.stream = null; } cancelAnimationFrame(sc.raf); }
   async function onScan(txt) {
+    if (sc.busy) return; sc.busy = true;
+    try { await handleScan(txt); } finally { sc.busy = false; }
+  }
+  async function handleScan(txt) {
     const L = S.parseLink(txt);
     const box = $('#sc-res'); if (!box) return;
     if (navigator.vibrate) navigator.vibrate(60);
@@ -4337,14 +4375,26 @@ var qrcode = function() {
       for (const d of decks) { const c = d.cards.find(c => !c.sid && (c.artist + ' ' + c.title).trim() === q); if (c) { card = c; deck = d; break; } }
     } else { box.innerHTML = '<p class="mut">Kein Hitwerk-/Spotify-Song-Code.</p>'; return; }
     sc.card = card; sc.deck = deck; sc.link = txt; sc.sid = L && L.id;
-    if (S.loggedIn() && (sc.sid || card)) {
+    if (S.loggedIn() && (sc.sid || card)) await scPlay();
+    else box.innerHTML = '<div class="actions"><a class="btn grn big" href="' + esc(txt) + '" target="_blank" rel="noopener">▶︎ In Spotify öffnen</a><button class="btn pri" data-act="scReveal">Aufdecken</button><button class="btn ghost" data-act="scNext">Nächste Karte</button></div>';
+  }
+  async function scPlay() {
+    const box = $('#sc-res'); if (!box) return;
+    const ctrl = '<div class="actions"><button class="btn pri" data-act="scReveal">Aufdecken</button><button class="btn ghost" data-act="scNext">Nächste Karte</button></div>';
+    box.innerHTML = '<div class="turnname">Starte Song …</div>' + ctrl;
+    try {
+      let sid = sc.sid || (sc.card && sc.card.sid);
+      if (!sid && sc.card) { const r = await S.search(sc.card.artist + ' ' + sc.card.title); sid = r && r.sid; if (sid) { sc.card.sid = sid; saveDecks(); } }
+      if (!sid) throw new Error('Diesen Song findet Spotify nicht.');
+      sc.playSid = sid;
+      await S.play(sid, 0);
       box.innerHTML = '<div class="turnname">Song läuft verdeckt …</div><div class="actions"><button class="btn grn" data-act="scPause">⏸ Pause</button><button class="btn pri" data-act="scReveal">Aufdecken</button><button class="btn ghost" data-act="scNext">Nächste Karte</button></div>';
-      try { await S.play(sc.sid || card.sid || (await S.search(card.artist + ' ' + card.title)).sid, 0); }
-      catch (e) { box.innerHTML += '<p class="small" style="color:var(--red)">' + esc(e.message) + '</p><a class="btn cy" href="' + esc(txt) + '" target="_blank">In Spotify öffnen</a>'; }
-    } else {
-      box.innerHTML = '<div class="actions"><a class="btn grn big" href="' + esc(txt) + '" target="_blank" rel="noopener">▶︎ In Spotify öffnen</a><button class="btn pri" data-act="scReveal">Aufdecken</button><button class="btn ghost" data-act="scNext">Nächste Karte</button></div>';
+    } catch (e) {
+      const link = sc.playSid ? 'https://open.spotify.com/track/' + sc.playSid : sc.link;
+      box.innerHTML = '<p class="small center" style="color:var(--red);max-width:420px;margin:0 auto">' + esc(e.message) + '</p><div class="actions"><a class="btn cy" href="' + esc(link) + '" target="_blank" rel="noopener">▶︎ In Spotify öffnen</a><button class="btn grn" data-act="scRetry">Nochmal abspielen</button></div>' + ctrl;
     }
   }
+  ACT.scRetry = () => scPlay();
   ACT.scPause = () => S.pause();
   ACT.scNext = () => { sc.last = ''; $('#sc-res').innerHTML = '<p class="mut">Bereit für die nächste Karte …</p>'; S.loggedIn() && S.pause().catch(() => { }); };
   ACT.scReveal = async () => {
