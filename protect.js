@@ -62,6 +62,7 @@
      einzelnen Werkzeug-Seiten ohne posts-data.js läuft). */
   const VERTRETUNG_FILES = [
     "bruch-werkstatt.html",
+    "prozent-werkstatt.html",
     "mission-erde.html",
     "tueren-challenge.html",
     "trigonometrie-lernpfad.html",

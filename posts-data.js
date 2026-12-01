@@ -1441,4 +1441,16 @@ const posts = [
     titleEn: "Geschenkwerk – Gifts & Wish Lists",
     excerptEn: "Collect Christmas and birthday gifts for family and friends: ideas with link and price, status from idea to given, budgets and birthday reminders. Shared gifts are split fairly in the cash book (who owes whom how much). Share the list with your partner or family and edit it together live. Plus: your own wish list as a beautifully designed PDF with clickable links and QR codes, or as a link where others can secretly reserve wishes."
    },
+   {
+    title: "Prozent-Werkstatt",
+    excerpt: "Prozentrechnung ikonisch und symbolisch nebeneinander: Grundbegriffe, Bruch – Dezimalzahl – Prozent, Prozentwert, Grundwert, Prozentsatz, prozentuale Abnahme und Zunahme – mit Prozentstreifen und Hunderterfeld, Schritt-für-Schritt-Beispielen mit Dreisatz oder Formel, Übungen in drei Niveaus mit Bild-Hilfe und Lösungsweg, Schiebereglern für eigene Werte und Arbeitsblättern zum Ausdrucken mit Lösungsblatt.",
+    date: "2026-12-01",
+    category: "schule",
+    subcategory: "mathematik",
+    url: "prozent-werkstatt.html",
+    emoji: "💯",
+    tags: ["tool", "prozent", "einzelarbeit", "vertretung", "jg6", "jg7", "jg8", "jg9"],
+    titleEn: "Percent Workshop",
+    excerptEn: "Percentages shown visually and symbolically side by side: basic terms, fraction – decimal – percent, percentage, base value, rate, percentage decrease and increase – with percent bars and hundred grids, step-by-step examples using the rule of three or the formula, practice in three levels with visual hints and worked solutions, sliders for your own values and printable worksheets with answer sheets."
+   },
 ];
