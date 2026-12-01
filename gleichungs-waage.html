@@ -229,6 +229,20 @@ table.tab td.n,table.tab th.n{text-align:right;font-variant-numeric:tabular-nums
 .boardcard{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-color:var(--p1d)}
 .boardcard .grow{flex:1;min-width:220px}
 @media (max-width:860px){.board .eqbig{font-size:2.1rem}.board .scalecard svg{max-height:38vh}}
+/* ---------- Frei legen ---------- */
+.palette{border-top:2px dashed var(--line);margin-top:8px;padding-top:10px}
+.palitems{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.pal{font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:2px solid var(--line);border-radius:14px;background:#fff;color:var(--ink);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;min-height:84px}
+.pal span{font-size:.78rem;font-weight:700;text-align:center;line-height:1.15}
+.pal span b{display:block;font-size:.95rem}
+.pal:active{cursor:grabbing;border-color:var(--ink)}
+.palrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.palrow .note{flex:1;min-width:200px}
+.board.free #boardScale{touch-action:none}
+.board.free #boardScale [data-kind]{cursor:grab}
+.ghost{position:fixed;left:0;top:0;z-index:70;pointer-events:none;filter:drop-shadow(0 6px 8px rgba(0,0,0,.3));transition:opacity .1s}
+.ghost.off{opacity:.45}
+@media (max-width:560px){.palitems{grid-template-columns:repeat(3,1fr)}}
 </style>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="buildspace">
@@ -267,8 +281,8 @@ table.tab td.n,table.tab th.n{text-align:right;font-variant-numeric:tabular-nums
   </div>
 
   <div class="sec card boardcard">
-    <div class="grow"><h2 style="font-size:1.1rem;margin-bottom:2px">Zum Erklären an der Tafel</h2><p class="note">Eigene Gleichungen und Ungleichungen eingeben, x einsetzen, nur eine Seite verändern und zeigen, wie die Waage kippt.</p></div>
-    <button class="btn primary" id="boardBtn">Tafel-Modus öffnen</button>
+    <div class="grow"><h2 style="font-size:1.1rem;margin-bottom:2px">Zum Erklären an der Tafel</h2><p class="note">Eigene Gleichungen und Ungleichungen eingeben oder Säckchen, Würfel und Ballons per Ziehen auf die Waage legen, x einsetzen und zeigen, wie die Waage kippt.</p></div>
+    <div class="startrow" style="margin:0"><button class="btn primary" id="boardBtn">Tafel-Modus öffnen</button><button class="btn" id="freeBtn">Gegenstände frei legen</button></div>
   </div>
 
   <div class="sec card">
@@ -394,9 +408,14 @@ table.tab td.n,table.tab th.n{text-align:right;font-variant-numeric:tabular-nums
   <main class="gmain">
     <div class="stage">
       <div class="card scalecard">
-        <div class="scalehead"><div class="seg sm" id="bDisp" role="group" aria-label="Darstellung"><button data-d="sym">Bild + Term</button><button data-d="bild">Nur Bild</button><button data-d="text">Nur Term</button></div></div>
+        <div class="scalehead"><div class="seg sm" id="bMode" role="group" aria-label="Arbeitsweise"><button data-m="ops">Umformen</button><button data-m="free">Frei legen</button></div><span style="flex:1"></span><div class="seg sm" id="bDisp" role="group" aria-label="Darstellung"><button data-d="sym">Bild + Term</button><button data-d="bild">Nur Bild</button><button data-d="text">Nur Term</button></div></div>
         <svg id="boardScale" aria-label="Waage"></svg>
         <div class="caption" id="bCap" aria-live="polite"></div>
+        <div class="palette" id="bPal" hidden>
+          <div class="palitems" id="bPalItems"></div>
+          <div class="palrow"><span class="note">Auf eine Schale ziehen · verschieben · zum Entfernen von der Waage herunterziehen</span>
+            <button class="btn sm tbtn" id="bHide" aria-pressed="false">Gewicht von x verstecken</button><button class="btn sm" id="bEmpty">Waage leeren</button></div>
+        </div>
       </div>
       <div class="card eqcard"><div class="eqbig" id="bEq"></div><div class="eqnote" id="bNote" aria-live="polite"></div></div>
       <div class="card probecard">
@@ -579,6 +598,7 @@ function opHTML(op){
     case 'mul':return '·'+NB+op.v;
     case 'div':return ':'+NB+op.v;
     case 'dist':return 'Klammern auflösen';
+    case 'put':return op.item==='all'?'Waage geleert':(op.dir>0?'+ ':MINUS+' ')+ITEMS[op.item].name;
   }
 }
 
@@ -708,12 +728,12 @@ class Scale{
     this.beam=svgEl('g',{},svg);
     svgEl('rect',{x:90,y:63,width:460,height:14,rx:7,fill:'#e8b954',stroke:'#8a6414','stroke-width':3},this.beam);
     this.pans=[0,1].map(()=>svgEl('g',{},svg));
-    this.labs=[];this.vals=[];
+    this.labs=[];this.vals=[];this.bowls=[];
     this.items=this.pans.map(p=>{
       svgEl('line',{x1:0,y1:0,x2:-98,y2:128,stroke:'#5d6a78','stroke-width':2},p);
       svgEl('line',{x1:0,y1:0,x2:98,y2:128,stroke:'#5d6a78','stroke-width':2},p);
       svgEl('circle',{cx:0,cy:0,r:7,fill:'#8a6414'},p);
-      svgEl('path',{d:'M-102 128 H102 Q90 150 0 152 Q-90 150 -102 128 Z',fill:'#e8b954',stroke:'#8a6414','stroke-width':3,'stroke-linejoin':'round'},p);
+      this.bowls.push(svgEl('path',{d:'M-102 128 H102 Q90 150 0 152 Q-90 150 -102 128 Z',fill:'#e8b954',stroke:'#8a6414','stroke-width':3,'stroke-linejoin':'round'},p));
       this.labs.push(svgEl('text',{x:0,y:180,'text-anchor':'middle','font-size':23,'font-weight':700,fill:'#17283a'},p));
       this.vals.push(svgEl('text',{x:0,y:204,'text-anchor':'middle','font-size':16,'font-weight':700,fill:'#3d5166'},p));
       return svgEl('g',{transform:'translate(0 128)'},p);
@@ -762,18 +782,19 @@ class Scale{
     if(s.m&&(s.m<1||s.m>4||!s.c||Math.abs(s.c)>6))return false;
     if(Math.abs(s.a)>8||Math.abs(s.b)>60)return false;
     const solid=svgEl('g',{},g),air=svgEl('g',{},g);
-    const bag=(par,x)=>{
-      const b=svgEl('g',{transform:`translate(${x+19} 0)`},par);
+    const bag=(par,x,dk)=>{
+      const b=svgEl('g',dk?{transform:`translate(${x+19} 0)`,'data-kind':dk}:{transform:`translate(${x+19} 0)`},par);
       svgEl('path',{d:'M-15 -2 C-22 -14 -17 -28 -9 -33 L-12 -41 L12 -41 L9 -33 C17 -28 22 -14 15 -2 Q0 4 -15 -2Z',fill:'#6246d6',stroke:'#3d2a99','stroke-width':2,'stroke-linejoin':'round'},b);
       svgEl('path',{d:'M-10 -36 H10',stroke:'#e8b954','stroke-width':3,'stroke-linecap':'round'},b);
       const t=svgEl('text',{x:0,y:-12,'text-anchor':'middle','font-size':19,'font-style':'italic','font-weight':700,'font-family':'Georgia,serif',fill:'#fff'},b);t.textContent='x';
     };
-    const cubes=(par,x,n)=>{
-      for(let i=0;i<n;i++){const col=Math.floor(i/5),row=i%5;svgEl('rect',{x:x+col*17,y:-14*(row+1),width:15,height:13,rx:2,fill:'#9aa7b4',stroke:'#5d6a78'},par)}
+    const cubes=(par,x,n,dk)=>{
+      for(let i=0;i<n;i++){const col=Math.floor(i/5),row=i%5,at={x:x+col*17,y:-14*(row+1),width:15,height:13,rx:2,fill:'#9aa7b4',stroke:'#5d6a78'};if(dk)at['data-kind']=dk;svgEl('rect',at,par)}
       return n?Math.ceil(n/5)*17:0;
     };
     // Ballon: zieht nach oben, zählt negativ. tx/ty = Befestigung unten
-    const balloon=(par,cx,cy,tx,ty,kind,lab)=>{
+    const balloon=(par0,cx,cy,tx,ty,kind,lab,dk)=>{
+      const par=svgEl('g',dk?{'data-kind':dk}:{},par0);
       svgEl('path',{d:`M${cx} ${cy+15} Q${cx+5} ${(cy+ty)/2+6} ${tx} ${ty}`,fill:'none',stroke:'#5d6a78','stroke-width':1.4},par);
       const big=kind==='ten',rx=big?15:11,ry=big?18:14,fill=kind==='x'?'#8f7bea':(big?'#c8372d':'#ef7d54');
       svgEl('ellipse',{cx,cy,rx,ry,fill,stroke:kind==='x'?'#3d2a99':'#8f2a1d','stroke-width':1.6},par);
@@ -783,7 +804,7 @@ class Scale{
       t.textContent=lab;
     };
     let cur=0;const ties=[];   // Ballons, die an Säckchen im Paket hängen
-    for(let i=0;i<s.a;i++){bag(solid,cur);cur+=40}
+    for(let i=0;i<s.a;i++){bag(solid,cur,'x');cur+=40}
     for(let p=0;p<s.m;p++){
       const x0=cur;bag(solid,cur+4);let w=48;
       if(s.c>0)w+=cubes(solid,cur+48,s.c);
@@ -794,11 +815,12 @@ class Scale{
     if(s.b>0){
       const tens=Math.floor(s.b/10),ones=s.b%10;
       for(let i=0;i<tens;i++){
-        svgEl('rect',{x:cur,y:-15*(i+1),width:34,height:13,rx:2,fill:'#5d6a78',stroke:'#3b4752'},solid);
-        const t=svgEl('text',{x:cur+17,y:-15*i-4.5,'text-anchor':'middle','font-size':10,'font-weight':700,fill:'#fff'},solid);t.textContent='10';
+        const tg=svgEl('g',{'data-kind':'ten'},solid);
+        svgEl('rect',{x:cur,y:-15*(i+1),width:34,height:13,rx:2,fill:'#5d6a78',stroke:'#3b4752'},tg);
+        const t=svgEl('text',{x:cur+17,y:-15*i-4.5,'text-anchor':'middle','font-size':10,'font-weight':700,fill:'#fff'},tg);t.textContent='10';
       }
       if(tens)cur+=38;
-      cur+=cubes(solid,cur,ones);
+      cur+=cubes(solid,cur,ones,'one');
     }
     const W=Math.max(cur-3,1),sc=Math.min(1,188/W);
     solid.setAttribute('transform',`scale(${sc.toFixed(3)}) translate(${(-W/2).toFixed(1)} -4)`);
@@ -814,7 +836,7 @@ class Scale{
     if(bl.length){
       const BW=bl.reduce((n,b)=>n+b.w,0),bs=Math.min(1,170/BW),bg=svgEl('g',{transform:`scale(${bs.toFixed(3)})`},air);
       let x=-BW/2;
-      bl.forEach((b,i)=>{const cx=x+b.w/2,cy=-84-(i%2)*14;balloon(bg,cx,cy,cx*.45,-3/bs,b.k,b.l);x+=b.w});
+      bl.forEach((b,i)=>{const cx=x+b.w/2,cy=-84-(i%2)*14;balloon(bg,cx,cy,cx*.45,-3/bs,b.k,b.l,{x:'nx',ten:'nten',one:'none'}[b.k]);x+=b.w});
       // Befestigung auf der Schale (Knoten)
       svgEl('circle',{cx:0,cy:-3,r:3,fill:'#5d6a78'},air);
     }
@@ -830,6 +852,8 @@ class Scale{
       ts.textContent=k.s;
     });
   }
+  /* Ziel-Schale beim Ziehen hervorheben */
+  highlight(i){this.bowls.forEach((b,k)=>{b.setAttribute('fill',k===i?'#ffd86b':'#e8b954');b.setAttribute('stroke',k===i?'#0c8a85':'#8a6414');b.setAttribute('stroke-width',k===i?5:3)})}
   show(st,instant){this.setSide(0,st.L);this.setSide(1,st.R);this.setAngle(0,instant);this.setRel('=')}
 }
 
@@ -1478,13 +1502,15 @@ function openBoard(){
   if(!bScale)bScale=new Scale($('#boardScale'),BDISP);
   if(!B)boardLoad(parseStatement('3x + 4 = 2x + 10'));else renderBoard(true);
 }
-function boardLoad(st){
-  const z=solveSet(st);
+function boardLoad(st,opt){
+  opt=opt||{};const prev=B,z=solveSet(st);
+  const free=opt.free!==undefined?opt.free:!!(prev&&prev.free);
   B={st,start:st,hist:[],z0:z,
      xRef:z.type==='point'?z.v:null,
-     probeOn:z.type!=='point',xv:0,tested:new Set(),showSet:false,busy:false};
+     probeOn:z.type!=='point',xv:prev?prev.xv:0,tested:new Set(),showSet:false,busy:false,free,hideX:!!(prev&&prev.hideX)};
+  if(free){B.probeOn=true;if(z.type==='point'&&Number.isInteger(z.v)&&Math.abs(z.v)<=12)B.xv=z.v}
   B.lo=PROBE_MIN;B.hi=PROBE_MAX;
-  if(z.v!==undefined){B.lo=Math.min(PROBE_MIN,Math.floor(z.v)-3);B.hi=Math.max(PROBE_MAX,Math.ceil(z.v)+3)}
+  if(z.v!==undefined&&!free){B.lo=Math.min(PROBE_MIN,Math.floor(z.v)-3);B.hi=Math.max(PROBE_MAX,Math.ceil(z.v)+3)}
   $('#bIn').value=plainSt(st);$('#bErr').textContent='';
   $('#bCap').textContent=st.rel==='='&&z.type==='point'?'Die Waage ist im Gleichgewicht: Beide Seiten wiegen gleich viel.':'Setze Zahlen für x ein und beobachte die Waage.';
   renderBoard(true);
@@ -1492,18 +1518,29 @@ function boardLoad(st){
 const bX=()=>B.probeOn?B.xv:B.xRef;
 
 function renderBoard(instant){
+  if(B.free){B.st={L:B.st.L,R:B.st.R,rel:relOf(ev(B.st.L,B.xv),ev(B.st.R,B.xv))};B.z0=solveSet(B.st)}
+  const hid=B.free&&B.hideX;
+  $('#screen-board').classList.toggle('free',B.free);
+  $('#bPal').hidden=!B.free;
+  $$('#bMode button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.m==='free')===B.free)));
+  $('#bHide').setAttribute('aria-pressed',String(hid));
+  $('.nlcard').hidden=hid;
   const {st}=B,x=bX(),known=x!==null&&x!==undefined;
   const lv=known?ev(st.L,x):0,rv=known?ev(st.R,x):0,act=known?relOf(lv,rv):'=';
   const z=solveSet(st),broken=!sameSet(z,B.z0);
   // Waage
   bScale.mode=BDISP;
-  bScale.setSide(0,st.L,B.probeOn?lv:null);bScale.setSide(1,st.R,B.probeOn?rv:null);
+  bScale.setSide(0,st.L,B.probeOn&&!hid?lv:null);bScale.setSide(1,st.R,B.probeOn&&!hid?rv:null);
   bScale.setAngle(known?angleFor(lv-rv):0,instant);bScale.setRel(act);
   $$('#bDisp button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.d===BDISP)));
   // Gleichung / Ungleichung
   const isEq=st.rel==='=',note=$('#bNote');
   let eq,nt='',ok=false;
-  if(isEq&&!B.probeOn&&act!=='='){
+  if(B.free){
+    const empty=!st.L.a&&!st.L.b&&!st.R.a&&!st.R.b;
+    eq=eqRelHTML(st.L,st.R,act,act==='='?'ok':'bad');ok=act==='=';
+    nt=empty?'Die Waage ist leer.':(act==='='?'Gleichgewicht: Das ist eine Gleichung.'+(st.L.a!==st.R.a?' Mit „Umformen“ findest du heraus, wie schwer ein Säckchen ist.':''):`Die Waage kippt: Links ist es ${act==='<'?'leichter':'schwerer'} – das ist eine Ungleichung.`);
+  }else if(isEq&&!B.probeOn&&act!=='='){
     eq=eqRelHTML(st.L,st.R,act,'bad');
     nt=`Die Waage kippt: Die linke Seite ist jetzt ${relWord(act)} die rechte. Statt „=“ gilt „${act}“. Tu auf der anderen Seite dasselbe – oder nimm den Schritt zurück.`;
   }else{
@@ -1524,8 +1561,11 @@ function renderBoard(instant){
   $('#bEq').innerHTML=eq;note.innerHTML=nt;note.className='eqnote'+(ok?' ok':'');
   // Probe
   $('#bProbe').setAttribute('aria-pressed',String(B.probeOn));
-  $('#bProbe').disabled=B.xRef===null;
-  $('#bProbeBox').hidden=!B.probeOn;
+  $('#bProbe').disabled=B.xRef===null||B.free;
+  $('#bProbe').textContent=B.free?'Ein Säckchen wiegt':'x einsetzen (Probe)';
+  $('#bProbe').hidden=hid;
+  $('#bProbeBox').hidden=!B.probeOn||hid;
+  $('#bProbeTxt').hidden=hid;
   const sl=$('#bX');sl.min=B.lo;sl.max=B.hi;sl.value=B.xv;
   $('#bXOut').innerHTML=`<i class="vx">x</i>${NB}=${NB}${fmtNum(B.xv)}`;
   if(B.probeOn){
@@ -1534,13 +1574,14 @@ function renderBoard(instant){
     t+=`<b>${fmtNum(lv)} ${act==='<'?'&lt;':act==='>'?'&gt;':'='} ${fmtNum(rv)}</b> – `;
     if(isEq)t+=tr?'Gleichgewicht! ':'Die Waage kippt, '+(act==='<'?'rechts':'links')+' ist schwerer. ';
     else t+=`die Aussage ${fmtNum(lv)} ${st.rel.replace('<','&lt;').replace('>','&gt;')} ${fmtNum(rv)} ist ${tr?'wahr':'falsch'}. `;
-    t+=`<span class="truth ${tr?'t':'f'}">x = ${xs} ${tr?'ist eine Lösung':'ist keine Lösung'}</span>`;
+    if(B.free)t=t.replace(/ – .*$/,'');
+    else t+=`<span class="truth ${tr?'t':'f'}">x = ${xs} ${tr?'ist eine Lösung':'ist keine Lösung'}</span>`;
     $('#bProbeTxt').innerHTML=t;
   }
   renderNumberLine(z);
   // Rechenweg
   const rowEq=t=>{if(t.rel==='='&&!B.probeOn&&known){const r=relOf(ev(t.L,x),ev(t.R,x));if(r!=='=')return eqRelHTML(t.L,t.R,r,'bad')}return eqRelHTML(t.L,t.R,t.rel)};
-  const rows=B.hist.map(h=>`<li><span>${rowEq(h.st)}</span><span class="op">|${NB}${opHTML(h.op)}${h.side!=='both'&&h.op.k!=='dist'?' <small>(nur '+(h.side==='L'?'links':'rechts')+')</small>':''}</span></li>`);
+  const rows=B.hist.map(h=>`<li><span>${rowEq(h.st)}</span><span class="op">|${NB}${opHTML(h.op)}${h.op.k==='put'&&h.side!=='both'?' '+(h.side==='L'?'links':'rechts'):''}${h.side!=='both'&&h.op.k!=='dist'&&h.op.k!=='put'?' <small>(nur '+(h.side==='L'?'links':'rechts')+')</small>':''}</span></li>`);
   rows.push(`<li><span>${rowEq(st)}</span><span></span></li>`);
   const w=$('#bWeg');w.innerHTML=rows.join('');w.scrollTop=w.scrollHeight;
   // Bedienfeld
@@ -1648,7 +1689,7 @@ async function boardSolve(){
 }
 function setProbeX(v){
   B.xv=Math.max(B.lo,Math.min(B.hi,v));B.tested.add(B.xv);
-  $('#bCap').textContent=`x = ${fmtNum(B.xv)} eingesetzt.`;
+  $('#bCap').textContent=B.free?`Ein Säckchen wiegt jetzt ${fmtNum(B.xv)}.`:`x = ${fmtNum(B.xv)} eingesetzt.`;
   renderBoard();
 }
 
@@ -1681,6 +1722,122 @@ $('#bDist').onclick=()=>boardApply({k:'dist'},'both');
 $('#bUndo').onclick=boardUndo;
 $('#bSolve').onclick=boardSolve;
 $('#bReset').onclick=()=>boardLoad(B.start);
+
+/* ---------- 10) Frei legen (Drag & Drop) ----------
+   Gegenstände aus der Ablage auf eine Schale ziehen, zwischen den Schalen
+   verschieben oder von der Waage herunterziehen. Die Waage kippt sofort,
+   Gleichung bzw. Ungleichung entsteht mit.                                       */
+const ITEMS={
+  x:{a:1,b:0,name:'Säckchen',short:'x'},
+  one:{a:0,b:1,name:'Würfel',short:'1'},
+  ten:{a:0,b:10,name:'Zehner-Gewicht',short:'10'},
+  nx:{a:-1,b:0,name:'x-Ballon',short:'−x'},
+  none:{a:0,b:-1,name:'Ballon',short:'−1'},
+  nten:{a:0,b:-10,name:'Zehner-Ballon',short:'−10'}
+};
+function itemIcon(k){
+  const bag='<path d="M9 38 C2 26 7 12 15 7 L12 -1 L36 -1 L33 7 C41 12 46 26 39 38 Q24 44 9 38Z" fill="#6246d6" stroke="#3d2a99" stroke-width="2.5"/><path d="M14 4 H34" stroke="#e8b954" stroke-width="3.5" stroke-linecap="round"/><text x="24" y="30" text-anchor="middle" font-size="20" font-style="italic" font-weight="700" font-family="Georgia,serif" fill="#fff">x</text>';
+  const bal=(f,s,t,fs,it)=>`<path d="M24 38 Q28 44 24 48" stroke="#5d6a78" stroke-width="1.6" fill="none"/><ellipse cx="24" cy="20" rx="15" ry="18" fill="${f}" stroke="${s}" stroke-width="2"/><path d="M20 41 L24 37 L28 41Z" fill="${f}"/><text x="24" y="${it?27:25}" text-anchor="middle" font-size="${fs}" font-weight="700" fill="#fff" ${it?'font-style="italic" font-family="Georgia,serif"':''}>${t}</text>`;
+  const g={x:bag,
+    one:'<rect x="9" y="12" width="30" height="27" rx="4" fill="#9aa7b4" stroke="#5d6a78" stroke-width="2.5"/><text x="24" y="31" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">1</text>',
+    ten:'<rect x="2" y="14" width="44" height="22" rx="4" fill="#5d6a78" stroke="#3b4752" stroke-width="2.5"/><text x="24" y="30" text-anchor="middle" font-size="15" font-weight="800" fill="#fff">10</text>',
+    nx:bal('#8f7bea','#3d2a99','x',20,1),none:bal('#ef7d54','#8f2a1d','−1',13),nten:bal('#c8372d','#8f2a1d','−10',12)}[k];
+  return `<svg viewBox="-2 -4 52 54" width="46" height="46" aria-hidden="true">${g}</svg>`;
+}
+function sidePut(s,k,dir){
+  const r=s.m?sideApply(s,{k:'dist'}):cl(s),d=ITEMS[k];
+  r.a+=d.a*dir;r.b+=d.b*dir;return norm(r);
+}
+const fitsSym=s=>Math.abs(s.a)<=8&&Math.abs(s.b)<=60;
+function cancelNote(old,k){
+  const d=ITEMS[k];
+  if(d.a&&old.a&&Math.sign(old.a)!==Math.sign(d.a))return d.a>0?'Säckchen und x-Ballon heben sich auf: x − x = 0.':'x-Ballon und Säckchen heben sich auf: x − x = 0.';
+  if(d.b&&old.b&&Math.sign(old.b)!==Math.sign(d.b))return d.b>0?`Würfel und Ballon heben sich auf: +${d.b} − ${d.b} = 0.`.replace('-','−'):`Ballon und Würfel heben sich auf: +${-d.b} − ${-d.b} = 0.`;
+  return '';
+}
+/* from: 0|1|null (Ablage), to: 0|1|null (weg) */
+function freeMove(k,from,to){
+  if(from===to)return;
+  const st=B.st,sides=[st.L,st.R],old=sides.map(cl);
+  if(from!==null)sides[from]=sidePut(sides[from],k,-1);
+  if(to!==null)sides[to]=sidePut(sides[to],k,1);
+  if(!sides.every(fitsSym)){toast('Die Schale ist voll – nimm erst etwas herunter.');return}
+  const op={k:'put',item:k,dir:to===null?-1:1};
+  B.hist.push({st,op,side:to===null?(from===0?'L':'R'):(to===0?'L':'R')});
+  B.st={L:sides[0],R:sides[1],rel:st.rel};
+  const where=i=>i===0?'links':'rechts',nm=ITEMS[k].name;
+  let cap=from===null?`${nm} ${where(to)} aufgelegt.`:(to===null?`${nm} ${where(from)} heruntergenommen.`:`${nm} von ${where(from)} nach ${where(to)} verschoben.`);
+  if(to!==null){const c=cancelNote(old[to],k);if(c)cap+=' '+c}
+  $('#bCap').textContent=cap;
+  renderBoard();
+}
+function setFree(on){
+  if(on===B.free)return;
+  if(on){
+    B.free=true;B.probeOn=true;
+    if(B.xRef!==null&&Number.isInteger(B.xRef)&&Math.abs(B.xRef)<=12)B.xv=B.xRef;
+    $('#bCap').textContent='Ziehe Gegenstände auf die Schalen. Zum Entfernen von der Waage herunterziehen.';
+    renderBoard();
+  }else{
+    const x=B.xv,act=relOf(ev(B.st.L,x),ev(B.st.R,x));
+    boardLoad({L:B.st.L,R:B.st.R,rel:act},{free:false});
+    $('#bCap').textContent=act==='='?'Die Waage ist im Gleichgewicht. Jetzt umformen, bis x allein steht – auf beiden Seiten!':'Die Waage ist nicht im Gleichgewicht: Das ist eine Ungleichung.';
+  }
+}
+
+/* Ziehen mit Zeiger (Maus, Finger, Stift) */
+let DRAG=null;
+function dragStart(e,k,from,el){
+  if(B.busy)return;
+  e.preventDefault();
+  const gh=document.createElement('div');gh.className='ghost';gh.innerHTML=itemIcon(k);document.body.appendChild(gh);
+  DRAG={k,from,el,gh,x0:e.clientX,y0:e.clientY,moved:false,to:undefined};
+  if(el)el.style.opacity='.25';
+  dragMove(e);
+  window.addEventListener('pointermove',dragMove);
+  window.addEventListener('pointerup',dragEnd);
+  window.addEventListener('pointercancel',dragCancel);
+}
+function dropTarget(x,y){
+  const r=$('#boardScale').getBoundingClientRect();
+  if(x<r.left-10||x>r.right+10||y<r.top-30||y>r.bottom+10)return null;
+  return x<r.left+r.width/2?0:1;
+}
+function dragMove(e){
+  if(!DRAG)return;
+  DRAG.gh.style.transform=`translate(${e.clientX-23}px,${e.clientY-30}px)`;
+  if(Math.hypot(e.clientX-DRAG.x0,e.clientY-DRAG.y0)>6)DRAG.moved=true;
+  const t=dropTarget(e.clientX,e.clientY);
+  if(t!==DRAG.to){DRAG.to=t;bScale.highlight(t);DRAG.gh.classList.toggle('off',t===null)}
+}
+function dragStop(){
+  window.removeEventListener('pointermove',dragMove);window.removeEventListener('pointerup',dragEnd);window.removeEventListener('pointercancel',dragCancel);
+  if(DRAG){DRAG.gh.remove();if(DRAG.el)DRAG.el.style.opacity='';bScale.highlight(null)}
+  const d=DRAG;DRAG=null;return d;
+}
+function dragCancel(){dragStop()}
+function dragEnd(e){
+  const d=dragStop();if(!d)return;
+  const to=dropTarget(e.clientX,e.clientY);
+  if(!d.moved){
+    if(d.from===null){$('#bCap').textContent=`${ITEMS[d.k].name}: auf eine Schale ziehen.`}
+    return;
+  }
+  if(d.from===null&&to===null)return;
+  freeMove(d.k,d.from,to);
+}
+$('#bPalItems').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-item]');if(b)dragStart(e,b.dataset.item,null,null)});
+$('#boardScale').addEventListener('pointerdown',e=>{
+  if(!B||!B.free)return;
+  const el=e.target.closest('[data-kind]');if(!el)return;
+  const from=bScale.items[0].contains(el)?0:(bScale.items[1].contains(el)?1:null);if(from===null)return;
+  dragStart(e,el.getAttribute('data-kind'),from,el);
+});
+$('#freeBtn').onclick=()=>{openBoard();setFree(true)};
+$('#bMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setFree(b.dataset.m==='free')});
+$('#bHide').onclick=()=>{B.hideX=!B.hideX;renderBoard(true)};
+$('#bEmpty').onclick=()=>{if(B.busy)return;B.hist.push({st:B.st,op:{k:'put',item:'all',dir:-1},side:'both'});B.st={L:S(),R:S(),rel:'='};$('#bCap').textContent='Die Waage ist leer. Ziehe Gegenstände auf die Schalen.';renderBoard()};
+$('#bPalItems').innerHTML=Object.keys(ITEMS).map(k=>`<button class="pal" data-item="${k}" aria-label="${ITEMS[k].name} (${ITEMS[k].short})">${itemIcon(k)}<span>${ITEMS[k].name}<b>${ITEMS[k].short}</b></span></button>`).join('');
 
 /* ---------- Start ---------- */
 renderMenu();
