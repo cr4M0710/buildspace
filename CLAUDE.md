@@ -96,6 +96,10 @@ Wöchentlicher Newsletter (So 18 Uhr) mit allen Tools, die neu in `posts-data.js
 
 Neue Tags, Kategorien oder Übersetzungen brauchen ggf. Änderungen in `app.js` (`I18N.tagLabels`, `subfolders`) – dann vorher kurz Bescheid geben.
 
+## Schulspace-Fassungen
+
+Schulspace nimmt nur eine einzelne HTML-Datei auf und entfernt PeerJS. `python3 tools/schulspace.py <datei.html> …` (Ziel per `OUT=…`) baut daraus eine Schulspace-Fassung: Schriften, `tour.js` und `cursor.js` eingebettet, `protect.js` entfernt, PeerJS entfernt und Online-Modi ausgeblendet (dateispezifisch in `PATCHES`). Die Dateien im Repo bleiben unverändert. Die Fassungen werden nicht ins Repo gelegt, sondern Marc als Datei gegeben.
+
 ## Vorübergehend deaktiviert
 
 - **Kolleg:innen-Bereich** (`#/kollegen`, enthält die Auswertung von Feedback und Bestenlisten): ausgeblendet über `KOLLEGEN_AKTIV = false` in `app.js` und `protect.js`. Zum Wieder-Einschalten beide auf `true` setzen.

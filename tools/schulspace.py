@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Baut Schulspace-Fassungen der buildspace-Tools.
+
+Aufruf:  OUT=/pfad/zum/ziel python3 tools/schulspace.py kritzelei.html spielesalon.html …
+Die Dateien im Repo bleiben unverändert; neue Online-Spiele brauchen ggf. einen Eintrag in PATCHES.
+
+Schulspace kann nur eine einzelne HTML-Datei aufnehmen und entfernt PeerJS.
+Deshalb: lokale Schriften und tour.js/cursor.js einbetten, protect.js und
+Icon-Links entfernen, relative Links absolut machen, PeerJS entfernen und
+Online-Modi ausblenden (je Datei unten in PATCHES).
+"""
+import base64, re, sys, os
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.environ.get('OUT', os.path.join(REPO, '..', 'schulspace'))
+SITE = 'https://buildspaceos.de/'
+
+def read(p): return open(os.path.join(REPO, p), encoding='utf-8').read()
+
+def font_css(css_rel):
+    css = read(css_rel)
+    base = os.path.dirname(css_rel)
+    out = []
+    for block in re.findall(r'@font-face\s*{[^}]*}', css):
+        m = re.search(r'url\(["\']?([^)"\']+)["\']?\)', block)
+        if not m or 'latin-ext' in m.group(1): continue      # nur Latein (inkl. ä ö ü ß), klein halten
+        data = base64.b64encode(open(os.path.join(REPO, base, m.group(1)), 'rb').read()).decode()
+        block = block.replace(m.group(0), "url(data:font/woff2;base64," + data + ")")
+        block = re.sub(r'\s*unicode-range:[^;]*;', '', block)
+        out.append(block)
+    return '\n'.join(out)
+
+NOTE_CSS = ".ss-note{margin:10px auto;max-width:640px;padding:8px 14px;border-radius:12px;font:14px/1.45 system-ui,-apple-system,sans-serif;background:rgba(255,255,255,.12);color:inherit;border:1px solid rgba(127,127,127,.35);text-align:center}"
+
+def convert(name, patch):
+    s = read(name)
+    n0 = len(s)
+    # 1) PeerJS-Skripte (CDN + document.write-Fallback)
+    s = re.sub(r'[ \t]*<script[^>]*src="[^"]*peerjs[^"]*"[^>]*>\s*</script>[ \t]*\n?', '', s)
+    s = re.sub(r'[ \t]*<script>window\.Peer\|\|document\.write\([^\n]*peerjs[^\n]*</script>[ \t]*\n?', '', s)
+    # übrige PeerJS-/Firebase-Adressen im Code entschärfen (werden ohnehin nicht mehr geladen)
+    s = re.sub(r'https://[a-z0-9./@-]*peerjs[a-z0-9./@-]*', '', s)
+    s = re.sub(r"https://www\.gstatic\.com/firebasejs/[0-9.]+/", '', s)
+    # 2) Schriften einbetten
+    def fontrep(m): return '<style>\n' + font_css(m.group(1)) + '\n</style>'
+    s = re.sub(r'<link[^>]*href="(assets/fonts/[^"]+\.css)"[^>]*>', fontrep, s)
+    # 3) Icons / Favicon (gibt es auf Schulspace nicht)
+    s = re.sub(r'[ \t]*<link[^>]*rel="(?:icon|apple-touch-icon|shortcut icon)"[^>]*>[ \t]*\n?', '', s)
+    s = re.sub(r'[ \t]*<link[^>]*href="favicon\.ico"[^>]*>[ \t]*\n?', '', s)
+    # 4) protect.js (Login/Freigabe von buildspace) entfällt
+    s = re.sub(r'[ \t]*<script[^>]*src="protect\.js"[^>]*>\s*</script>[ \t]*\n?', '', s)
+    # 5) tour.js / cursor.js einbetten
+    for js in ('tour.js', 'cursor.js'):
+        code = re.sub(r'^/\*.*?\*/\s*', '', read(js), count=1, flags=re.S).replace('</script', '<\\/script')
+        s = re.sub(r'<script[^>]*src="' + re.escape(js) + r'"[^>]*>\s*</script>', lambda m: '<script>\n' + code + '\n</script>', s)
+    # 6) relative Links auf buildspace
+    s = re.sub(r'href="([a-z0-9-]+\.html)"', lambda m: 'href="' + SITE + m.group(1) + '" target="_blank" rel="noopener"', s)
+    # 7) dateispezifische Anpassungen
+    if patch:
+        for a, b in patch.get('replace', []):
+            assert s.count(a) == 1, (name, a[:60], s.count(a))
+            s = s.replace(a, b)
+        css = patch.get('css', '')
+        if css:
+            s = s.replace('</head>', '<style>/* Schulspace: ohne Online-Modus */\n' + NOTE_CSS + '\n' + css + '\n</style>\n</head>', 1)
+        js = patch.get('js', '')
+        if js:
+            s = s.replace('</body>', '<script>/* Schulspace */\n' + js + '\n</script>\n</body>', 1)
+    # Prüfen: keine lokalen Abhängigkeiten mehr, kein PeerJS-Tag
+    left = re.findall(r'(?:src|href)="(?!https?:|data:|#|mailto:|javascript:)([^"]+\.(?:js|css|png|ico|html))"', s)
+    assert not left, (name, left)
+    assert not re.search(r'<script[^>]*src="[^"]*peerjs', s), name
+    os.makedirs(OUT, exist_ok=True)
+    out = os.path.join(OUT, name)
+    open(out, 'w', encoding='utf-8').write(s)
+    return out, n0, len(s)
+
+TOUR_FILTER = """(function(){var T=window.TOUR;if(!T||!T.steps)return;var bad=%s;T.steps=T.steps.filter(function(st){return !(st.sel&&bad.some(function(b){return st.sel.indexOf(b)>-1}))&&!/online|beitreten|raumcode|hosten|mehrspieler|mitspielen per|per code|qr-code/i.test((st.title||'')+' '+(st.has||''));});})();"""
+
+def tour_filter(bad): return TOUR_FILTER % repr(bad).replace("'", '"')
+
+def note(sel_js, text, where='afterend'):
+    return "(function(){var t=document.querySelector(%r);if(!t)return;var n=document.createElement('p');n.className='ss-note';n.textContent=%r;t.insertAdjacentElement(%r,n);})();" % (sel_js, text, where)
+
+HINT = 'Mit mehreren Geräten online spielen geht auf buildspaceos.de.'
+
+PATCHES = {
+ 'kritzelei.html': {
+   'css': '#cardOnline{display:none!important}.start-grid{grid-template-columns:1fr!important;max-width:620px;margin-inline:auto}',
+   'replace': [('Online mit Raumcode oder zusammen an einem Gerät, zum Beispiel am iPad mit Beamer.', 'Alle spielen zusammen an einem Gerät, zum Beispiel am iPad mit Beamer.')],
+   'js': note('#cardLocal', HINT),
+ },
+ 'millionenquiz.html': {},   # blendet das Klassenspiel ohne PeerJS selbst aus
+ 'spielesalon.html': {
+   'css': '.card:has(#inCode)>.lbl:not(:first-child),.card:has(#inCode) .joinrow,.card:has(#inCode) .hint,#joinNote,#mFriends{display:none!important}',
+   'replace': [('<p class="sub">Klassische Gesellschaftsspiele – allein gegen Bots oder mit Freunden per Code und QR-Code.</p>', '<p class="sub">Klassische Gesellschaftsspiele – gegen Bots in drei Stufen.</p>')],
+   'js': tour_filter(['#inCode', '#btnJoin']) + note('#gGrid', HINT),
+ },
+ 'turnier-arena.html': {
+   'css': '#btnHost,#joinNote,.card:has(#inCode){display:none!important}.grid2:has(#btnSolo){grid-template-columns:1fr!important}',
+   'replace': [('<p>13 Minispiele · K.-o.-System · allein gegen Bots oder mit Freunden per QR-Code</p>', '<p>13 Minispiele · K.-o.-System · gegen Bots</p>')],
+   'js': tour_filter(['#btnHost', '#inCode', '#btnJoin']) + note('.grid2', HINT),
+ },
+ 'wizard-kartenspiel.html': {
+   'css': '.field:has(#modeOnline),#onlineSection{display:none!important}',
+   'js': tour_filter(['#modeSolo', '#modeOnline', '#joinCode', '#createBtn']) + note('#startBtn', HINT),
+ },
+ 'escape-room-baukasten-3d.html': {
+   # eingebettete PeerJS-Bibliothek entfernen -> netAvailable() ist false, Team-Modus erscheint nicht
+   'replace': [],
+   'css': '.card:has(#join-room){display:none!important}',
+   'js': tour_filter(['#join-room']),
+ },
+ 'blockwerk.html': {
+   'css': '#acct-box,#btn-taskworld,#btn-multi,#pause .mp-box,.mp-box:has(#btn-host){display:none!important}',
+   'replace': [
+     ("function loadPeerJS() {\n  if (window.Peer) return Promise.resolve();", "function loadPeerJS() {\n  return Promise.reject({ type: 'peerjs' });   // Schulspace: kein Mehrspieler\n  if (window.Peer) return Promise.resolve();"),
+     ("function ensureFbPart(file, ok) {\n  if (ok()) return Promise.resolve();", "function ensureFbPart(file, ok) {\n  return Promise.reject({ code: 'load' });   // Schulspace: kein Konto, Welten nur auf diesem Gerät\n  if (ok()) return Promise.resolve();"),
+   ],
+   'js': tour_filter(['#acct-box', '#btn-multi', '#btn-taskworld']) + note('#btn-single', 'Deine Welten werden auf diesem Gerät gespeichert. Konto, Aufgabenwelten und Mehrspieler gibt es auf buildspaceos.de.'),
+ },
+}
+
+if __name__ == '__main__':
+    for name in sys.argv[1:]:
+        p = PATCHES.get(name)
+        if name == 'escape-room-baukasten-3d.html':
+            s = read(name)
+            a = s.index('<script>\n(()=>{function e(e,t,n,r){Object.defineProperty')
+            b = s.index('</script>', a) + len('</script>')
+            assert 'peerjs.min.js.map' in s[a:b]
+            p = dict(p); p['replace'] = [(s[a:b], '<!-- Schulspace: PeerJS entfernt -->')]
+        out, n0, n1 = convert(name, p)
+        print(f'{name}: {n0//1024} KB -> {n1//1024} KB')
