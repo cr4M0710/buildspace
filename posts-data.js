@@ -1419,7 +1419,7 @@ const posts = [
    },
    {
     title: "Hitwerk – Musikkarten",
-    excerpt: "Eigene Musik-Zeitleisten-Karten im Hitster-Stil: Spotify-Playlist, Album oder Song einfügen, Genre-Look und Symbole wählen und als PDF beidseitig drucken (Rückseiten passend gespiegelt). Originaljahre werden über MusicBrainz geprüft. Digital spielen an einem Gerät oder jeder mit eigenem Handy, Songs laufen verdeckt über Spotify, gedruckte Karten lassen sich scannen.",
+    excerpt: "Eigene Musik-Zeitleisten-Karten: Spotify-Playlist, Album oder Song einfügen, Genre-Look und Symbole wählen und als PDF beidseitig drucken (Rückseiten passend gespiegelt). Originaljahre werden über MusicBrainz geprüft. Digital spielen an einem Gerät oder jeder mit eigenem Handy, Songs laufen verdeckt über Spotify, gedruckte Karten lassen sich scannen.",
     date: "2026-11-29",
     category: "freizeit",
     subcategory: null,
@@ -1427,6 +1427,6 @@ const posts = [
     emoji: "🎵",
     tags: ["spiel", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Hitwerk – Music Cards",
-    excerptEn: "Make your own music timeline cards in the style of Hitster: paste a Spotify playlist, album or song, pick a genre look and icons and print them double-sided as a PDF (backs mirrored to match). Original release years are checked via MusicBrainz. Play digitally on one device or with everyone on their own phone, songs play hidden via Spotify, and printed cards can be scanned."
+    excerptEn: "Make your own music timeline cards: paste a Spotify playlist, album or song, pick a genre look and icons and print them double-sided as a PDF (backs mirrored to match). Original release years are checked via MusicBrainz. Play digitally on one device or with everyone on their own phone, songs play hidden via Spotify, and printed cards can be scanned."
    },
 ];
