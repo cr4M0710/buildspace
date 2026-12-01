@@ -47,6 +47,8 @@ def convert(name, patch):
     # 3) Icons / Favicon (gibt es auf Schulspace nicht)
     s = re.sub(r'[ \t]*<link[^>]*rel="(?:icon|apple-touch-icon|shortcut icon)"[^>]*>[ \t]*\n?', '', s)
     s = re.sub(r'[ \t]*<link[^>]*href="favicon\.ico"[^>]*>[ \t]*\n?', '', s)
+    # 3b) Vorschau-Tags für Link-Vorschauen (og:/twitter:) – verweisen auf Bilder auf buildspace, die Schulspace entfernt
+    s = re.sub(r'[ \t]*<meta[^>]*(?:property|name)="(?:og|twitter):[^"]*"[^>]*>[ \t]*\n?', '', s)
     # 4) protect.js (Login/Freigabe von buildspace) entfällt
     s = re.sub(r'[ \t]*<script[^>]*src="protect\.js"[^>]*>\s*</script>[ \t]*\n?', '', s)
     # 5) tour.js / cursor.js einbetten
