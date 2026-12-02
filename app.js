@@ -2014,7 +2014,7 @@ const PROGRAMS = [
   {
     id: "flimmer",
     title: "Flimmer",
-    version: "1.2.0",
+    version: "1.2.1",
     platform: "macOS 12 oder neuer · Mac mit Apple-Chip (M1–M5)",
     platformEn: "macOS 12 or later · Mac with Apple silicon (M1–M5)",
     icon: "assets/programme/flimmer-icon.png",
