@@ -520,7 +520,7 @@ function vPerson(p, pid) {
     <div class="card"><div class="row"><div class="ava" style="width:60px;height:60px;font-size:2rem">${esc(p.emoji || '🙂')}</div><div style="flex:1;min-width:0"><h1 style="margin:0">${esc(p.name)}</h1><div class="mut small">${[esc(p.beziehung || ''), ng ? `🎂 ${datumKurz(ng.datum)} (${tageText(ng.tage)})${ng.alter ? ', wird ' + ng.alter : ''}` : ''].filter(Boolean).join(' · ')}</div></div><button class="btn ghost sm" data-act="editperson" data-id="${pid}">Bearbeiten</button></div>
     ${p.notiz ? `<p class="small" style="background:var(--bg);border-radius:12px;padding:10px;margin:12px 0 0;white-space:pre-wrap">📝 ${esc(p.notiz)}</p>` : ''}
     <div class="grid2" style="margin-top:12px">${budgetKachel('🎄 Weihnachten ' + wj, p.budgetW, gs.filter(g => g.anlass === 'weihnachten' && +g.jahr === wj))}${ng ? budgetKachel('🎂 Geburtstag ' + ng.datum.getFullYear(), p.budgetG, gs.filter(g => g.anlass === 'geburtstag' && +g.jahr === ng.datum.getFullYear())) : budgetKachel('🎂 Geburtstag', p.budgetG, [])}</div></div>
-    <div class="row" style="margin:14px 2px 6px"><h2 style="margin:0;flex:1">Geschenke</h2><button class="btn pri sm" data-act="newgift" data-person="${pid}">＋ Geschenk</button></div>`;
+    <div class="row" style="margin:14px 2px 6px"><h2 style="margin:0;flex:1">Geschenke</h2><button class="btn sm" data-act="linkimport" data-person="${pid}">🔗 Aus Link</button><button class="btn pri sm" data-act="newgift" data-person="${pid}">＋ Geschenk</button></div>`;
   if (!gs.length) h += `<div class="card empty small">Noch keine Ideen für ${esc(p.name)}.</div>`;
   reihen.forEach(([k, arr]) => { h += `<div class="sec" style="margin-top:12px"><h3 style="margin:0">${esc(anlassText(arr[0]))}</h3><span class="mut small">${eur(arr.reduce((s, g) => s + (+g.preis || 0), 0))}</span></div>`; arr.forEach(g => h += geschenkZeile(g, true)); });
   return h;
@@ -540,10 +540,10 @@ function vGeschenke() {
   const opts = anlassOptionen();
   if (f.anlass !== 'alle') gs = gs.filter(g => anlassKey(g) === f.anlass);
   if (f.status === 'offen') gs = gs.filter(g => g.status !== 'verschenkt'); else if (f.status !== 'alle') gs = gs.filter(g => g.status === f.status);
-  let h = `<div class="row" style="margin:4px 2px 10px"><h1 style="margin:0;flex:1">Geschenke</h1><button class="btn pri sm" data-act="newgift">＋ Geschenk</button></div>
+  let h = `<div class="row" style="margin:4px 2px 10px"><h1 style="margin:0;flex:1">Geschenke</h1><button class="btn sm" data-act="linkimport" aria-label="Wunschliste per Link übernehmen">🔗 Link</button><button class="btn pri sm" data-act="newgift">＋ Geschenk</button></div>
   <select class="in-f" data-act="gfanlass" style="margin:0 0 8px"><option value="alle">Alle Anlässe</option>${opts.map(([k, g]) => `<option value="${esc(k)}" ${k === f.anlass ? 'selected' : ''}>${esc(anlassText(g))}</option>`).join('')}</select>
   <div class="chips" style="margin-bottom:10px">${[['alle', 'Alle'], ['offen', 'Offen'], ...STATUS_REIHE.map(s => [s, STATUS[s][0] + ' ' + STATUS[s][1]])].map(([k, l]) => `<button class="${f.status === k ? 'on' : ''}" data-act="gfstatus" data-k="${k}">${l}</button>`).join('')}</div>`;
-  if (!gs.length) return h + `<div class="card empty"><div class="big">🎁</div><p>${vals(S.st.geschenke).length ? 'Nichts passt zum Filter.' : 'Noch keine Geschenkideen gesammelt.'}</p>${vals(S.st.geschenke).length ? '' : '<button class="btn pri" data-act="newgift">Erste Idee sammeln</button>'}</div>`;
+  if (!gs.length) return h + `<div class="card empty"><div class="big">🎁</div><p>${vals(S.st.geschenke).length ? 'Nichts passt zum Filter.' : 'Noch keine Geschenkideen gesammelt.'}</p>${vals(S.st.geschenke).length ? '' : '<div class="row" style="justify-content:center"><button class="btn pri" data-act="newgift">Erste Idee sammeln</button><button class="btn" data-act="linkimport">🔗 Wunschliste per Link übernehmen</button></div>'}</div>`;
   const sum = gs.reduce((s, g) => s + (+g.preis || 0), 0), sumK = gs.filter(g => gekauft(g.status)).reduce((s, g) => s + (+g.preis || 0), 0);
   h += `<div class="grid2" style="margin-bottom:6px"><div class="stat"><b>${eur(sum)}</b><span>${gs.length} Geschenke gesamt</span></div><div class="stat"><b>${eur(sumK)}</b><span>davon gekauft</span></div></div>`;
   const nachP = {}; gs.forEach(g => (nachP[g.person] = nachP[g.person] || []).push(g));
@@ -657,11 +657,12 @@ function formPerson(pid) {
   });
 }
 
-function formGeschenk(gid, vorPerson) {
+function formGeschenk(gid, vorPerson, vorlage) {
   const pers = vals(S.st.personen).sort((a, b) => a.name.localeCompare(b.name, 'de'));
   if (!pers.length) { toast('Lege zuerst eine Person an'); formPerson(); return; }
   const wj = weihnachtsJahr();
   const g = gid ? JSON.parse(JSON.stringify(S.st.geschenke[gid])) : { person: vorPerson || S.ui.person || pers[0].id, anlass: 'weihnachten', jahr: wj, status: 'idee', zahler: ich(), gemeinsam: false, anteile: {} };
+  if (!gid && vorlage) Object.assign(g, vorlage);
   if (!gid) { const p = S.st.personen[g.person]; const ng = p && naechsterGeburtstag(p); const hl = tageBis(new Date(wj, 11, 24)); if (ng && ng.tage < hl) { g.anlass = 'geburtstag'; g.jahr = ng.datum.getFullYear(); } }
   const mit = vals(S.st.mitglieder).sort((a, b) => (a.pos || 0) - (b.pos || 0));
   const jahre = [new Date().getFullYear() - 1, new Date().getFullYear(), new Date().getFullYear() + 1]; if (!jahre.includes(+g.jahr)) jahre.push(+g.jahr);
@@ -973,6 +974,94 @@ function importVorschau(liste) {
   });
 }
 
+/* ======================= Geschenkeliste per Link übernehmen ======================= */
+function linkImport(vorPerson) {
+  sheet(`${kopf('🔗 Aus Link übernehmen')}
+    <p class="small" style="margin:0 0 6px">Füge den Link einer <b>Geschenkwerk-Wunschliste</b> ein, die dir jemand geschickt hat – die Wünsche werden zu Geschenkideen für diese Person, und du kannst sie gleich für dich reservieren.</p>
+    <div class="row" style="flex-wrap:nowrap;gap:8px"><input class="in-f" id="liUrl" type="url" inputmode="url" placeholder="https://buildspaceos.de/geschenkwerk.html#w=…" style="flex:1;min-width:0">${navigator.clipboard && navigator.clipboard.readText ? '<button class="btn sm" id="liPaste" style="margin-top:5px">Einfügen</button>' : ''}</div>
+    <p class="tiny mut" style="margin:8px 0 0">Auch möglich: ein Einladungslink zu einer gemeinsamen Geschenkeliste (zum Beitreten) oder ein einzelner Produktlink (wird als Geschenkidee angelegt).</p>
+    <button class="btn pri block" style="margin-top:14px" id="liGo">Weiter</button>`, r => {
+    const inp = r.querySelector('#liUrl');
+    const pb = r.querySelector('#liPaste'); if (pb) pb.onclick = async () => { try { inp.value = (await navigator.clipboard.readText()).trim(); } catch (e) { toast('Bitte lange ins Feld tippen › Einfügen'); } };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') r.querySelector('#liGo').click(); });
+    r.querySelector('#liGo').onclick = async () => {
+      const roh = inp.value.trim(); if (!roh) { toast('Bitte einen Link einfügen'); return; }
+      const w = roh.match(/#w=([A-Za-z0-9]{24})\b/), g = roh.match(/#g=([A-Za-z0-9]{24})\b/);
+      if (g) { if (g[1] === S.ws) { toast('Mit dieser Liste bist du schon verbunden'); return; } beitrittsDialog(g[1]); return; }
+      if (w) {
+        const b = r.querySelector('#liGo'); b.disabled = true; b.textContent = 'Wird geladen …';
+        try { await Cloud.laden(); const doc = await Cloud.db.collection('geschenkwerk_wunsch').doc(w[1]).get(); if (!doc.exists) throw new Error('weg'); wunschUebernehmen(doc.data(), w[1], vorPerson); }
+        catch (e) { console.warn(e); toast(e.message === 'weg' ? 'Diese Wunschliste gibt es nicht (mehr).' : 'Laden fehlgeschlagen – bist du online?'); b.disabled = false; b.textContent = 'Weiter'; }
+        return;
+      }
+      const url = sauberUrl(roh);
+      if (!url) { toast('Das sieht nicht nach einem Link aus'); return; }
+      sheet(`${kopf('🔗 Produktlink')}<p class="small" style="margin:0">Fremde Wunschlisten (z. B. bei Amazon) lassen sich nicht automatisch auslesen – die Shops sperren das für andere Webseiten. Du kannst den Link aber als Geschenkidee speichern:</p><div class="linkbox">${esc(url)}</div>
+        <button class="btn pri block" id="liAls">Als Geschenkidee anlegen</button><p class="tiny mut" style="margin:10px 0 0">Tipp: Bitte die Person, ihre Wunschliste im Geschenkwerk anzulegen – dann geht die Übernahme mit einem Tipp.</p>`, r2 => {
+        r2.querySelector('#liAls').onclick = () => formGeschenk(null, vorPerson, { link: url });
+      });
+    };
+    setTimeout(() => inp.focus(), 150);
+  });
+}
+function wunschUebernehmen(d, vid, vorPerson, fertig) {
+  const ws = d.wuensche || []; const res = d.reserviert || {};
+  const pn = (d.name || '').trim();
+  const pers = vals(S.st.personen).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const treffer = pn && pers.find(p => p.name.trim().toLowerCase() === pn.toLowerCase());
+  const pidVor = vorPerson && S.st.personen[vorPerson] ? vorPerson : treffer ? treffer.id : (pn ? '__neu' : (pers[0] ? pers[0].id : '__neu'));
+  const an = /geburt/i.test(d.anlass || '') || d.thema === 'geburtstag' ? 'geburtstag' : /weihn/i.test(d.anlass || '') || d.thema === 'weihnachten' ? 'weihnachten' : 'sonstiges';
+  const jm = String(d.anlass || '').match(/20\d\d/);
+  const jahr = jm ? +jm[0] : (an === 'weihnachten' ? weihnachtsJahr() : new Date().getFullYear());
+  const meinUid = Cloud.uid;
+  const zeilen = ws.map(w => { const r = res[w.id]; return Object.assign({ vergeben: !!(r && r.uid !== meinUid), meins: !!(r && r.uid === meinUid) }, w); });
+  const jahre = [jahr - 1, jahr, jahr + 1];
+  sheet(`${kopf('🎁 Wunschliste übernehmen')}
+    <div class="card tight" style="background:var(--bg);box-shadow:none;margin-bottom:8px"><b>${esc(d.titel || 'Wunschliste')}</b>${pn ? ` <span class="mut small">von ${esc(pn)}</span>` : ''}${d.anlass ? `<div class="tiny mut">${esc(d.anlass)}</div>` : ''}</div>
+    <label class="f">Geschenkideen für<select class="in-f" id="wuP">${pers.map(p => `<option value="${p.id}" ${p.id === pidVor ? 'selected' : ''}>${esc(p.emoji || '')} ${esc(p.name)}</option>`).join('')}<option value="__neu" ${pidVor === '__neu' ? 'selected' : ''}>＋ Neue Person${pn ? ': ' + esc(pn) : ''}</option></select></label>
+    <label class="f" id="wuNeuWrap" ${pidVor === '__neu' ? '' : 'hidden'}>Name der neuen Person<input class="in-f" id="wuNeu" value="${esc(pn)}" maxlength="60"></label>
+    <label class="f">Anlass</label>${seg('wuAn', [['weihnachten', '🎄 Weihnachten'], ['geburtstag', '🎂 Geburtstag'], ['sonstiges', '🎁 Sonstiges']], an)}
+    <label class="f">Jahr<select class="in-f" id="wuJ">${jahre.map(j => `<option ${j === jahr ? 'selected' : ''}>${j}</option>`).join('')}</select></label>
+    <div class="f" style="margin-top:12px;font-weight:800;font-size:.86rem">Welche Wünsche? <small class="mut" style="font-weight:600">(${ws.length})</small></div>
+    <div style="max-height:38vh;overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff;margin-top:6px">${zeilen.map(w => `<label class="row" style="padding:9px 12px;border-bottom:1px solid var(--line);gap:10px;flex-wrap:nowrap;cursor:pointer;${w.vergeben ? 'opacity:.6' : ''}"><input type="checkbox" class="wu-c" data-id="${esc(w.id)}" ${w.vergeben ? '' : 'checked'} style="width:22px;height:22px;accent-color:var(--grn);flex:none"><span style="font-size:1.3rem">${esc(w.emoji || '🎁')}</span><span style="flex:1;min-width:0"><b>${esc(w.titel)}</b><br><span class="tiny mut">${w.preis != null ? 'ca. ' + eur(w.preis) : ''}${w.vergeben ? ' · schon von jemand anderem reserviert' : w.meins ? ' · von dir reserviert' : ''}</span><span class="tiny wu-da" data-id="${esc(w.id)}" style="color:var(--grn);font-weight:800" hidden> · schon in deiner Liste</span></span></label>`).join('') || '<div class="empty small">Die Liste ist leer.</div>'}</div>
+    <label class="check small" style="margin-top:6px"><input type="checkbox" id="wuRes" ${ws.length ? 'checked' : ''}> Ausgewählte Wünsche auf der Liste für mich <b>reservieren</b>, damit niemand dasselbe kauft</label>
+    <label class="f" id="wuResNameWrap">Dein Name für die anderen Schenkenden <small>(optional; ${esc(pn || 'die Person')} sieht ihn nicht)</small><input class="in-f" id="wuResName" maxlength="40" value="${esc(mName(ich()) === 'Ich' ? '' : mName(ich()))}"></label>
+    <button class="btn pri block" style="margin-top:14px" id="wuOk">Übernehmen</button>`, r => {
+    segAktiv(r);
+    const sel = r.querySelector('#wuP');
+    const markiere = () => {
+      const da = new Set(vals(S.st.geschenke).filter(g => g.person === sel.value).map(g => (g.titel || '').trim().toLowerCase()));
+      zeilen.forEach(w => { const istDa = da.has((w.titel || '').trim().toLowerCase()); const c = r.querySelector(`.wu-c[data-id="${CSS.escape(w.id)}"]`); const h = r.querySelector(`.wu-da[data-id="${CSS.escape(w.id)}"]`); if (h) h.hidden = !istDa; if (c) c.checked = !istDa && !w.vergeben; });
+    };
+    sel.onchange = () => { r.querySelector('#wuNeuWrap').hidden = sel.value !== '__neu'; markiere(); zaehle(); };
+    const resC = r.querySelector('#wuRes'); resC.onchange = () => { r.querySelector('#wuResNameWrap').hidden = !resC.checked; };
+    const zaehle = () => { const n = r.querySelectorAll('.wu-c:checked').length; const b = r.querySelector('#wuOk'); b.disabled = !n; b.textContent = n ? `${n} ${n === 1 ? 'Wunsch' : 'Wünsche'} übernehmen` : 'Übernehmen'; };
+    r.querySelectorAll('.wu-c').forEach(c => c.onchange = zaehle); markiere(); zaehle();
+    r.querySelector('#wuOk').onclick = async () => {
+      const ids = new Set([...r.querySelectorAll('.wu-c:checked')].map(c => c.dataset.id));
+      let pid = sel.value;
+      if (pid === '__neu') { const nm = r.querySelector('#wuNeu').value.trim().slice(0, 60); if (!nm) { toast('Bitte einen Namen eingeben'); return; } pid = neueId(); setze(['personen', pid], { name: nm, beziehung: '', emoji: '🙂', geburtstag: '', budgetW: null, budgetG: null, notiz: '' }, true); }
+      const anl = segWert(r, 'wuAn') || an, j = +r.querySelector('#wuJ').value;
+      const vorhanden = new Set(vals(S.st.geschenke).filter(g => g.person === pid).map(g => (g.titel || '').trim().toLowerCase()));
+      let n = 0, doppelt = 0;
+      ws.filter(w => ids.has(w.id)).forEach(w => {
+        if (vorhanden.has((w.titel || '').trim().toLowerCase())) { doppelt++; return; }
+        n++; setze(['geschenke', neueId()], { person: pid, anlass: anl, jahr: j, anlassText: anl === 'sonstiges' ? (d.anlass || '').slice(0, 40) : '', titel: String(w.titel || '').slice(0, 160), preis: w.preis == null ? null : +w.preis, link: sauberUrl(w.link), status: 'idee', notiz: [w.notiz, 'Aus der Wunschliste' + (pn ? ' von ' + pn : '')].filter(Boolean).join(' · ').slice(0, 800), gemeinsam: false, zahler: ich(), anteile: {}, erstellt: Date.now(), quelle: vid + ':' + w.id }, true);
+      });
+      let reserviert = 0;
+      if (resC.checked && vid) {
+        const name = r.querySelector('#wuResName').value.trim().slice(0, 40);
+        try { await Cloud.laden(); const upd = {}; ws.filter(w => ids.has(w.id) && !(res[w.id] && res[w.id].uid !== Cloud.uid)).forEach(w => { upd['reserviert.' + w.id] = { name, uid: Cloud.uid, at: Date.now() }; reserviert++; }); if (reserviert) await Cloud.db.collection('geschenkwerk_wunsch').doc(vid).update(upd); }
+        catch (e) { console.warn(e); reserviert = 0; toast('Reservieren hat nicht geklappt – die Ideen sind trotzdem gespeichert'); }
+      }
+      zu();
+      if (!ANSICHT) { S.ui.tab = 'personen'; S.ui.person = pid; speichern(); render(); window.scrollTo(0, 0); }
+      toast([n + ' ' + (n === 1 ? 'Idee' : 'Ideen') + ' übernommen', doppelt && doppelt + ' schon vorhanden', reserviert && reserviert + ' reserviert'].filter(Boolean).join(' · '));
+      if (fertig) fertig();
+    };
+  });
+}
+
 /* ======================= Wunschliste teilen ======================= */
 async function listeTeilen(lid) {
   const l = S.st.wunschlisten[lid];
@@ -1105,18 +1194,7 @@ async function wunschAnsicht(vid) {
     });
     app.querySelectorAll('[data-unres]').forEach(b => b.onclick = async () => { try { await Cloud.db.collection('geschenkwerk_wunsch').doc(vid).update({ ['reserviert.' + b.dataset.unres]: firebase.firestore.FieldValue.delete() }); } catch (e) { toast('Das hat nicht geklappt'); } });
     app.querySelector('#wvPdf').onclick = () => pdfErstellen(d, location.href);
-    app.querySelector('#wvImp').onclick = () => {
-      const pn = d.name || 'Wunschliste'; let pid = vals(S.st.personen).find(p => p.name.toLowerCase() === pn.toLowerCase()); pid = pid ? pid.id : null;
-      if (!confirm(`${(d.wuensche || []).length} Wünsche als Geschenkideen für „${pn}“ in dein Geschenkwerk übernehmen?`)) return;
-      if (!pid) { pid = neueId(); setze(['personen', pid], { name: pn, emoji: '🙂', beziehung: '', geburtstag: '', budgetW: null, budgetG: null, notiz: '' }, true); }
-      const an = /geburt/i.test(d.anlass || '') || d.thema === 'geburtstag' ? 'geburtstag' : /weihn/i.test(d.anlass || '') || d.thema === 'weihnachten' ? 'weihnachten' : 'sonstiges';
-      const jm = String(d.anlass || '').match(/20\d\d/);
-      const vorhanden = new Set(vals(S.st.geschenke).filter(g => g.person === pid).map(g => (g.titel || '').toLowerCase()));
-      let n = 0;
-      (d.wuensche || []).forEach(w => { if (vorhanden.has((w.titel || '').toLowerCase())) return; n++; setze(['geschenke', neueId()], { person: pid, anlass: an, jahr: jm ? +jm[0] : (an === 'weihnachten' ? weihnachtsJahr() : new Date().getFullYear()), anlassText: an === 'sonstiges' ? (d.anlass || '') : '', titel: w.titel, preis: w.preis, link: sauberUrl(w.link), status: 'idee', notiz: [w.notiz, 'Aus der Wunschliste'].filter(Boolean).join(' · '), gemeinsam: false, zahler: ich(), anteile: {}, erstellt: Date.now() }, true); });
-      toast(n + ' Ideen übernommen');
-      const b = app.querySelector('#wvImp'); b.outerHTML = `<a class="btn pri" href="geschenkwerk.html">✓ Übernommen – Geschenkwerk öffnen</a>`;
-    };
+    app.querySelector('#wvImp').onclick = () => wunschUebernehmen(d, vid, null, () => { const b = app.querySelector('#wvImp'); if (b) b.outerHTML = `<a class="btn pri" href="geschenkwerk.html">✓ Übernommen – Geschenkwerk öffnen</a>`; });
   }
 }
 
@@ -1136,6 +1214,7 @@ document.addEventListener('click', e => {
     case 'person': S.ui.tab = 'personen'; S.ui.person = id; speichern(); render(); window.scrollTo(0, 0); break;
     case 'back': S.ui.person = null; S.ui.liste = null; speichern(); render(); break;
     case 'newgift': formGeschenk(null, t.dataset.person); break;
+    case 'linkimport': linkImport(t.dataset.person); break;
     case 'gift': formGeschenk(id); break;
     case 'status': { e.stopPropagation(); const g = S.st.geschenke[id]; const i = STATUS_REIHE.indexOf(g.status); const n = STATUS_REIHE[(i + 1) % STATUS_REIHE.length]; setze(['geschenke', id, 'status'], n); toast(STATUS[n][0] + ' ' + STATUS[n][1]); break; }
     case 'gfstatus': S.ui.gf = Object.assign({ anlass: 'alle' }, S.ui.gf, { status: t.dataset.k }); speichern(); render(); break;
