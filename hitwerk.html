@@ -2591,12 +2591,15 @@ var qrcode = function() {
     } else {
       players = opts.players.map((p, i) => ({ id: p.id || ('p' + i), name: p.name, color: p.color, device: p.device || null, timeline: [], tokens: s.tokens ? s.startTokens : 0 }));
     }
-    const need = players.length + 1;
-    if (cards.length < need) throw new Error('Zu wenige Karten (mindestens ' + need + ' nötig).');
-    players.forEach(p => p.timeline.push(cards.pop()));
+    const scan = s.source === 'scan';
+    if (!scan) {
+      const need = players.length + 1;
+      if (cards.length < need) throw new Error('Zu wenige Karten (mindestens ' + need + ' nötig).');
+      players.forEach(p => p.timeline.push(cards.pop()));
+    }
     return {
-      v: 1, seed, step: 0, settings: s, players, pile: cards, discard: [],
-      turn: 0, phase: 'draw', current: null, placeIdx: null, challenges: [], named: false,
+      v: 1, seed, step: 0, settings: s, players, pile: scan ? [] : cards, discard: [],
+      turn: 0, phase: scan ? 'seed' : 'draw', current: null, placeIdx: null, challenges: [], named: false,
       result: null, winner: null, lost: false, log: ['Spiel gestartet – ' + players.length + (s.mode === 'coop' ? ' Team' : ' Spieler')]
     };
   }
@@ -2617,6 +2620,9 @@ var qrcode = function() {
     g.winner = top.length === 1 ? top[0].id : null;
     g.log.push('Keine Karten mehr – Spielende');
   }
+  function inPlay(g, id) {
+    return (g.current && g.current.id === id) || g.players.some(p => p.timeline.some(c => c.id === id));
+  }
   function err(msg) { const e = new Error(msg); e.game = true; throw e; }
 
   // Rechte: by = Spieler-ID oder '*' (Gerät darf alles, z. B. Einzelgerät/Host)
@@ -2632,7 +2638,27 @@ var qrcode = function() {
       case 'draw': {
         if (g.phase !== 'draw') err('Gerade kann keine Karte gezogen werden.');
         if (!mayAct(g, by, active.id)) err('Nicht dein Zug.');
+        if (s.source === 'scan') err('In diesem Spiel werden gedruckte Karten gescannt.');
         if (!drawCard(g)) { endByEmptyDeck(g); break; }
+        g.phase = 'listen'; g.placeIdx = null; g.challenges = []; g.named = false; g.result = null;
+        break;
+      }
+      case 'seedCard': { // Scan-Modus: Startkarte je Spieler (wird offen hingelegt)
+        if (g.phase !== 'seed') err('Startkarten sind schon verteilt.');
+        if (!mayAct(g, by, active.id)) err('Nicht dein Zug.');
+        const c = action.card; if (!c || !Number.isFinite(+c.year)) err('Karte ohne Jahr.');
+        if (inPlay(g, c.id)) err('Diese Karte liegt schon im Spiel.');
+        active.timeline.push(Object.assign({}, c, { year: +c.year }));
+        g.log.push(active.name + ' bekommt die Startkarte ' + c.year);
+        if (g.turn + 1 < g.players.length) g.turn++; else { g.turn = 0; g.phase = 'draw'; }
+        break;
+      }
+      case 'scanCard': { // Scan-Modus: gescannte Karte ist die neue Karte
+        if (g.phase !== 'draw') err('Gerade kann keine Karte gescannt werden.');
+        if (!mayAct(g, by, active.id)) err('Nicht dein Zug.');
+        const c = action.card; if (!c || !Number.isFinite(+c.year)) err('Karte ohne Jahr.');
+        if (inPlay(g, c.id)) err('Diese Karte liegt schon im Spiel – bitte eine andere scannen.');
+        g.current = Object.assign({}, c, { year: +c.year });
         g.phase = 'listen'; g.placeIdx = null; g.challenges = []; g.named = false; g.result = null;
         break;
       }
@@ -2643,7 +2669,8 @@ var qrcode = function() {
         if (active.tokens < 1) err('Kein Token übrig.');
         active.tokens--; g.discard.push(g.current);
         g.log.push(active.name + ' überspringt (−1 Token)');
-        if (!drawCard(g)) { g.current = null; endByEmptyDeck(g); }
+        if (s.source === 'scan') { g.current = null; g.phase = 'draw'; }
+        else if (!drawCard(g)) { g.current = null; endByEmptyDeck(g); }
         break;
       }
       case 'place': {
@@ -3544,7 +3571,7 @@ var qrcode = function() {
       $('#ask-y', m).onclick = () => { closeModal(); res(true); }; $('#ask-n', m).onclick = () => { closeModal(); res(false); };
     });
   }
-  function closeModal() { const m = $('.modal'); if (m) m.remove(); }
+  function closeModal() { if (typeof camStop === 'function') { const f = camStop; camStop = null; f(); } const m = $('.modal'); if (m) m.remove(); }
   function iconSVG(key, col) { return '<svg viewBox="0 0 24 24" fill="none" stroke="' + (col || 'currentColor') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[key].d + '"/></svg>'; }
   const svgCache = new Map();
   function cardSVG(card, deck, side) {
@@ -3992,7 +4019,7 @@ var qrcode = function() {
   ACT.restoreDemo = () => { decks = decks.filter(d => d.id !== 'demo'); decks.push(demoDeck()); saveDecks(); toast('Demo-Deck wiederhergestellt'); };
 
   // ================= SPIEL-EINRICHTUNG =================
-  const setup = store.get(LSK.setup, { decks: [], players: [{ name: 'Spieler 1' }, { name: 'Spieler 2' }], mode: 'classic', target: 10, tokens: true, startTokens: 2, devices: 'one', playback: 'connect', startAt: 0 });
+  const setup = store.get(LSK.setup, { source: 'digital', decks: [], players: [{ name: 'Spieler 1' }, { name: 'Spieler 2' }], mode: 'classic', target: 10, tokens: true, startTokens: 2, devices: 'one', playback: 'connect', startAt: 0 });
   const net = { role: 'local', room: null, code: null, guests: new Map(), me: null, lobby: null, game: null };
   VIEWS.play = {
     html(preDeck) {
@@ -4003,7 +4030,9 @@ var qrcode = function() {
       const host = net.role === 'host';
       const guestsList = [...net.guests.values()];
       return '<h1>Neues Spiel</h1>' +
-        '<div class="panel"><h3>1 · Decks</h3><div class="col">' + decks.map(d => '<label class="chk"><input type="checkbox" data-deckpick="' + d.id + '"' + (setup.decks.includes(d.id) ? ' checked' : '') + '> <span><b>' + esc(d.name) + '</b> <span class="mut small">' + d.cards.length + ' Karten</span></span></label>').join('') + '</div><p class="small mut">' + nCards + ' Karten im Spiel</p></div>' +
+        '<div class="panel"><h3>1 · Karten</h3><div class="seg wide" style="margin-bottom:10px">' + [['digital', 'Digital ziehen'], ['scan', 'Gedruckte Karten scannen']].map(([k, n]) => '<button data-act="setupSet" data-k="source" data-v="' + k + '" class="' + ((setup.source || 'digital') === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' +
+        (setup.source === 'scan' ? '<p class="small mut">Ihr zieht vom gedruckten Stapel und scannt jede Karte in Hitwerk. Hitwerk legt sie digital in die Zeitleiste und prüft das Jahr. Zum Erkennen nutzt Hitwerk die Decks unten' + (S.loggedIn() ? ' und für unbekannte Karten Spotify.' : ' – unbekannte Karten erkennt es nur mit verbundenem Spotify.') + '</p>' : '') +
+        '<div class="col">' + decks.map(d => '<label class="chk"><input type="checkbox" data-deckpick="' + d.id + '"' + (setup.decks.includes(d.id) ? ' checked' : '') + '> <span><b>' + esc(d.name) + '</b> <span class="mut small">' + d.cards.length + ' Karten</span></span></label>').join('') + '</div><p class="small mut">' + nCards + ' Karten im Spiel</p></div>' +
         '<div class="panel"><h3>2 · Spielweise</h3><div class="col">' +
         '<div class="seg wide">' + [['classic', 'Klassisch (gegeneinander)'], ['coop', 'Kooperativ (alle zusammen)']].map(([k, n]) => '<button data-act="setupSet" data-k="mode" data-v="' + k + '" class="' + (setup.mode === k ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' +
         '<div class="row"><span class="mut small">Karten zum Sieg:</span><div class="seg">' + [5, 8, 10, 12, 15].map(n => '<button data-act="setupSet" data-k="target" data-v="' + n + '" class="' + (setup.target === n ? 'on' : '') + '">' + n + '</button>').join('') + '</div></div>' +
@@ -4058,6 +4087,11 @@ var qrcode = function() {
       if (route().v === 'play') render(); else if (route().v === 'game') toast((msg.name || 'Gast') + ' ist (wieder) da');
       return;
     }
+    if (msg.t === 'scan') {
+      const g = net.guests.get(cid); if (!g || !net.game) return;
+      hostScan(String(msg.text || ''), g.pid).catch(e => net.room.send(cid, { t: 'error', msg: e.message }));
+      return;
+    }
     if (msg.t === 'act') {
       const g = net.guests.get(cid); if (!g || !net.game) return;
       try { applyAction(msg.action, g.pid); } catch (e) { net.room.send(cid, { t: 'error', msg: e.message }); }
@@ -4110,7 +4144,8 @@ var qrcode = function() {
   ACT.startGame = async () => {
     const pool = [];
     setup.decks.forEach(id => { const d = deckById(id); const ds = { id: d.id, name: d.name, palette: d.palette, icons: d.icons, front: d.front, backIcons: d.backIcons, showName: d.showName, frontIcons: d.frontIcons, frontBg: d.frontBg }; d.cards.forEach(c => { if (c.year) pool.push(Object.assign({}, c, { id: d.id + '|' + c.id, deckId: d.id, ds })); }); });
-    if (!pool.length) return toast('Bitte mindestens ein Deck mit Karten wählen.', true);
+    const scanMode = setup.source === 'scan';
+    if (!pool.length && !scanMode) return toast('Bitte mindestens ein Deck mit Karten wählen.', true);
     const players = setup.players.filter(p => p.name.trim()).map((p, i) => ({ id: 'p' + i, name: p.name.trim(), color: PCOLORS[i % 8], device: 'host' }));
     if (setup.devices === 'multi') {
       if (net.role !== 'host') return toast('Bitte zuerst den Raum öffnen.', true);
@@ -4119,7 +4154,7 @@ var qrcode = function() {
     if (setup.mode === 'classic' && players.length < 1) return toast('Mindestens ein Spieler.', true);
     if (!players.length) return toast('Mindestens ein Spieler.', true);
     if (setup.playback === 'connect' && !S.loggedIn()) return spotifyNeeded('Für die verdeckte Wiedergabe muss Hitwerk mit Spotify verbunden sein. Alternativ „Spotify-App öffnen“ wählen.');
-    const g = E.newGame({ cards: pool, players, settings: { mode: setup.mode, target: setup.target, tokens: setup.mode === 'coop' ? true : setup.tokens } });
+    const g = E.newGame({ cards: scanMode ? [] : pool, players, settings: { mode: setup.mode, target: setup.target, tokens: setup.mode === 'coop' ? true : setup.tokens, source: scanMode ? 'scan' : 'digital' } });
     net.game = g; if (net.role !== 'host') net.role = 'local';
     persistGame(); sendState(); go('#/game');
   };
@@ -4142,7 +4177,7 @@ var qrcode = function() {
   }
   function afterAction(action, prev) {
     const g = net.game; const pb = (store.get(LSK.game) || {}).playback || setup.playback;
-    if ((action.type === 'draw' || action.type === 'skip') && g.current && pb === 'connect') startSong(g.current);
+    if ((action.type === 'draw' || action.type === 'skip' || action.type === 'scanCard') && g.current && pb === 'connect') startSong(g.current);
     if ((action.type === 'reveal' || action.type === 'buy') && pb === 'connect' && play.playing) { /* Song läuft weiter beim Aufdecken – schöner Moment */ }
     if (action.type === 'next' && play.playing) stopSong();
     if (g.phase === 'over' && prev.phase !== 'over') { stopSong(); confetti(); }
@@ -4182,6 +4217,77 @@ var qrcode = function() {
     return '<span id="playbtn"><a class="btn grn" href="' + esc(R.cardLink(c)) + '" target="_blank" rel="noopener">▶︎ In Spotify öffnen</a></span>';
   }
 
+  // ---------- Gedruckte Karten im Spiel scannen ----------
+  function deckStyle(d) { return { id: d.id, name: d.name, palette: d.palette, icons: d.icons, front: d.front, backIcons: d.backIcons, showName: d.showName, frontIcons: d.frontIcons, frontBg: d.frontBg }; }
+  function gameCard(c, d) { return Object.assign({}, c, { id: c.sid ? 'sp_' + c.sid : d.id + '|' + c.id, deckId: d.id, ds: deckStyle(d) }); }
+  async function resolveScan(text) {
+    const L = S.parseLink(text);
+    const pref = [...(setup.decks || []).map(deckById).filter(Boolean), ...decks];
+    if (L && L.type === 'track') {
+      for (const d of pref) { const c = d.cards.find(c => c.sid === L.id); if (c && c.year) return gameCard(c, d); }
+      if (!S.loggedIn()) throw new Error('Diese Karte ist in keinem Deck auf diesem Gerät. Deck importieren oder Spotify verbinden.');
+      const t = await S.api('/tracks/' + L.id); const c = S.trackToCard(t);
+      if (!c) throw new Error('Spotify kennt diesen Song nicht.');
+      try { const y = await Promise.race([S.originalYear(c), new Promise(r => setTimeout(() => r(null), 5000))]); if (y && y < c.year) c.year = y; } catch (e) { }
+      const d = deckById(setup.decks && setup.decks[0]) || decks[0] || newDeck('Gescannt', 'party');
+      return gameCard(c, d);
+    }
+    if (/open\.spotify\.com\/search\//.test(text)) {
+      const q = decodeURIComponent(text.split('/search/')[1] || '').trim();
+      for (const d of pref) { const c = d.cards.find(c => (c.artist + ' ' + c.title).trim() === q); if (c && c.year) return gameCard(c, d); }
+      throw new Error('Diese Karte ist in keinem Deck auf diesem Gerät.');
+    }
+    throw new Error('Das ist kein Hitwerk-/Spotify-Song-Code.');
+  }
+  async function hostScan(text, by) {
+    const card = await resolveScan(text);
+    const g = net.game; if (!g) return;
+    applyAction({ type: g.phase === 'seed' ? 'seedCard' : 'scanCard', card }, by);
+  }
+  let camStop = null;
+  function startCamera(v, onText) {
+    let stream = null, raf = 0, stopped = false, busy = false;
+    const stop = () => { stopped = true; cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); };
+    (async () => {
+      try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }); }
+      catch (e) { toast('Kamera nicht verfügbar: ' + (e.name === 'NotAllowedError' ? 'Zugriff wurde nicht erlaubt.' : e.message), true); closeModal(); return; }
+      if (stopped) { stream.getTracks().forEach(t => t.stop()); return; }
+      v.srcObject = stream; try { await v.play(); } catch (e) { }
+      const det = ('BarcodeDetector' in window) ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null;
+      const cv = document.createElement('canvas'); const cx = cv.getContext('2d', { willReadFrequently: true });
+      const loop = async () => {
+        if (stopped) return;
+        if (!busy && v.readyState >= 2) {
+          busy = true;
+          try {
+            let txt = null;
+            if (det) { const r = await det.detect(v); if (r[0]) txt = r[0].rawValue; }
+            else { const w = 480, h = Math.round(480 * v.videoHeight / v.videoWidth); cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h); const r = window.jsQR(cx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' }); if (r) txt = r.data; }
+            if (txt && !stopped) { stop(); onText(txt); return; }
+          } catch (e) { }
+          busy = false;
+        }
+        raf = requestAnimationFrame(loop);
+      };
+      loop();
+    })();
+    return stop;
+  }
+  ACT.scanTurn = () => {
+    const g = net.game; if (!g) return;
+    const who = g.players[g.turn];
+    modal('<h2>' + (g.phase === 'seed' ? 'Startkarte für ' + esc(who.name) : esc(who.name) + ': Karte scannen') + '</h2><p class="small mut">QR-Seite der Karte in den Rahmen halten.</p><div class="scanframe"><video class="scan" id="gscv" playsinline muted></video></div><div class="row" style="margin-top:12px;justify-content:center"><button class="btn ghost" data-act="scanCancel">Abbrechen</button></div>', (m) => {
+      camStop = startCamera($('#gscv', m), async (text) => {
+        camStop = null; closeModal(); if (navigator.vibrate) navigator.vibrate(60);
+        try {
+          if (net.role === 'guest') { if (net.lost) throw new Error('Keine Verbindung zum Gastgeber.'); net.room.send({ t: 'scan', text }); toast('Karte erkannt ✓'); }
+          else { toast('Karte erkannt – suche …'); await hostScan(text, '*'); }
+        } catch (e) { toast(e.message, true); }
+      });
+    });
+  };
+  ACT.scanCancel = () => { closeModal(); };
+
   VIEWS.game = {
     html() {
       if (!net.game) {
@@ -4211,10 +4317,14 @@ var qrcode = function() {
       const w = g.players.find(p => p.id === g.winner);
       h += '<div class="result ok" style="font-size:2rem">' + (coop ? (g.lost ? '😢 Leider verloren' : '🎉 Gewonnen!') : w ? '🏆 ' + esc(w.name) + ' gewinnt!' : 'Unentschieden!') + '</div>';
       if (net.role !== 'guest') h += '<div class="actions"><button class="btn pri big" data-act="rematch">Nochmal spielen</button><a class="btn ghost" href="#/play">Neues Spiel einrichten</a></div>';
+    } else if (g.phase === 'seed') {
+      h += '<div class="turnname">Startkarte für ' + esc(act.name) + '</div>';
+      h += '<div class="mystery"><div style="aspect-ratio:1;border-radius:6%;background:radial-gradient(circle,#2b2b3a,#111216);display:grid;place-items:center;font-size:4rem;box-shadow:0 6px 20px rgba(0,0,0,.45)">📷</div></div>';
+      h += '<div class="small mut center" style="max-width:340px">Eine gedruckte Karte vom Stapel scannen. Sie wird offen als erste Karte in die Zeitleiste gelegt.</div>';
     } else if (g.phase === 'draw') {
       h += '<div class="turnname">' + (coop ? 'Nächste Karte' : esc(act.name) + ' ist dran') + '</div>';
       h += '<div class="mystery"><div style="aspect-ratio:1;border-radius:6%;background:radial-gradient(circle,#2b2b3a,#111216);display:grid;place-items:center;font-size:4rem;box-shadow:0 6px 20px rgba(0,0,0,.45)">🎵</div></div>';
-      h += '<div class="small mut">' + (g.pileCount != null ? g.pileCount : g.pile.length) + ' Karten im Stapel</div>';
+      h += g.settings.source === 'scan' ? '<div class="small mut">Oberste Karte vom gedruckten Stapel scannen</div>' : '<div class="small mut">' + (g.pileCount != null ? g.pileCount : g.pile.length) + ' Karten im Stapel</div>';
     } else {
       const card = g.current && !g.current.hidden ? g.current : null;
       const revealed = g.phase === 'reveal' && g.result;
@@ -4269,7 +4379,10 @@ var qrcode = function() {
   function actionsHTML(g, act, mine, coop) {
     const b = [];
     const tokens = g.settings.tokens && !coop;
-    if (g.phase === 'draw' && mine) b.push('<button class="btn pri big" data-act="draw">🎵 Karte ziehen</button>');
+    const scanMode = g.settings.source === 'scan';
+    if (g.phase === 'seed' && mine) b.push('<button class="btn pri big" data-act="scanTurn">📷 Startkarte scannen</button>');
+    if (g.phase === 'seed' && !mine) b.push('<span class="mut">' + esc(act.name) + ' scannt die Startkarte…</span>');
+    if (g.phase === 'draw' && mine) b.push(scanMode ? '<button class="btn pri big" data-act="scanTurn">📷 Karte scannen</button>' : '<button class="btn pri big" data-act="draw">🎵 Karte ziehen</button>');
     if (g.phase === 'draw' && !mine) b.push('<span class="mut">Warte auf ' + esc(act.name) + '…</span>');
     if (g.phase === 'listen' && mine) {
       if (tokens || coop) b.push('<button class="btn sm ghost" data-act="skip"' + (act.tokens < 1 ? ' disabled' : '') + '>Überspringen (🪙1)</button>');
@@ -4419,7 +4532,7 @@ var qrcode = function() {
     render();
     if (yq().length) { yj.paused = false; runYears(); }
   }
-  window.__hw = { yj, net, setup, decks: () => decks, render, store, E };
+  window.__hw = { hostScan: (t) => hostScan(t, '*'), yj, net, setup, decks: () => decks, render, store, E };
   boot();
 })();
 </script>
