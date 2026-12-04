@@ -1453,4 +1453,16 @@ const posts = [
     titleEn: "Percent Workshop",
     excerptEn: "Percentages shown visually and symbolically side by side: basic terms, fraction – decimal – percent, percentage, base value, rate, percentage decrease and increase – with percent bars and hundred grids, step-by-step examples using the rule of three or the formula, practice in three levels with visual hints and worked solutions, sliders for your own values and printable worksheets with answer sheets."
    },
+   {
+    title: "Dezimal-Werkstatt",
+    excerpt: "Dezimalzahlen ikonisch und symbolisch nebeneinander: Stellenwerttafel, Bruch – Dezimalzahl – Prozent, Vergleichen und Zahlenstrahl, Runden, Plus und Minus, Mal, Geteilt und Terme – mit Schritt-für-Schritt-Beispielen, Übungen in drei Niveaus mit Bild-Hilfe und Lösungsweg, eigenen Zahlen und Termen, Arbeitsblättern mit Lösungsblatt und dem Spickzettel zur Klassenarbeit als PDF.",
+    date: "2026-12-05",
+    category: "schule",
+    subcategory: "mathematik",
+    url: "dezimal-werkstatt.html",
+    emoji: "🔢",
+    tags: ["tool", "zahlen", "bruchrechnung", "einzelarbeit", "vertretung", "jg6", "jg7"],
+    titleEn: "Decimal Workshop",
+    excerptEn: "Decimals shown visually and symbolically side by side: place value chart, fraction – decimal – percent, comparing and the number line, rounding, adding and subtracting, multiplying, dividing and expressions – with step-by-step examples, practice on three levels with picture hints and worked solutions, your own numbers and expressions, printable worksheets with answer sheets and the cheat sheet for the test as a PDF."
+   },
 ];
