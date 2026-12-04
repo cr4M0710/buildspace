@@ -427,7 +427,7 @@ button.gicon:focus-visible{outline:2px solid var(--diamond)}
     <button id="btn-single" class="btn" type="button">Einzelspieler</button>
     <button id="btn-taskworld" class="btn" type="button">Aufgabenwelt öffnen</button>
     <button id="btn-multi" class="btn stone" type="button">Mehrspieler: Welt beitreten</button>
-    <p class="phase">Version 1.4. Läuft im Browser, mit Maus und Tastatur oder per Touch.</p>
+    <p class="phase">Version 1.5. Läuft im Browser, mit Maus und Tastatur oder per Touch.</p>
     <p id="storage-note" class="note hidden"></p>
   </section>
   <section class="menu-panel hidden" data-screen="worlds">
@@ -4896,7 +4896,7 @@ $('sens').addEventListener('input', e => { settings.sensitivity = +e.target.valu
 addEventListener('pagehide', () => {
   // Beim Schließen des Tabs: Gast meldet sich mit Inventar ab, Host verabschiedet alle Gäste
   if (net.mode === 'client' && net.host) { sendPData(); net.host.send({ t: 'bye' }); }
-  else if (net.mode === 'host') broadcast({ t: 'bye' });
+  else if (net.mode === 'host') handOver();
   saveWorld(false, true);
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { if (currentWorld) saveWorld(false, true); else Cloud.flush(); } });
@@ -4988,7 +4988,8 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const urlParams = new URLSearchParams(location.search);
 const useLocalNet = urlParams.get('net') === 'local';   // Testmodus: zwei Tabs im selben Browser
 const net = { mode: 'off', code: '', peer: null, conns: new Map(), host: null, myId: 0, myName: '', myPing: 0, pvp: true,
-  locks: new Map(), outSets: [], dropEid: 0, sendT: 0, snapT: 0, pingT: 0, pdT: 0, lastMsg: 0, pendingBE: null, lastBEs: null, retries: 0 };
+  locks: new Map(), outSets: [], dropEid: 0, sendT: 0, snapT: 0, pingT: 0, pdT: 0, lastMsg: 0, pendingBE: null, lastBEs: null, retries: 0,
+  succ: null, backup: null, bkT: 0, ho: false, epoch: 0 };
 let mobEid = 0, nextPid = 1, netRetryTimer = 0;
 const r2 = v => Math.round(v * 100) / 100;
 const myName = () => (settings.name || 'Spieler').slice(0, 16);
@@ -5048,7 +5049,7 @@ function localHost(code, onConn) {
     if (m.to !== 'host') return;
     if (m.k === 'open') {
       const w = { id: m.from, onData: null, onClose: null };
-      w.send = o => ch.postMessage({ to: m.from, from: 'host', d: o });
+      w.send = o => { try { ch.postMessage({ to: m.from, from: 'host', d: o }); } catch (e) {} };
       w.close = () => { ch.postMessage({ to: m.from, from: 'host', k: 'close' }); conns.delete(m.from); };
       conns.set(m.from, w);
       ch.postMessage({ to: m.from, from: 'host', k: 'ack' });
@@ -5062,7 +5063,7 @@ function localConnect(code) {
   return new Promise((res, rej) => {
     const ch = new BroadcastChannel('bw-' + code), id = 'c' + Math.random().toString(36).slice(2, 8);
     const w = { id: 'host', onData: null, onClose: null };
-    w.send = o => ch.postMessage({ to: 'host', from: id, d: o });
+    w.send = o => { try { ch.postMessage({ to: 'host', from: id, d: o }); } catch (e) {} };
     w.close = () => { ch.postMessage({ to: 'host', from: id, k: 'close' }); };
     const timer = setTimeout(() => { ch.close(); rej({ type: 'peer-unavailable' }); }, 3000);
     ch.onmessage = ev => {
@@ -5213,8 +5214,9 @@ async function startHosting() {
 }
 function stopNet(sendBye) {
   const peer = net.peer;
+  net.epoch++;
   if (net.mode === 'host') {
-    for (const P of net.conns.values()) { if (sendBye) P.conn.send({ t: 'bye' }); }
+    if (sendBye) handOver();
     const list = [...net.conns.values()];
     setTimeout(() => list.forEach(P => P.conn.close()), 200);
     net.conns.clear();
@@ -5227,6 +5229,7 @@ function stopNet(sendBye) {
   }
   if (peer) setTimeout(() => { try { peer.destroy(); } catch (e) {} }, 400);
   net.peer = null; net.host = null; net.mode = 'off'; net.locks.clear(); net.outSets = []; net.pendingBE = null; net.lastBEs = null;
+  net.succ = null; net.backup = null; net.ho = false;
   clearOthers();
   updateNetUI();
 }
@@ -5243,6 +5246,11 @@ function hostReceive(w, m) {
     if (m.v !== NET_VERSION) { w.send({ t: 'deny', r: 'Der Host nutzt eine andere Version von Blockwerk.' }); setTimeout(() => w.close(), 300); return; }
     if (net.conns.size >= MAX_PLAYERS - 1) { w.send({ t: 'deny', r: 'Die Welt ist voll. Es können höchstens 8 Spieler gleichzeitig spielen.' }); setTimeout(() => w.close(), 300); return; }
     let name = String(m.name || 'Gast').replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 16) || 'Gast';
+    if (m.ho) {
+      // Wiederverbindung (z. B. nach einem Hostwechsel): alte Verbindung mit gleichem Namen ersetzen, aktuellen Stand übernehmen
+      for (const [cid, O] of [...net.conns]) if (O.name.toLowerCase() === name.toLowerCase()) { O.conn.onClose = null; net.conns.delete(cid); removeOther(O.id); O.conn.close(); }
+      if (m.pd && typeof m.pd === 'object' && Array.isArray(m.pd.pos)) currentWorld.players[name] = m.pd;
+    }
     const taken = n => n.toLowerCase() === myName().toLowerCase() || [...net.conns.values()].some(o => o.name.toLowerCase() === n.toLowerCase());
     if (taken(name)) { let i = 2; while (taken(name.slice(0, 13) + i)) i++; name = name.slice(0, 13) + i; }
     const stored = currentWorld.players[name] || null;
@@ -5253,7 +5261,7 @@ function hostReceive(w, m) {
     w.send({ t: 'welcome', v: NET_VERSION, id: P.id, name: currentWorld.name, seed: currentWorld.seed, spawn: currentWorld.spawn, wt: currentWorld.worldType || 'normal',
              edits: editList(), time: Math.round(sky.time), days: sky.days || 0, pvp: net.pvp, mode: P.mode, you: stored, yourName: name, tasks: currentWorld.tasks || null });
     for (const e of drops) w.send(dropMsg(e));
-    broadcastChat(`${name} ist der Welt beigetreten`, 'sys');
+    broadcastChat(m.ho ? `${name} ist wieder verbunden` : `${name} ist der Welt beigetreten`, 'sys');
     play('pop', undefined, undefined, undefined, 0.4);
     updateNetUI();
     return;
@@ -5376,16 +5384,19 @@ async function joinWorld(code, isRetry) {
   }
   net.peer = r.peer; net.host = r.conn; net.mode = 'client'; net.lastMsg = performance.now();
   net.host.onData = clientReceive;
-  net.host.onClose = () => clientLost('Die Verbindung zum Host wurde getrennt.');
+  net.host.onClose = () => hostGone('Die Verbindung zum Host wurde getrennt.');
   net.host.send({ t: 'hello', v: NET_VERSION, name: myName(), color: settings.color | 0 });
 }
 function sendPData() {
   if (net.mode !== 'client' || !net.host || !player.ready) return;
+  net.host.send({ t: 'pd', d: pData() });
+}
+function pData() {
   const p = player;
-  net.host.send({ t: 'pd', d: {
+  return {
     pos: [r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)], yaw: p.yaw, pitch: p.pitch, selected: p.selected,
     slots: inv.slots, armor: inv.armor, craft: inv.craft, table: inv.table, bed: p.bed, spawnPt: p.spawnPt || null, mode: p.mode,
-    stats: { health: state === 'dead' ? 0 : p.health, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp } } });
+    stats: { health: state === 'dead' ? 0 : p.health, food: p.food, sat: p.sat, exh: p.exh, xp: p.xp } };
 }
 function clientReceive(m) {
   if (!m || typeof m !== 'object') return;
@@ -5398,6 +5409,17 @@ function clientReceive(m) {
     }
     case 'welcome': {
       net.myId = m.id; net.pvp = !!m.pvp; net.retries = 0; net.myName = m.yourName || myName();
+      if (net.ho && currentWorld && currentWorld.remote && currentWorld.seed === m.seed && state !== 'menu') {
+        // Welt ist schon geladen: nur fehlende Änderungen nachziehen, Inventar und Position bleiben
+        net.ho = false;
+        for (const e of (m.edits || [])) if (world.edits.get(e[0] + ',' + e[1] + ',' + e[2]) !== e[3]) applyBlock(e[0], e[1], e[2], e[3], true);
+        currentWorld.tasks = m.tasks || null; currentWorld.name = m.name;
+        renderTaskHud();
+        addChat('Wieder verbunden, es geht weiter', 'sys');
+        updateNetUI();
+        break;
+      }
+      net.ho = false;
       const you = m.you || null;
       enterWorld({ id: null, name: m.name, seed: m.seed, worldType: m.wt, mode: (you && you.mode) || m.mode, edits: m.edits || [], be: [],
         time: m.time, days: m.days, spawn: m.spawn, bed: you && you.bed, spawnPt: you && you.spawnPt,
@@ -5413,6 +5435,7 @@ function clientReceive(m) {
     }
     case 'S': for (const e of (m.l || [])) applyBlock(e[0], e[1], e[2], e[3], true); break;
     case 'pl': {
+      net.succ = m.s ?? null;
       const seen = new Set();
       for (const e of m.l) {
         if (e[0] === net.myId) { net.myPing = e[11]; continue; }
@@ -5469,6 +5492,13 @@ function clientReceive(m) {
     case 'pg': if (net.host) net.host.send({ t: 'po', ts: m.ts }); break;
     case 'kick': clientLost('Du wurdest vom Host aus der Welt entfernt.', true); break;
     case 'bye': clientLost('Der Host hat die Welt geschlossen.', true); break;
+    case 'bk': net.backup = m; break;
+    case 'handover':
+      net.succ = m.to;
+      if (m.to === net.myId) net.backup = m;
+      hostGone(m.to === net.myId ? `${m.from} hat die Welt verlassen. Du übernimmst jetzt als Host.`
+        : `${m.from} hat die Welt verlassen. ${m.n} übernimmt als Host …`, true);
+      break;
   }
 }
 function applyMobSnapshot(m) {
@@ -5520,6 +5550,89 @@ function clientLost(msg, final) {
     netRetryTimer = setTimeout(() => joinWorld(net.code, true), 3000);
   }
 }
+// ---------- Hostwechsel: Die Welt läuft weiter, wenn der Host geht ----------
+function successor() { let best = null; for (const P of net.conns.values()) if (!best || P.id < best.id) best = P; return best; }
+function handoverData() {
+  const players = Object.assign({}, currentWorld.players || {});
+  if (player.ready) players[myName()] = pData();
+  return { name: currentWorld.name, seed: currentWorld.seed, wt: currentWorld.worldType || 'normal', spawn: currentWorld.spawn,
+    mode: currentWorld.mode || 'survival', created: currentWorld.created || Date.now(), tasks: currentWorld.tasks || null,
+    players, be: [...world.be], pvp: net.pvp };
+}
+function handOver() {
+  if (net.mode !== 'host' || !currentWorld) return;
+  if (net.outSets.length) { broadcast({ t: 'S', l: net.outSets }); net.outSets = []; }
+  const S = successor();
+  if (!S) return;
+  const msg = { t: 'handover', to: S.id, n: S.name, from: myName() };
+  for (const P of net.conns.values()) P.conn.send(P === S ? Object.assign({}, msg, handoverData()) : msg);
+  for (const P of net.conns.values()) P.conn.onClose = null;
+}
+const sleepMs = ms => new Promise(r => setTimeout(r, ms));
+// Verbindung zum Host weg: Nachfolger übernimmt, alle anderen verbinden sich neu (gleicher Code)
+function hostGone(msg, planned) {
+  if (net.mode !== 'client') return;
+  const ep = ++net.epoch;
+  const h0 = net.host, peer0 = net.peer;
+  if (h0) { h0.onClose = null; h0.onData = null; setTimeout(() => h0.close(), planned ? 300 : 0); }
+  if (peer0) setTimeout(() => { try { peer0.destroy(); } catch (e) {} }, planned ? 400 : 0);
+  net.host = null; net.peer = null; net.pendingBE = null;
+  if (container && (container.kind === 'chest' || container.kind === 'furnace')) closeInventory(state === 'inventory');
+  clearOthers();
+  for (let i = arrows.length - 1; i >= 0; i--) if (arrows[i].remote) { scene.remove(arrows[i].mesh); arrows.splice(i, 1); }
+  addChat(msg, 'sys');
+  if (net.succ === net.myId && net.backup) takeOverHost(ep);
+  else rejoinAfterSwitch(ep, planned ? 1500 : 2500);
+}
+async function rejoinAfterSwitch(ep, delay) {
+  const until = performance.now() + 45000;
+  await sleepMs(delay);
+  while (ep === net.epoch && net.mode === 'client' && currentWorld && performance.now() < until) {
+    try {
+      const r = useLocalNet ? await localConnect(net.code) : await peerConnect(net.code);
+      if (ep !== net.epoch || net.mode !== 'client' || !currentWorld) { r.conn.close(); try { r.peer.destroy(); } catch (e) {} return; }
+      net.peer = r.peer; net.host = r.conn; net.ho = true; net.lastMsg = performance.now();
+      net.host.onData = clientReceive;
+      net.host.onClose = () => hostGone('Die Verbindung zum Host wurde getrennt.');
+      net.host.send({ t: 'hello', v: NET_VERSION, name: net.myName || myName(), color: settings.color | 0, ho: 1, pd: player.ready ? pData() : null });
+      return;
+    } catch (e) { await sleepMs(2000); }
+  }
+  if (ep === net.epoch && net.mode === 'client' && !net.host) clientLost('Die Welt war nach dem Hostwechsel nicht mehr erreichbar.', true);
+}
+async function takeOverHost(ep) {
+  const b = net.backup, code = net.code, until = performance.now() + 30000;
+  let peer = null, lastErr = null;
+  while (ep === net.epoch && net.mode === 'client' && performance.now() < until) {
+    try { peer = useLocalNet ? localHost(code, onClientConn) : await peerHost(code, onClientConn); break; }
+    catch (e) { lastErr = e; if (!(e && e.type === 'unavailable-id')) break; await sleepMs(1500); }
+  }
+  if (ep !== net.epoch || net.mode !== 'client' || !currentWorld) { if (peer) try { peer.destroy(); } catch (e) {} return; }
+  if (!peer && lastErr && lastErr.type === 'unavailable-id') {
+    // Der Code ist noch belegt, der bisherige Host ist also doch noch da: als Gast neu verbinden
+    net.succ = null; rejoinAfterSwitch(ep, 0); return;
+  }
+  // Ab hier gehört die Welt diesem Gerät: als eigene Welt speichern und weiter simulieren
+  currentWorld.remote = false;
+  Object.assign(currentWorld, { id: newWorldId(), name: b.name, created: b.created || Date.now(), lastPlayed: Date.now(), spawn: b.spawn,
+    mode: b.mode, players: b.players || {}, tasks: b.tasks || null, worldType: b.wt === 'flat' ? 'flat' : 'normal', acct: null, cloudAt: 0 });
+  world.be = new Map(b.be || []);
+  for (const m of mobs) { if (m.remote) { m.remote = false; if (m.tpos) m.pos.copy(m.tpos); } }
+  net.dropEid = drops.reduce((a, e) => Math.max(a, e.eid | 0), net.dropEid);
+  mobEid = mobs.reduce((a, m) => Math.max(a, m.eid | 0), mobEid);
+  net.pvp = b.pvp !== false;
+  net.conns.clear(); net.locks.clear(); net.succ = null; net.backup = null; net.ho = false;
+  if (peer) {
+    net.peer = peer; net.mode = 'host'; net.myId = 0; net.myName = myName();
+    addChat(`Du bist jetzt Host. Code ${code} bleibt gleich. Die Welt wird bei dir als „${b.name}“ gespeichert.`, 'sys');
+  } else {
+    net.mode = 'off';
+    addChat(`Die Welt läuft bei dir allein weiter und wird als „${b.name}“ gespeichert. ${netErrorText(lastErr)}`, 'sys');
+  }
+  renderTaskHud();
+  saveWorld(false);
+  updateNetUI();
+}
 function leaveToMenu() {
   clearTimeout(netRetryTimer);
   stopNet(false);
@@ -5534,6 +5647,7 @@ function leaveToMenu() {
 }
 function openContainer(kind, key) {
   if (net.mode === 'client') {
+    if (!net.host) { toast('Einen Moment, die Verbindung wird gerade neu aufgebaut.'); return; }
     if (net.pendingBE) return;
     net.pendingBE = { kind, key };
     net.host.send({ t: 'beOpen', k: key, ty: kind });
@@ -5553,9 +5667,9 @@ function openContainer(kind, key) {
 function netUpdate(dt) {
   if (net.mode === 'off') return;
   const now = performance.now();
-  if (net.outSets.length) {
+  if (net.outSets.length && (net.mode === 'host' || net.host)) {
     const l = net.outSets; net.outSets = [];
-    if (net.mode === 'host') broadcast({ t: 'S', l }); else if (net.host) net.host.send({ t: 'S', l });
+    if (net.mode === 'host') broadcast({ t: 'S', l }); else net.host.send({ t: 'S', l });
   }
   net.sendT += dt; net.snapT += dt; net.pingT += dt; net.pdT += dt;
   if (net.mode === 'host') {
@@ -5564,7 +5678,7 @@ function netUpdate(dt) {
       const l = [[0, myName(), settings.color | 0, r2(player.pos.x), r2(player.pos.y), r2(player.pos.z), r2(player.yaw), r2(player.pitch),
         player.sneaking ? 1 : 0, swing > 0.5 ? 1 : 0, player.mode, 0]];
       for (const P of net.conns.values()) l.push([P.id, P.name, P.color, r2(P.pos.x), r2(P.pos.y), r2(P.pos.z), r2(P.yaw), r2(P.pitch), P.sn ? 1 : 0, 0, P.mode, P.ping]);
-      broadcast({ t: 'pl', l });
+      broadcast({ t: 'pl', l, s: successor() ? successor().id : null });
     }
     if (net.snapT >= 0.1) {
       net.snapT = 0;
@@ -5577,6 +5691,8 @@ function netUpdate(dt) {
         P.conn.send({ t: 'mb', m: ms, a: as, tm: Math.round(sky.time), dy: sky.days || 0 });
       }
     }
+    net.bkT += dt;
+    if (net.bkT >= 8) { net.bkT = 0; const S = successor(); if (S) S.conn.send(Object.assign({ t: 'bk' }, handoverData())); }
     if (net.pingT >= 2) {
       net.pingT = 0;
       for (const [id, P] of [...net.conns]) {
@@ -5593,7 +5709,7 @@ function netUpdate(dt) {
         fl: inv.slots.every(st => st) ? 1 : 0 });
     }
     if (net.pdT >= 20) { net.pdT = 0; sendPData(); }
-    if (now - net.lastMsg > 12000) clientLost('Vom Host kommt keine Antwort mehr.');
+    if (now - net.lastMsg > 12000) hostGone('Vom Host kommt keine Antwort mehr.');
   }
 }
 
