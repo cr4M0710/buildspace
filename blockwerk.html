@@ -427,7 +427,7 @@ button.gicon:focus-visible{outline:2px solid var(--diamond)}
     <button id="btn-single" class="btn" type="button">Einzelspieler</button>
     <button id="btn-taskworld" class="btn" type="button">Aufgabenwelt öffnen</button>
     <button id="btn-multi" class="btn stone" type="button">Mehrspieler: Welt beitreten</button>
-    <p class="phase">Version 1.3. Läuft im Browser, mit Maus und Tastatur oder per Touch.</p>
+    <p class="phase">Version 1.4. Läuft im Browser, mit Maus und Tastatur oder per Touch.</p>
     <p id="storage-note" class="note hidden"></p>
   </section>
   <section class="menu-panel hidden" data-screen="worlds">
@@ -597,7 +597,10 @@ button.gicon:focus-visible{outline:2px solid var(--diamond)}
         <input type="range" id="scale" min="0.5" max="1" step="0.05"></label>
       <label><span class="row"><span>Steuerung</span></span>
         <select id="ctrl"><option value="auto">Automatisch</option><option value="touch">Touch</option><option value="mouse">Maus und Tastatur</option></select></label>
+      <label><span class="row"><span>Helligkeit der Nacht</span><span id="night-val"></span></span>
+        <input type="range" id="night" min="0" max="1" step="0.05"></label>
       <label class="check"><input type="checkbox" id="clouds"> Wolken anzeigen</label>
+      <label class="check"><input type="checkbox" id="nightvision"> Nachtsicht (Nächte und Höhlen hell)</label>
     </div>
     <div class="btn-row">
       <button id="btn-tasks" class="btn" type="button">Aufgaben</button>
@@ -1516,7 +1519,7 @@ function loadSettings() { try { return JSON.parse(localStorage.getItem('blockwer
 function saveSettings() { try { localStorage.setItem('blockwerk.settings', JSON.stringify(settings)); } catch (e) {} }
 const savedSettings = loadSettings();
 const settings = Object.assign({ renderDistance: 6, fov: 75, sensitivity: 1, volume: 0.8, music: 0.5, name: '', color: 0,
-  control: 'auto', scale: 1, clouds: true }, savedSettings);
+  control: 'auto', scale: 1, clouds: true, night: 0.4, nightVision: false }, savedSettings);
 // Auf Tablets etwas sparsamer starten, solange noch nichts eingestellt wurde
 if (savedSettings.renderDistance === undefined && navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches) { settings.renderDistance = 4; settings.scale = 0.8; }
 
@@ -2038,15 +2041,20 @@ const waterMat = new THREE.MeshBasicMaterial({ map: atlasTex, vertexColors: true
   depthWrite: false, side: THREE.DoubleSide });
 // Licht im Shader: Vertexfarbe r = Schattierung, g = Himmelslicht, b = Blocklicht.
 // Tageszeit ändert nur eine Uniform, die Chunks müssen dafür nicht neu gebaut werden.
-const lightU = { uDay: { value: 1 }, uSkyTint: { value: new THREE.Color(1, 1, 1) } };
+const lightU = { uDay: { value: 1 }, uMin: { value: 0.11 }, uSkyTint: { value: new THREE.Color(1, 1, 1) } };
+// Sichtbare Helligkeit: sky.day bleibt die Spiellogik (Monster, Schlafen), die Anzeige hebt die Nacht je nach Einstellung an.
+function nightLift() { return clamp(+settings.night || 0, 0, 1) * 0.6; }
+function visDay() { return settings.nightVision ? 1 : sky.day + (1 - sky.day) * nightLift(); }
+function visMin() { return settings.nightVision ? 0.8 : 0.11 + nightLift() * 0.3; }
 function patchLight(mat) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uDay = lightU.uDay;
     sh.uniforms.uSkyTint = lightU.uSkyTint;
-    sh.fragmentShader = 'uniform float uDay;\nuniform vec3 uSkyTint;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+    sh.uniforms.uMin = lightU.uMin;
+    sh.fragmentShader = 'uniform float uDay;\nuniform float uMin;\nuniform vec3 uSkyTint;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
       vec3 skyL = vec3(vColor.g * uDay) * uSkyTint;
       vec3 blkL = vec3(vColor.b) * vec3(1.0, 0.88, 0.7);
-      vec3 lit = max(max(skyL, blkL), vec3(0.11));
+      vec3 lit = max(max(skyL, blkL), vec3(uMin));
       diffuseColor.rgb *= pow(vColor.r * lit, vec3(2.2));`);
   };
 }
@@ -2386,7 +2394,7 @@ function lightAt(x, y, z) {
   return c.light[(x & 15) + ((z & 15) << 4) + (y << 8)];
 }
 const lcurve = l => Math.pow(l / 15, 1.4);
-function brightAt(x, y, z) { const v = lightAt(x, y, z); return Math.max(lcurve(v >> 4) * sky.day, lcurve(v & 15), 0.12); }
+function brightAt(x, y, z) { const v = lightAt(x, y, z); return Math.max(lcurve(v >> 4) * visDay(), lcurve(v & 15), visMin() + 0.01); }
 function solidAt(x, y, z) { const id = getBlock(Math.floor(x), Math.floor(y), Math.floor(z)); return id < 0 || SOLID[id] === 1; }
 
 function findSpawn() {
@@ -3286,9 +3294,10 @@ function updateSky(dt, running) {
   sky.sunH = Math.sin(a);
   const d = smoothstep(-0.18, 0.3, sky.sunH);
   sky.day = 0.16 + 0.84 * d;
-  lightU.uDay.value = sky.day;
-  lightU.uSkyTint.value.setRGB(0.72 + 0.28 * d, 0.78 + 0.22 * d, 1);
-  skyCol.copy(NIGHT_COL).lerp(DAY_COL, d);
+  lightU.uDay.value = visDay(); lightU.uMin.value = visMin();
+  const dv = settings.nightVision ? 1 : d + (1 - d) * nightLift() * 0.5;
+  lightU.uSkyTint.value.setRGB(0.72 + 0.28 * dv, 0.78 + 0.22 * dv, 1);
+  skyCol.copy(NIGHT_COL).lerp(DAY_COL, settings.nightVision ? Math.max(d, 0.55) : dv * 0.9 + d * 0.1);
   skyCol.lerp(DUSK_COL, Math.max(0, 1 - Math.abs(sky.sunH) / 0.28) * 0.4);
   const cp = camera.position;
   sunDir.set(Math.cos(a), Math.sin(a), 0.25).normalize();
@@ -3330,7 +3339,7 @@ function updateCamera(dt) {
 function updateFog() {
   const under = state !== 'menu' && isWaterAt(camera.position.x, camera.position.y, camera.position.z);
   const far = settings.renderDistance * CH;
-  if (under) { scene.fog.color.copy(WATER_FOG).multiplyScalar(sky.day); scene.background.copy(scene.fog.color); scene.fog.near = 0.1; scene.fog.far = 14; }
+  if (under) { scene.fog.color.copy(WATER_FOG).multiplyScalar(visDay()); scene.background.copy(scene.fog.color); scene.fog.near = 0.1; scene.fog.far = 14; }
   else { scene.fog.color.copy(skyCol); scene.background.copy(skyCol); scene.fog.near = far * 0.55; scene.fog.far = far * 0.95; }
 }
 
@@ -4869,11 +4878,15 @@ function syncSettingsUI() {
   $('scale').value = settings.scale; $('scale-val').textContent = Math.round(settings.scale * 100) + ' %';
   $('ctrl').value = settings.control;
   $('clouds').checked = settings.clouds !== false;
+  $('night').value = settings.night; $('night-val').textContent = settings.night <= 0 ? 'Dunkel wie früher' : Math.round(settings.night * 100) + ' %';
+  $('nightvision').checked = !!settings.nightVision; $('night').disabled = !!settings.nightVision;
   $('btn-fs').classList.toggle('hidden', !(document.fullscreenEnabled || document.webkitFullscreenEnabled));
 }
 $('scale').addEventListener('input', e => { settings.scale = +e.target.value; applyGraphics(); syncSettingsUI(); saveSettings(); });
 $('ctrl').addEventListener('change', e => { settings.control = e.target.value; saveSettings(); openPause(); });
 $('clouds').addEventListener('change', e => { settings.clouds = e.target.checked; applyGraphics(); saveSettings(); });
+$('night').addEventListener('input', e => { settings.night = +e.target.value; syncSettingsUI(); saveSettings(); });
+$('nightvision').addEventListener('change', e => { settings.nightVision = e.target.checked; syncSettingsUI(); saveSettings(); });
 $('btn-fs').addEventListener('click', toggleFullscreen);
 $('vol').addEventListener('input', e => { settings.volume = +e.target.value; applyVolume(); syncSettingsUI(); saveSettings(); });
 $('mus').addEventListener('input', e => { settings.music = +e.target.value; applyVolume(); syncSettingsUI(); saveSettings(); if (settings.music > 0) scheduleMusic(3); });
