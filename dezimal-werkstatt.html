@@ -263,16 +263,22 @@ function rd(a,b,e){let m;do{m=ri(a*pw(e),b*pw(e)+pw(e)-1)}while(e>0&&m%10===0);r
 const F=(z,n,c)=>`<span class="fr ${c||''}"><span>${z}</span><span>${n}</span></span>`;
 const O=s=>`<span class="op">${s}</span>`;
 const C=(s,c)=>`<span class="${c}">${s}</span>`;
-const NAMES={H:'Hunderter',Z:'Zehner',E:'Einer',z:'Zehntel',h:'Hundertstel',t:'Tausendstel'};
+const NAMES={M:'Millionen',HT:'Hunderttausender',ZT:'Zehntausender',T:'Tausender',H:'Hunderter',Z:'Zehner',E:'Einer',z:'Zehntel',h:'Hundertstel',t:'Tausendstel',zt:'Zehntausendstel',ht:'Hunderttausendstel',m:'Millionstel'};
 const COLS=['H','Z','E','z','h','t'];
+const ICOLS=['E','Z','H','T','ZT','HT','M'],FCOLS=['z','h','t','zt','ht','m'];
+const FNAME=k=>NAMES[FCOLS[k-1]]; // 1 -> Zehntel …
 function digitsOf(d){ // Spalte -> Ziffer
   const s=S(d,true);const [i,f='']=s.split(',');const r={};
-  const ic=i.split('').reverse();['E','Z','H'].forEach((c,k)=>{if(k<ic.length&&(k===0||k<ic.length))r[c]=ic[k]});
-  if(i.length>3)r.big=i.slice(0,i.length-2);
-  ['z','h','t'].forEach((c,k)=>{if(k<f.length)r[c]=f[k]});return r;
+  i.split('').reverse().forEach((ch,k)=>{if(k<ICOLS.length)r[ICOLS[k]]=ch});
+  FCOLS.forEach((c,k)=>{if(k<f.length)r[c]=f[k]});return r;
+}
+function colsFor(ds,o){ // Stellenwerttafel wächst mit: mind. H … t, bei Bedarf Tausender usw.
+  o=o||{};let ni=3,nf=Math.max(3,o.fill||0);
+  ds.forEach(d=>{const [i,f='']=S(d,true).split(',');ni=Math.max(ni,i.length);nf=Math.max(nf,f.length)});
+  return ICOLS.slice(0,Math.min(ni,ICOLS.length)).reverse().concat(FCOLS.slice(0,Math.min(nf,FCOLS.length)));
 }
 function svgStw(rows,o){ // rows: [{d:{m,e},cls,label}], o.hl: Spalte, o.zero: Spalten mit ergänzten Nullen
-  o=o||{};const cols=o.cols||COLS;const cw=60,lw=o.label?90:0,h=46,W=lw+cols.length*cw+12;
+  o=o||{};const cols=o.cols||colsFor(rows.map(r=>r.d),o);const cw=60,lw=o.label?90:0,h=46,W=lw+cols.length*cw+12;
   let s=`<rect x="${lw}" y="2" width="${cols.length*cw}" height="${h}" rx="8" fill="var(--accsoft)"/>`;
   cols.forEach((c,k)=>{const x=lw+k*cw;if(o.hl===c)s+=`<rect x="${x+2}" y="2" width="${cw-4}" height="${h+rows.length*h}" rx="8" fill="var(--Bsoft)"/>`;s+=`<text x="${x+cw/2}" y="${h/2+3}" class="tx" font-size="20" text-anchor="middle" dominant-baseline="middle">${c}</text>`});
   const ci=cols.indexOf('E');
@@ -311,26 +317,41 @@ function svgLine(lo,hi,step,pts,o){ // lo,hi,step als {m,e}; pts [{d,cls,lab,up}
   pts.forEach((p,i)=>{const x=X(val(p.d));const y=p.up===false?92:44;s+=`<circle cx="${x}" cy="70" r="7" style="fill:var(${p.cls||'--A'})"/><text x="${x}" y="${p.up===false?y+40:y-14}" class="tx" font-size="17" text-anchor="middle" style="fill:var(${p.cls||'--A'})">${p.lab||S(p.d)}</text>`});
   return `<svg viewBox="0 0 ${W} ${o.mid?140:136}" role="img" aria-label="Zahlenstrahl">${s}</svg>`;
 }
-function svgStack(nums,op,res,o){ // schriftlich: Komma unter Komma, Kästchen
-  o=o||{};const e=Math.max(...nums.map(n=>n.e),res?res.e:0);
-  const strs=nums.map(n=>S({m:n.m*pw(e-n.e),e},true));const rs=res?S({m:res.m*pw(e-res.e),e},true):'';
-  const L=Math.max(...strs.map(s=>s.length),rs.length)+1;const c=34,W=(L+1)*c+10;
-  const rowsN=strs.length+(res?1:0);let s='';
-  for(let r=0;r<rowsN+1;r++)for(let q=0;q<=L;q++)s+=`<rect x="${5+q*c}" y="${5+r*c}" width="${c}" height="${c}" fill="none" stroke="var(--line)"/>`;
-  const put=(str,row,cls,origE)=>{const pad=L-str.length+1;str.split('').forEach((ch,k)=>{const x=5+(pad+k)*c+c/2;const isZero=origE!==undefined&&ch==='0'&&k>str.length-1-(e-origE);
-    s+=`<text x="${x}" y="${5+row*c+c/2+2}" class="tx" font-size="22" text-anchor="middle" dominant-baseline="middle" style="fill:var(${ch===','?'--X':cls})${isZero?';opacity:.5':''}">${ch}</text>`})};
-  strs.forEach((t,i)=>{put(t,i,i===0?'--A':'--B',nums[i].e);if(i>0)s+=`<text x="${5+c/2}" y="${5+i*c+c/2+2}" class="tx" font-size="22" text-anchor="middle" dominant-baseline="middle">${op}</text>`});
-  const ly=5+strs.length*c;s+=`<line x1="5" y1="${ly}" x2="${5+(L+1)*c}" y2="${ly}" stroke="var(--cellline)" stroke-width="3"/>`;
-  if(res)put(rs,strs.length,'--R');
-  return `<svg viewBox="0 0 ${W} ${(rowsN+1)*c+10}" role="img" aria-label="Schriftliche Rechnung" style="max-width:${Math.min(W*1.2,420)}px">${s}</svg>`;
+function carriesOf(strs,op){ // strs: gleich lang ausgerichtet (Komma unter Komma); Übertrag je Spalte
+  const L=strs[0].length;const cr=Array(L).fill(0);const dig=(s,q)=>{const ch=s[q];return ch>='0'&&ch<='9'?+ch:0};
+  const cols=[];for(let q=L-1;q>=0;q--)if(strs.some(s=>s[q]>='0'&&s[q]<='9'))cols.push(q);
+  let c=0;cols.forEach((q,k)=>{let n;
+    if(op==='+'){const s=strs.reduce((a,x)=>a+dig(x,q),0)+c;n=Math.floor(s/10)}
+    else{const need=strs.slice(1).reduce((a,x)=>a+dig(x,q),0)+c;n=0;while(dig(strs[0],q)+10*n<need)n++}
+    c=n;if(n&&k+1<cols.length)cr[cols[k+1]]=n});
+  return cr;
+}
+function svgStack(nums,op,res,o){ // schriftlich: Komma unter Komma, Kästchen, mit Übertrag
+  o=o||{};op=op==='-'?'−':op;const e=Math.max(...nums.map(n=>n.e),res?res.e:0);
+  const strs0=nums.map(n=>S({m:n.m*pw(e-n.e),e},true));const rs0=res?S({m:res.m*pw(e-res.e),e},true):'';
+  const L=Math.max(...strs0.map(s=>s.length),rs0.length);const pad=s=>s.padStart(L,' ');
+  const strs=strs0.map(pad),rs=res?pad(rs0):'';
+  const cr=carriesOf(strs,op==='+'?'+':'-');const showC=res&&o.carry!==false;
+  const c=34,W=(L+1)*c+10;const nR=strs.length;const rowsN=nR+2; // Zahlen, Übertrag, Ergebnis
+  let s='';
+  for(let r=0;r<rowsN;r++)for(let q=0;q<=L;q++)s+=`<rect x="${5+q*c}" y="${5+r*c}" width="${c}" height="${c}" fill="none" stroke="var(--line)"/>`;
+  const tx=(x,y,ch,style,fs)=>`<text x="${x}" y="${y}" class="tx" font-size="${fs||22}" text-anchor="middle" dominant-baseline="middle" style="${style}">${ch}</text>`;
+  const put=(str,row,cls,origE)=>{str.split('').forEach((ch,k)=>{if(ch===' ')return;const x=5+(k+1)*c+c/2;
+    const fromEnd=str.length-1-k;const isZero=origE!==undefined&&ch==='0'&&fromEnd<(e-origE);
+    s+=tx(x,5+row*c+c/2+2,ch,`fill:var(${ch===','?'--X':cls})${isZero?';opacity:.45':''}`)})};
+  strs.forEach((str,i)=>{put(str,i,i===0?'--A':'--B',nums[i].e);if(i>0)s+=tx(5+c/2,5+i*c+c/2+2,op,'')});
+  if(showC)cr.forEach((n,q)=>{if(n)s+=tx(5+(q+1)*c+c/2,5+nR*c+c/2+2,n,'fill:var(--K)',15)});
+  const ly=5+(nR+1)*c;s+=`<line x1="5" y1="${ly}" x2="${5+(L+1)*c}" y2="${ly}" stroke="var(--cellline)" stroke-width="3"/>`;
+  if(res)put(rs,nR+1,'--R');
+  return `<svg viewBox="0 0 ${W} ${rowsN*c+10}" role="img" aria-label="Schriftliche Rechnung${showC?' mit Übertrag':''}" style="max-width:${Math.min(W*1.2,420)}px">${s}</svg>`;
 }
 function svgShift(d,k,dir){ // Stellenwerttafel: Ziffern wandern
   const res=dir>0?mul(d,{m:pw(k),e:0}):div(d,{m:pw(k),e:0});
-  const cols=['T','H','Z','E','z','h','t','zt'].slice(0);const use=['H','Z','E','z','h','t'];
   const rows=[{d,cls:'--A',label:S(d)},{d:norm(res),cls:'--R',label:S(res)}];
-  let svg=svgStw(rows,{cols:use,label:true});
-  const note=`<text x="10" y="20" class="tx" font-size="14" style="fill:var(--K)">${dir>0?'·':':'} ${pw(k)}: jede Ziffer ${k} Stelle${k>1?'n':''} nach ${dir>0?'links':'rechts'}</text>`;
-  return svg.replace('</svg>',note+'</svg>');
+  let svg=svgStw(rows,{label:true});
+  const vb=svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);const H0=+vb[2];
+  const note=`<text x="10" y="${H0+18}" class="tx" font-size="15" style="fill:var(--K)">${dir>0?'·':':'} ${pw(k)}: jede Ziffer ${k} Stelle${k>1?'n':''} nach ${dir>0?'links':'rechts'}</text>`;
+  return svg.replace(vb[0],`viewBox="0 0 ${vb[1]} ${H0+28}"`).replace('</svg>',note+'</svg>');
 }
 const lines=(arr)=>arr.map(l=>typeof l==='string'?{h:l}:l);
 
@@ -350,14 +371,14 @@ function readAloud(d){const s=S(d);const [i,f]=s.split(',');return `„${i}${f?'
 
 /* ---------- Schritt-Generatoren (Beispiele + Eigene Zahlen) ---------- */
 function stepsStw(d){
-  const dg=digitsOf(d);const parts=COLS.filter(c=>dg[c]!==undefined&&!(c==='H'&&dg.H==='0'));
+  const dg=digitsOf(d);const parts=colsFor([d]).filter(c=>dg[c]!==undefined);
   const st=[];const L=[];
-  st.push({say:`Trage ${S(d)} in die Stellenwerttafel ein. Das Komma steht immer zwischen Einern und Zehnteln.`,svg:svgStw([{d,cls:'--A'}]),add:`${C(S(d),'ca')}`});
+  st.push({say:`Trage ${S(d)} in die Stellenwerttafel ein. Das Komma steht immer zwischen Einern und Zehnteln.${colsFor([d]).length>6?' Die Tafel ist dafür um weitere Stellen erweitert.':''}`,svg:svgStw([{d,cls:'--A'}]),add:`${C(S(d),'ca')}`});
   const zer=parts.filter(c=>['E','Z','H'].includes(c)||true).map(c=>`${dg[c]} ${c}`).join(' + ');
   st.push({say:'Jede Ziffer hat ihren Stellenwert. Nullen halten die Stelle frei.',svg:svgStw([{d,cls:'--A'}],{hl:'z'}),add:`${O('=')} ${zer}`});
   const den=pw(d.e);
   if(d.e>0){const ip=Math.floor(d.m/den),fp=d.m%den;
-    st.push({say:`Als Zehnerbruch: ${d.e===1?'Zehntel':d.e===2?'Hundertstel':'Tausendstel'} stehen im Nenner.`,svg:svgStw([{d,cls:'--A'}],{hl:['z','h','t'][d.e-1]}),add:`${O('=')} ${ip?ip+' + ':''}${F(fp,den,'cr')}`});}
+    st.push({say:`Als Zehnerbruch: ${FNAME(d.e)} stehen im Nenner.`,svg:svgStw([{d,cls:'--A'}],{hl:FCOLS[d.e-1]}),add:`${O('=')} ${ip?ip+' + ':''}${F(fp,den,'cr')}`});}
   st.push({say:`So liest du die Zahl: ${readAloud(d)}.`,svg:svgStw([{d,cls:'--R'}]),add:`<span class="note">Lies: ${readAloud(d)}</span>`});
   return st;
 }
@@ -384,7 +405,7 @@ function stepsF2D(z,n){
 }
 function stepsD2F(d){
   const den=pw(d.e),g=gcd(d.m,den);const st=[];
-  st.push({say:`${S(d)} hat ${d.e} Stelle${d.e>1?'n':''} nach dem Komma – also ${d.e===1?'Zehntel':d.e===2?'Hundertstel':'Tausendstel'}.`,svg:d.e<=2&&d.m<=100?svgHundert(d.m*pw(2-d.e)):svgStw([{d,cls:'--A'}]),add:`${C(S(d),'ca')} ${O('=')} ${F(d.m,den)}`});
+  st.push({say:`${S(d)} hat ${d.e} Stelle${d.e>1?'n':''} nach dem Komma – also ${FNAME(d.e)}.`,svg:d.e<=2&&d.m<=100?svgHundert(d.m*pw(2-d.e)):svgStw([{d,cls:'--A'}]),add:`${C(S(d),'ca')} ${O('=')} ${F(d.m,den)}`});
   if(g>1)st.push({say:`Kürze mit ${g}.`,svg:st[0].svg,add:`${O('=')} ${F(`${d.m}${C(':'+g,'ck')}`,`${den}${C(':'+g,'ck')}`)} ${O('=')} ${F(d.m/g,den/g,'cr')}`});
   st.push({say:'Als Prozent: mal 100.',svg:st[0].svg,add:`${O('=')} ${C(S(mul(d,{m:100,e:0}))+' %','cr')}`});
   return st;
@@ -414,15 +435,19 @@ function stepsRnd(d,k){
   st.push({say:`${S(d)} liegt näher bei ${S(dn,true)}.`,svg:svgLine(lo,hi,{m:1,e:k+1},[{d,cls:'--A'},{d:dn,cls:'--R',up:false,lab:S(dn,true)}],{labelEvery:5,mid}),add:`${C(S(d),'ca')} ${O('≈')} ${C(S(dn,true),'cr')}`});
   return st;
 }
-function stepsAdd(a,b,op){
-  const r=op==='+'?add(a,b):sub(a,b);const e=Math.max(a.e,b.e);
-  const ue=op==='+'?Math.round(val(a))+Math.round(val(b)):Math.round(val(a))-Math.round(val(b));
+function stepsAddN(nums,op){ // beliebig viele Summanden bzw. Subtrahenden
+  op=op==='-'?'−':op;const plus=op==='+';const r=nums.slice(1).reduce((x,y)=>plus?add(x,y):sub(x,y),nums[0]);
+  const e=Math.max(...nums.map(n=>n.e));const rr=nums.map(n=>Math.round(val(n)));
+  const ue=rr.slice(1).reduce((x,y)=>plus?x+y:x-y,rr[0]);const sg=` ${plus?'+':'−'} `;
+  const strs=nums.map(n=>S({m:n.m*pw(e-n.e),e},true));
   const st=[];
-  st.push({say:'Überschlag: Runde auf Ganze und rechne im Kopf.',svg:svgStack([a,b],op,null),add:`<span class="note">Überschlag: ${Math.round(val(a))} ${op==='+'?'+':'−'} ${Math.round(val(b))} = ${ue}</span>`});
-  st.push({say:'Schreibe Komma unter Komma. Fehlende Stellen füllst du mit Nullen.',svg:svgStack([a,b],op,null),add:`${C(S({m:a.m*pw(e-a.e),e},true),'ca')} ${O(op==='+'?'+':'−')} ${C(S({m:b.m*pw(e-b.e),e},true),'cb')}`});
-  st.push({say:'Rechne von rechts nach links wie gewohnt. Das Komma kommt genau darunter.',svg:svgStack([a,b],op,r),add:`${O('=')} ${C(S(r),'cr')}`});
+  st.push({say:'Überschlag: Runde auf Ganze und rechne im Kopf.',svg:svgStack(nums,op,null),add:`<span class="note">Überschlag: ${rr.join(sg)} = ${ue}</span>`});
+  st.push({say:'Schreibe Komma unter Komma. Fehlende Stellen füllst du mit Nullen.',svg:svgStack(nums,op,null),add:strs.map((x,i)=>C(x,i?'cb':'ca')).join(` ${O(plus?'+':'−')} `)});
+  const cr=carriesOf(strs.map(x=>x.padStart(Math.max(...strs.map(y=>y.length),S(r).length),' ')),plus?'+':'-');const hasC=cr.some(Boolean);
+  st.push({say:`Rechne von rechts nach links. ${hasC?(plus?'Ergibt eine Spalte 10 oder mehr, schreibst du den Übertrag klein in die nächste Spalte links.':'Reicht die obere Ziffer nicht, ergänzt du bis zur nächsten Zehnerzahl und schreibst den Übertrag klein in die nächste Spalte links.')+' ':''}Das Komma kommt genau darunter.`,svg:svgStack(nums,op,r),add:`${O('=')} ${C(S(r),'cr')}`});
   return st;
 }
+const stepsAdd=(a,b,op)=>stepsAddN([a,b],op);
 function stepsMul(a,b){
   const st=[];const isP=b.e===0&&[10,100,1000].includes(b.m);
   if(isP){const k=String(b.m).length-1;const r=mul(a,b);
@@ -550,6 +575,9 @@ G.add=[
    return T({instr:'Rechne.',q:`${C(S(a),'ca')} ${O(op)} ${C(S(b),'cb')} ${O('=')}`,kind:NUMK,ans:r,sol:stepsAdd(a,b,op).map(s=>s.add),help:()=>svgStack([a,b],op,null),meta:{t:'expr',e:`${S(a)}${op==='+'?'+':'-'}${S(b)}`.replace(/,/g,'.')},pq:`${S(a)} ${op} ${S(b)} = <span class="ws-blank"></span>`,pa:`${S(a)} ${op} ${S(b)} = <b>${S(r)}</b>`})}],
  [()=>{const op=pick(['+','−']);let a=rd(5,99,ri(0,2)),b=rd(1,60,ri(1,3));if(op==='−'&&cmp(a,b)<=0)[a,b]=[b,a];if(op==='−'&&cmp(a,b)<=0)return G.add[1][0]();const r=op==='+'?add(a,b):sub(a,b);
    return T({instr:'Rechne schriftlich (Komma unter Komma).',q:`${C(S(a),'ca')} ${O(op)} ${C(S(b),'cb')} ${O('=')}`,kind:NUMK,ans:r,sol:stepsAdd(a,b,op).map(s=>s.add),help:()=>svgStack([a,b],op,null),meta:{t:'expr',e:`${S(a)}${op==='+'?'+':'-'}${S(b)}`.replace(/,/g,'.')},pq:`${S(a)} ${op} ${S(b)} = <span class="ws-blank"></span>`,pa:`<b>${S(r)}</b>`})},
+  ()=>{const op=pick(['+','−']);let ns=[rd(2,60,ri(0,2)),rd(1,30,ri(1,3)),rd(0,20,ri(1,2))];if(op==='−'){ns[0]=add(add(ns[1],ns[2]),rd(1,40,ri(0,2)))}
+   const r=ns.slice(1).reduce((x,y)=>op==='+'?add(x,y):sub(x,y),ns[0]);const q=ns.map(S).join(` ${op} `);
+   return T({instr:'Rechne schriftlich mit drei Zahlen (Komma unter Komma).',q:`${ns.map((d,i)=>C(S(d),i?'cb':'ca')).join(` ${O(op)} `)} ${O('=')}`,kind:NUMK,ans:r,sol:stepsAddN(ns,op).map(s=>s.add),help:()=>svgStack(ns,op,null),meta:{t:'expr',e:ns.map(S).join(op==='+'?'+':'-').replace(/,/g,'.')},pq:`${q} = <span class="ws-blank"></span>`,pa:`<b>${S(r)}</b>`})},
   ()=>{const a=rd(1,20,ri(1,2)),r=rd(1,20,ri(1,2));const s=add(a,r);return T({instr:'Ergänze die fehlende Zahl.',q:`${C(S(a),'ca')} ${O('+')} ? ${O('=')} ${C(S(s),'cb')}`,kind:NUMK,ans:r,sol:[`? = ${S(s)} − ${S(a)} = ${S(r)}`],help:()=>svgStack([s,a],'−',null),meta:{t:'expr',e:`${S(s)}-${S(a)}`.replace(/,/g,'.')},pq:`${S(a)} + <span class="ws-blank"></span> = ${S(s)}`,pa:`<b>${S(r)}</b>`})}],
  [()=>{const it=[['ein Heft',rd(1,3,2)],['Stifte',rd(1,4,2)],['einen Block',rd(1,3,2)]];let tot={m:0,e:0};it.forEach(x=>tot=add(tot,x[1]));const pay={m:pick([10,20]),e:0};if(cmp(tot,pay)>=0)return G.add[2][0]();const r=sub(pay,tot);
    return T({instr:`Pia kauft ${it.map(x=>`${x[0]} für ${S(x[1],true)} €`).join(', ')}. Sie zahlt mit ${pay.m} €. Wie viel Rückgeld bekommt sie?`,q:'Rückgeld:',unit:'€',kind:NUMK,ans:r,sol:[`${it.map(x=>S(x[1],true)).join(' + ')} = ${S(tot,true)} €`,`${pay.m} − ${S(tot,true)} = ${S(r,true)} €`],help:()=>svgStack(it.map(x=>x[1]),'+',null),meta:{t:'expr',e:`${pay.m}-(${it.map(x=>S(x[1])).join('+')})`.replace(/,/g,'.')},pq:`Pia kauft ${it.map(x=>`${x[0]} (${S(x[1],true)} €)`).join(', ')} und zahlt mit ${pay.m} €. Rückgeld: <span class="ws-blank"></span> €`,pa:`<b>${S(r,true)} €</b>`})},
@@ -671,21 +699,30 @@ function renderLabor(){
   else if(t==='bdp')form=`<span class="fin"><input id="lz" inputmode="numeric" aria-label="Zähler" placeholder="3"><span class="fl"></span><input id="ln" inputmode="numeric" aria-label="Nenner" placeholder="4"></span> <span class="small muted">oder</span> ${inp('l1','Dezimalzahl')}`;
   else if(t==='vgl')form=`${inp('l1','1. Zahl')} <span>und</span> ${inp('l2','2. Zahl')}`;
   else if(t==='rnd')form=`${inp('l1','z. B. 3,847')} <span>auf</span> <select id="lk" aria-label="Rundungsstelle"><option value="0">Ganze</option><option value="1">Zehntel</option><option value="2" selected>Hundertstel</option><option value="3">Tausendstel</option></select>`;
-  else if(t==='add')form=`${inp('l1','1. Zahl')} <select id="lo" aria-label="Rechenart"><option>+</option><option>−</option></select> ${inp('l2','2. Zahl')}`;
+  else if(t==='add')form=`<span id="addRow" style="display:contents">${inp('l1','1. Zahl')} <select id="lo" aria-label="Rechenart"><option>+</option><option>−</option></select> ${inp('l2','2. Zahl')}</span><button class="btn ghost" id="lplus" type="button">＋ weitere Zahl</button><button class="btn ghost" id="lminus" type="button" style="display:none" aria-label="Letzte Zahl entfernen">✕</button>`;
   else if(t==='mul')form=`${inp('l1','1. Zahl')} <span>·</span> ${inp('l2','2. Zahl')}`;
   else if(t==='div')form=`${inp('l1','1. Zahl')} <span>:</span> ${inp('l2','2. Zahl')}`;
   else form=`<input class="numin" id="l1" placeholder="z. B. (2,5 + 1,5) · 2" style="width:min(420px,100%);text-align:left;padding:0 12px" aria-label="Term">`;
   $('#main').innerHTML=`${merk()}<div class="card"><div class="instr">Trag deine eigenen Zahlen ein – das Tool zeichnet und rechnet Schritt für Schritt.</div><div class="form">${form}<button class="btn" id="lgo">Darstellen ▶</button></div>${t==='term'?'<div class="small muted">Rechenzeichen: + − · : und Klammern. Statt · darfst du auch * tippen, statt : auch /.</div>':''}<div class="err" id="lerr"></div></div><div id="lstp" style="margin-top:14px"></div>`;
   $('#lgo').onclick=runLabor;$$('#main input').forEach(x=>x.addEventListener('keydown',e=>{if(e.key==='Enter')runLabor()}));
+  if(t==='add'){let n=2;const opTxt=()=>$('#lo').value==='+'?'+':'−';
+    const sync=()=>{$('#lplus').textContent=`＋ weiterer ${$('#lo').value==='+'?'Summand':'Subtrahend'}`;$$('#addRow .opx').forEach(x=>x.textContent=opTxt());$('#lminus').style.display=n>2?'':'none';$('#lplus').style.display=n<6?'':'none'};
+    $('#lo').onchange=sync;
+    $('#lplus').onclick=()=>{if(n>=6)return;n++;const sp=document.createElement('span');sp.className='opx';sp.style.fontWeight='800';const w=document.createElement('span');w.innerHTML=inp('l'+n,n+'. Zahl');const i=w.firstChild;i.addEventListener('keydown',e=>{if(e.key==='Enter')runLabor()});$('#addRow').append(' ',sp,' ',i);sync();i.focus()};
+    $('#lminus').onclick=()=>{if(n<=2)return;const i=$('#l'+n);const sp=i.previousSibling&&i.previousSibling.previousSibling;i.remove();$$('#addRow .opx').slice(-1).forEach(x=>x.remove());n--;sync()};
+    sync()}
 }
 function runLabor(){
   const t=st.t,E=$('#lerr');E.textContent='';const g=id=>$(id)?$(id).value:'';const p1=P(g('#l1')),p2=P(g('#l2'));let steps=null;
   const need=(...xs)=>{if(xs.some(x=>!x)){E.textContent='Bitte gib gültige Zahlen ein, z. B. 3,45 (Komma oder Punkt).';return false}return true};
-  if(t==='stw'){if(!need(p1))return;if(p1.e>3||val(p1)>=1000){E.textContent='Die Stellenwerttafel reicht von Hundertern bis Tausendsteln (höchstens 3 Nachkommastellen, kleiner als 1000).';return}steps=stepsStw(p1)}
+  if(t==='stw'){if(!need(p1))return;if(p1.e>6||val(p1)>=1e7){E.textContent='Die Stellenwerttafel reicht von den Millionen bis zu den Millionsteln (höchstens 6 Nachkommastellen).';return}steps=stepsStw(p1)}
   else if(t==='bdp'){const z=parseInt(g('#lz'),10),n=parseInt(g('#ln'),10);if(z&&n){if(n>1000||z>10000){E.textContent='Bitte kleinere Zahlen (Nenner bis 1000).';return}steps=stepsF2D(z,n)}else if(p1){if(p1.e>4){E.textContent='Höchstens 4 Nachkommastellen.';return}steps=stepsD2F(p1)}else{E.textContent='Gib einen Bruch (Zähler und Nenner) oder eine Dezimalzahl ein.';return}}
   else if(t==='vgl'){if(!need(p1,p2))return;steps=stepsCmp(p1,p2)}
   else if(t==='rnd'){if(!need(p1))return;const k=+$('#lk').value;if(p1.e<=k){E.textContent=`Die Zahl hat schon höchstens ${k} Nachkommastellen – da gibt es nichts zu runden.`;return}steps=stepsRnd(p1,k)}
-  else if(t==='add'){if(!need(p1,p2))return;const op=$('#lo').value;if(op==='−'&&cmp(p1,p2)<0){E.textContent='Die erste Zahl muss größer sein (negative Zahlen kommen später).';return}steps=stepsAdd(p1,p2,op)}
+  else if(t==='add'){const ns=$$('#addRow input').map(x=>P(x.value));if(!need(...ns))return;const op=$('#lo').value;
+    if(ns.some(x=>x.e>6)){E.textContent='Bitte höchstens 6 Nachkommastellen.';return}
+    if(op==='−'&&cmp(ns[0],ns.slice(1).reduce(add))<0){E.textContent='Die erste Zahl muss mindestens so groß sein wie alles, was du abziehst (negative Zahlen kommen später).';return}
+    steps=stepsAddN(ns,op)}
   else if(t==='mul'){if(!need(p1,p2))return;if(p1.e+p2.e>6){E.textContent='Bitte höchstens 6 Nachkommastellen zusammen.';return}steps=stepsMul(p1,p2)}
   else if(t==='div'){if(!need(p1,p2))return;if(p2.m===0){E.textContent='Durch 0 kann man nicht teilen.';return}steps=stepsDiv(p1,p2)}
   else{const tk=tok(g('#l1'));if(!tk||!validTerm(tk)){E.textContent='Der Term ist nicht vollständig. Prüfe Zahlen, Rechenzeichen und Klammern.';return}if(!evalTerm(tk)){E.textContent='Dieser Term ergibt eine negative Zahl oder eine Division, die nicht aufgeht.';return}steps=stepsTerm(tk)}
