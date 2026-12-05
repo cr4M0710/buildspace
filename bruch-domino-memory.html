@@ -252,6 +252,9 @@ h3.sub:first-of-type{margin-top:6px}
 .ptask .pnum{flex:none;width:7mm;height:7mm;border-radius:50%;background:var(--sb);color:#fff;font:600 3.8mm Fredoka,sans-serif;display:flex;align-items:center;justify-content:center}
 .ptask b{color:var(--sbh)}
 .pbody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:0}
+.pbody > *{flex:none}
+.psec h2 small{font:600 3.2mm Nunito,sans-serif;color:#7A8BA3}
+.porder .oi{display:inline-flex;align-items:center;gap:1mm;font-weight:inherit}
 .pfoot{display:flex;justify-content:space-between;font:600 2.7mm Nunito,sans-serif;color:#7A8BA3;padding-top:2mm}
 .pfoot b{color:var(--sb);font-weight:800}
 
@@ -303,9 +306,9 @@ h3.sub:first-of-type{margin-top:6px}
 .pmini .pnr{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:-2.6mm;font-size:2mm;background:var(--sbp);padding:0 .6mm;opacity:1}
 .ptab{width:100%;border-collapse:collapse;font-size:3.5mm}
 .ptab th{font:700 2.8mm Nunito,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--sb);text-align:left;padding:1.4mm 2mm;border-bottom:.4mm solid var(--sb)}
-.ptab td{padding:1mm 2mm;border-bottom:.25mm solid #DCE4EE;vertical-align:middle}
+.ptab td{padding:.5mm 2mm;border-bottom:.25mm solid #DCE4EE;vertical-align:middle}
 .ptab tr:nth-child(even) td{background:#F4F7FB}
-.ptab .ib{display:inline-block;width:9mm;height:9mm;vertical-align:middle}
+.ptab .ib{display:inline-block;width:8mm;height:8mm;vertical-align:middle}
 .ptab .ib svg{width:100%;height:100%}
 .ptab .per{text-decoration:overline}
 .ptab.two{columns:2}
@@ -1374,13 +1377,42 @@ function pageHTML(o){
 }
 const chunk = (a, n) => { const r = []; for (let i = 0; i < a.length; i += n) r.push(a.slice(i, i + n)); return r; };
 const fracTxt = v => { const {w, r} = parts(v); return w ? w + ' ' + r + '/' + v.d + ' = ' + v.n + '/' + v.d : v.n + '/' + v.d; };
-function valueTable(vals, extra){
-  const rows = vals.slice().sort((a, b) => a.n / a.d - b.n / b.d);
-  const tab = list => `<table class="ptab"><thead><tr>${extra ? '<th>' + extra.head + '</th>' : ''}<th>Bruch</th><th>Dezimalzahl</th><th>Prozent</th><th>Bild</th></tr></thead><tbody>` +
-    list.map(v => `<tr>${extra ? '<td>' + extra.cell(v) + '</td>' : ''}<td>${fracTxt(v)}</td><td>${decHTML(v)}</td><td>${pctHTML(v)}</td><td><span class="ib">${bildSVG(makeFace(v, 'bild', 1, () => .1), PRINT_PAL)}</span></td></tr>`).join('') + '</tbody></table>';
-  if (rows.length <= 14 || extra) return tab(rows);
-  const h = Math.ceil(rows.length / 2);
-  return `<div class="pcols">${tab(rows.slice(0, h))}${tab(rows.slice(h))}</div>`;
+/* Wertetabelle als Zeilen (für die Aufteilung auf mehrere Seiten) */
+function valueRows(vals, extra){
+  return vals.slice().sort((a, b) => a.n / a.d - b.n / b.d).map(v =>
+    `<tr>${extra ? '<td>' + extra.cell(v) + '</td>' : ''}<td>${fracTxt(v)}</td><td>${decHTML(v)}</td><td>${pctHTML(v)}</td><td><span class="ib">${bildSVG(makeFace(v, 'bild', 1, () => .1), PRINT_PAL)}</span></td></tr>`);
+}
+const valueHead = extra => `<tr>${extra ? '<th>' + extra.head + '</th>' : ''}<th>Bruch</th><th>Dezimalzahl</th><th>Prozent</th><th>Bild</th></tr>`;
+/* Verteilt Abschnitte auf so viele Lösungsseiten wie nötig.
+   Jeder Abschnitt: {title, wrap: Hülle mit data-fill, items: [HTML eines Elements]}.
+   Gemessen wird an einer unsichtbaren Seite in Originalgröße. */
+function paginate(sections, shell){
+  const meas = document.createElement('div');
+  meas.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
+  meas.innerHTML = shell;
+  document.body.appendChild(meas);
+  const body = meas.querySelector('.pbody'), out = [];
+  const over = () => body.scrollHeight > body.clientHeight + 1;
+  const next = () => { out.push(body.innerHTML); body.innerHTML = ''; };
+  const start = (sec, cont) => {
+    body.insertAdjacentHTML('beforeend', `<div class="psec"><h2>${sec.title}${cont ? ' <small>(Fortsetzung)</small>' : ''}</h2>${sec.wrap}</div>`);
+    return body.lastElementChild.querySelector('[data-fill]');
+  };
+  sections.forEach(sec => {
+    let box = start(sec, false), any = false;
+    sec.items.forEach(item => {
+      box.insertAdjacentHTML('beforeend', item);
+      if (!over()) { any = true; return; }
+      box.lastElementChild.remove();
+      if (!any) box.closest('.psec').remove();   /* Überschrift nie allein am Seitenende */
+      if (body.children.length) next();
+      box = start(sec, any); any = true;
+      box.insertAdjacentHTML('beforeend', item);
+    });
+  });
+  out.push(body.innerHTML);
+  meas.remove();
+  return out.filter(Boolean);
 }
 function renderPrintPages(){
   const D = P.data, pages = [];
@@ -1400,13 +1432,17 @@ function renderPrintPages(){
       pages.push({title:'Bruch-Domino', meta, task, body});
     });
     if (P.sol){
-      const nrs = D.order.map(pc => D.sheet.find(x => x === pc).nr);
-      const ord = (line ? '<span class="sp">START</span><em>→</em>' : '') + nrs.map(n => `<span>${n}</span>`).join('<em>→</em>') + (line ? '<em>→</em><span class="sp">ZIEL</span>' : `<em>→ zurück zu ${nrs[0]}</em>`);
-      const chain = D.order.map(pc => `<span class="pmini">${pHalf(pc.halves[0])}${pHalf(pc.halves[1])}<span class="pnr">${D.sheet.find(x => x === pc).nr}</span></span>`).join('');
-      const body = `<div class="psec"><h2>Reihenfolge der Steine</h2><div class="porder">${ord}</div></div>
-        <div class="psec"><h2>Die fertige Kette</h2><div class="pchain">${chain}</div></div>
-        <div class="psec"><h2>Alle Werte im Überblick</h2>${valueTable(D.vals)}</div>`;
-      pages.push({title:'Bruch-Domino', meta:[levelLabel(), N + ' Steine'], sol:true, body, task:'Die kleinen Zahlen auf den Steinen helfen beim Kontrollieren. Die Kette darf auch von hinten gelesen werden.', icon:'✓'});
+      const nrs = D.order.map(pc => pc.nr);
+      const ordItems = (line ? ['<b class="oi"><span class="sp">START</span><em>→</em></b>'] : [])
+        .concat(nrs.map((n, i) => `<b class="oi"><span>${n}</span>${i < nrs.length - 1 || line ? '<em>→</em>' : `<em>→ zurück zu ${nrs[0]}</em>`}</b>`))
+        .concat(line ? ['<b class="oi"><span class="sp">ZIEL</span></b>'] : []);
+      const chainItems = D.order.map(pc => `<span class="pmini">${pHalf(pc.halves[0])}${pHalf(pc.halves[1])}<span class="pnr">${pc.nr}</span></span>`);
+      const sol = {title:'Bruch-Domino', meta:[levelLabel(), N + ' Steine'], sol:true, task:'Die kleinen Zahlen auf den Steinen helfen beim Kontrollieren. Die Kette darf auch von hinten gelesen werden.', icon:'✓'};
+      paginate([
+        {title:'Reihenfolge der Steine', wrap:'<div class="porder" data-fill></div>', items:ordItems},
+        {title:'Die fertige Kette', wrap:'<div class="pchain" data-fill></div>', items:chainItems},
+        {title:'Alle Werte im Überblick', wrap:`<table class="ptab"><thead>${valueHead()}</thead><tbody data-fill></tbody></table>`, items:valueRows(D.vals)}
+      ], pageHTML(Object.assign({}, sol, {body:'', page:1, pages:1}))).forEach(body => pages.push(Object.assign({}, sol, {body})));
     }
   } else {
     const meta = [levelLabel(), D.cards.length / 2 + ' Paare', reps];
@@ -1423,9 +1459,11 @@ function renderPrintPages(){
     });
     if (P.sol){
       const nr = v => D.cards.filter(c => c.val.id === v.id).map(c => c.nr).join(' + ');
-      pages.push({title:'Bruch-Memory', meta:[levelLabel(), D.cards.length / 2 + ' Paare'], sol:true, icon:'✓',
-        task:'Die kleinen Zahlen unten rechts auf den Karten zeigen, welche Karten zusammengehören.',
-        body:`<div class="psec"><h2>Alle Paare</h2>${valueTable(D.vals, {head:'Karten', cell:v => '<b>' + nr(v) + '</b>'})}</div>`});
+      const extra = {head:'Karten', cell:v => '<b>' + nr(v) + '</b>'};
+      const sol = {title:'Bruch-Memory', meta:[levelLabel(), D.cards.length / 2 + ' Paare'], sol:true, icon:'✓',
+        task:'Die kleinen Zahlen unten rechts auf den Karten zeigen, welche Karten zusammengehören.'};
+      paginate([{title:'Alle Paare', wrap:`<table class="ptab"><thead>${valueHead(extra)}</thead><tbody data-fill></tbody></table>`, items:valueRows(D.vals, extra)}],
+        pageHTML(Object.assign({}, sol, {body:'', page:1, pages:1}))).forEach(body => pages.push(Object.assign({}, sol, {body})));
     }
   }
   $('#printArea').innerHTML = pages.map((pg, i) => pageHTML(Object.assign(pg, {page:i + 1, pages:pages.length}))).join('');
