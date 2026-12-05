@@ -1465,4 +1465,18 @@ const posts = [
     titleEn: "Decimal Workshop",
     excerptEn: "Decimals shown visually and symbolically side by side: place value chart, fraction – decimal – percent, comparing and the number line, rounding, adding and subtracting, multiplying, dividing and expressions – with step-by-step examples, practice on three levels with picture hints and worked solutions, your own numbers and expressions, printable worksheets with answer sheets and the cheat sheet for the test as a PDF."
    },
+   {
+    title: "Unterrichtseinheit Dezimalzahlen 6",
+    excerpt: "Komplette Einheit zu Dezimalzahlen (Kerncurriculum Kapitel 3) übersichtlich gebündelt: Verlaufsplan (Word), Begleit- und Lösungspräsentation, acht Arbeitsblätter in drei Niveaus mit Lösungen, Stationsarbeit, Checkliste, Übungsblatt, Spickzettel und Dezimal-Werkstatt – einzeln oder als Gesamtpaket.",
+    date: "2026-12-05",
+    category: "schule",
+    subcategory: "mathematik",
+    folder: "unterrichtsmaterialien",
+    gate: "material",
+    url: "ue-dezimalzahlen-6.html",
+    emoji: "🗂️",
+    tags: ["zahlen", "jg6"],
+    titleEn: "Teaching Unit: Decimals (Year 6)",
+    excerptEn: "A complete unit on decimals (core curriculum chapter 3), neatly bundled: lesson plan (Word), companion and solution slides, eight worksheets on three levels with answer sheets, learning stations, checklist, practice sheet, cheat sheet and the Decimal Workshop – individually or as a full package."
+   },
 ];
