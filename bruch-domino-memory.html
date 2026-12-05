@@ -142,6 +142,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mlog{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .mlog span{font-size:13px;padding:3px 10px;border-radius:999px;background:var(--panel);border:2px solid var(--pc)}
 
+.editbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:10px 14px;border-radius:14px;background:var(--accent-soft);border:1px solid var(--accent)}
+.editbar p{margin:0;flex:1 1 220px;font-size:14px}
+.mgrid.editing .mcard .front{border-style:dashed;border-color:var(--accent)}
+.mcard .rl{position:absolute;left:6px;top:5px;font:600 11px Lexend,sans-serif;color:var(--muted)}
+.pedit{margin:10px 0 0;padding:10px 14px;border-radius:12px;border:2px dashed var(--accent);font-size:14px}
+#printArea [data-ed]{cursor:pointer}
+#printArea [data-ed]:hover{outline:3px solid #F5B301;outline-offset:-3px}
+@media print{#printArea [data-ed]:hover{outline:none}}
+
 /* ---------- Ende ---------- */
 .rank{list-style:none;padding:0;margin:14px 0;display:grid;gap:8px}
 .rank li{display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:14px;border:2px solid var(--pc);background:var(--bg)}
@@ -422,6 +431,7 @@ dialog::backdrop{background:rgba(8,16,30,.6)}
       <button type="button" class="btn" id="pShuffle">Neu mischen</button>
       <button type="button" class="btn" id="pBack">Zurück</button>
     </div>
+    <p class="pedit">✏️ <b>Darstellung ändern:</b> Tippe in der Vorschau unten auf eine Karte oder eine Steinhälfte. Sie wechselt dann zwischen Bruch, Dezimalzahl, Prozent und Bild. Die Partnerkarte behält immer eine andere Darstellung. Das Lösungsblatt passt sich mit an.</p>
     <p class="hint" style="margin-top:12px">Tipp: Im Druckdialog „Als PDF sichern“ wählen (iPad: Teilen › Drucken, dann mit zwei Fingern aufziehen). Ränder auf „Keine“ oder Skalierung 100 % stellen.</p>
   </section>
 
@@ -448,6 +458,10 @@ dialog::backdrop{background:rgba(8,16,30,.6)}
     </div>
 
     <div id="memoryUI" hidden>
+      <div class="editbar" id="editBar">
+        <p id="editText">Vor dem ersten Zug kannst du festlegen, wie jede Karte aussieht.</p>
+        <button type="button" class="btn small" id="editBtn">Darstellungen ändern</button>
+      </div>
       <div class="mgrid" id="mgrid"></div>
       <div class="mlog" id="mlog" aria-label="Gefundene Paare"></div>
     </div>
@@ -933,7 +947,7 @@ function startGame(){
     const m = buildMemory(S);
     G = {mode:'memory', players, cards:m.cards, vals:m.vals, cur:0, first:null, second:null, pending:false, found:0, moves:0};
     $('#dominoUI').hidden = true; $('#memoryUI').hidden = false;
-    show('game'); buildMemoryGrid(); renderScore(); layoutMemory();
+    show('game'); buildMemoryGrid(); renderScore(); renderEditBar(); layoutMemory();
     say(`<b>${esc(players[0].name)}</b> beginnt. Decke zwei Karten auf.`, '');
   }
 }
@@ -1050,6 +1064,35 @@ $('#passBtn').addEventListener('click', () => {
 });
 
 /* ---------- Memory ---------- */
+/* ---------- Memory: Darstellungen vor dem Spiel ändern ---------- */
+function canEdit(){ return G && G.mode === 'memory' && !G.moves && G.first === null && !G.over; }
+function renderEditBar(){
+  const bar = $('#editBar');
+  if (!G || G.mode !== 'memory'){ bar.hidden = true; return; }
+  bar.hidden = !G.editing && !canEdit();
+  $('#editBtn').textContent = G.editing ? 'Fertig: mischen und verdecken' : 'Darstellungen ändern';
+  $('#editBtn').classList.toggle('primary', !!G.editing);
+  $('#editText').textContent = G.editing
+    ? 'Tippe auf eine Karte, um zwischen Bruch, Dezimalzahl, Prozent und Bild zu wechseln. Die Partnerkarte behält immer eine andere Darstellung.'
+    : 'Vor dem ersten Zug kannst du festlegen, wie jede Karte aussieht.';
+  $('#mgrid').classList.toggle('editing', !!G.editing);
+}
+$('#editBtn').addEventListener('click', () => {
+  if (!G || G.mode !== 'memory') return;
+  if (!G.editing){
+    if (!canEdit()) return;
+    G.editing = true;
+    $$('#mgrid .mcard').forEach((el, i) => { el.classList.add('up'); el.querySelector('.front').insertAdjacentHTML('beforeend', `<span class="rl">${REP_LABEL[G.cards[i].rep]}</span>`); });
+    say('Alle Karten sind aufgedeckt. Tippe eine Karte an, um ihre Darstellung zu ändern.', '');
+  } else {
+    G.editing = false;
+    G.cards = shuffle(G.cards); G.cards.forEach((c, i) => { c.uid = i; c.state = 'down'; });
+    buildMemoryGrid(); layoutMemory();
+    say(`Die Karten sind gemischt. <b>${esc(G.players[G.cur].name)}</b> beginnt. Decke zwei Karten auf.`, '');
+  }
+  renderEditBar();
+});
+
 function buildMemoryGrid(){
   const g = $('#mgrid'); g.innerHTML = ''; $('#mlog').innerHTML = '';
   G.cards.forEach((c, i) => {
@@ -1081,11 +1124,17 @@ window.addEventListener('resize', () => { cancelAnimationFrame(rz); rz = request
 
 $('#mgrid').addEventListener('click', e => {
   const b = e.target.closest('.mcard'); if (!b || !G || G.mode !== 'memory') return;
+  if (G.editing){
+    const i = +b.dataset.i, c = G.cards[i];
+    recolor(c, G.cards.find(x => x !== c && x.val.id === c.val.id));
+    b.querySelector('.front').innerHTML = faceHTML(c.face) + `<span class="rl">${REP_LABEL[c.rep]}</span>`;
+    return;
+  }
   if (G.pending){ resolveMismatch(); return; }
   const i = +b.dataset.i, c = G.cards[i];
   if (c.state !== 'down') return;
   flip(i, true);
-  if (G.first === null){ G.first = i; say('Decke eine zweite Karte auf.', ''); return; }
+  if (G.first === null){ G.first = i; renderEditBar(); say('Decke eine zweite Karte auf.', ''); return; }
   G.second = i; G.moves++;
   const a = G.cards[G.first], d = c, pl = G.players[G.cur];
   if (a.val.id === d.val.id){
@@ -1213,6 +1262,18 @@ function openHelp(tab){
 }
 $('#helpClose').addEventListener('click', () => dlgClose($('#helpDlg')));
 
+/* ---------- Darstellung per Tippen wechseln ---------- */
+/* nächste Darstellung in der Reihenfolge Bruch → Dezimalzahl → Prozent → Bild, nie gleich wie die Partnerkarte */
+function nextRep(cur, partner){
+  const i = REPS.indexOf(cur);
+  for (let k = 1; k <= REPS.length; k++){ const r = REPS[(i + k) % REPS.length]; if (r !== partner) return r; }
+  return cur;
+}
+function recolor(item, partner){
+  item.rep = nextRep(item.rep, partner ? partner.rep : null);
+  item.face = makeFace(item.val, item.rep, S.level);
+}
+
 /* ---------- Druckvorlagen ---------- */
 const PRINT_PAL = {ink:'#1E4472', sh:'#9DBDE6', un:'#FFFFFF'};
 const pFace = f => faceHTML(f, PRINT_PAL);
@@ -1235,9 +1296,9 @@ function genPrint(){
     P.data = {kind:'memory', cards:m.cards, vals:m.vals};
   }
 }
-const pHalf = (h, cls = 'ph') => h.special
+const pHalf = (h, cls = 'ph', ed = '') => h.special
   ? `<span class="${cls} sp"><small>${h.special === 'start' ? 'Hier beginnen' : 'Hier endet die Kette'}</small><b>${h.special === 'start' ? 'START' : 'ZIEL'}</b></span>`
-  : `<span class="${cls}">${pFace(h.face)}</span>`;
+  : `<span class="${cls}"${ed ? ' data-ed="' + ed + '" title="Tippen: Darstellung ändern"' : ''}>${pFace(h.face)}</span>`;
 function pageHTML(o){
   const meta = o.meta.map(m => `<span>${m}</span>`).join('');
   return `<section class="ppage">
@@ -1268,8 +1329,9 @@ function renderPrintPages(){
       : '<b>Ausschneiden</b> an den gestrichelten Linien, dann mischen. Lege alle Steine zu einem <b>geschlossenen Kreis</b>: Wo sich zwei Hälften berühren, steht <b>derselbe Wert</b> in einer anderen Darstellung.';
     chunk(D.sheet, 10).forEach(list => {
       const body = '<div class="pgrid dom"><span class="scis">✂</span>' + list.map(pc => {
-        const h = pc.flip ? pc.halves.slice().reverse() : pc.halves;
-        return `<div><span class="pst">${pHalf(h[0])}${pHalf(h[1])}<span class="pnr">${pc.nr}</span></span></div>`;
+        const h = pc.flip ? pc.halves.slice().reverse() : pc.halves, pi = D.order.indexOf(pc);
+        const ed = j => 'd:' + pi + ':' + (pc.flip ? 1 - j : j);
+        return `<div><span class="pst">${pHalf(h[0], 'ph', ed(0))}${pHalf(h[1], 'ph', ed(1))}<span class="pnr">${pc.nr}</span></span></div>`;
       }).join('') + '</div>';
       pages.push({title:'Bruch-Domino', meta, task, body});
     });
@@ -1286,7 +1348,7 @@ function renderPrintPages(){
     const meta = [levelLabel(), D.cards.length / 2 + ' Paare', reps];
     const task = '<b>Ausschneiden</b> und verdeckt mischen. Abwechselnd zwei Karten aufdecken: Zeigen beide <b>denselben Wert</b>, ist es ein Paar. Wer die meisten Paare hat, gewinnt.';
     chunk(D.cards, 20).forEach(list => {
-      const body = '<div class="pgrid mem"><span class="scis">✂</span>' + list.map(c => `<div><span class="pmc">${pFace(c.face)}<span class="pnr">${c.nr}</span></span></div>`).join('') + '</div>';
+      const body = '<div class="pgrid mem"><span class="scis">✂</span>' + list.map(c => `<div><span class="pmc" data-ed="m:${D.cards.indexOf(c)}" title="Tippen: Darstellung ändern">${pFace(c.face)}<span class="pnr">${c.nr}</span></span></div>`).join('') + '</div>';
       pages.push({title:'Bruch-Memory', meta, task, body});
       if (P.backs){
         /* Rückseiten: zeilenweise gespiegelt, damit sie beim beidseitigen Druck (lange Kante) passen */
@@ -1339,6 +1401,20 @@ $('#screen-print').addEventListener('click', e => {
   if (t.dataset.what){ P.what = t.dataset.what; renderPrint(true); }
   else if (t.dataset.shape){ P.shape = t.dataset.shape; renderPrint(true); }
   else if (t.dataset.pc){ P.count = +t.dataset.pc; renderPrint(true); }
+});
+$('#printArea').addEventListener('click', e => {
+  const t = e.target.closest('[data-ed]'); if (!t || !P.data) return;
+  const [k, a, b] = t.dataset.ed.split(':'), D = P.data;
+  if (k === 'm'){
+    const c = D.cards[+a]; if (!c) return;
+    recolor(c, D.cards.find(x => x !== c && x.val.id === c.val.id));
+  } else {
+    const h = D.order[+a] && D.order[+a].halves[+b]; if (!h || h.special) return;
+    let partner = null;
+    D.order.forEach(pc => pc.halves.forEach(x => { if (x !== h && !x.special && x.val.id === h.val.id) partner = x; }));
+    recolor(h, partner);
+  }
+  const y = window.scrollY; renderPrintPages(); window.scrollTo(0, y);
 });
 $('#pSol').addEventListener('change', e => { P.sol = e.target.checked; renderPrint(false); });
 $('#pBacks').addEventListener('change', e => { P.backs = e.target.checked; renderPrint(false); });
