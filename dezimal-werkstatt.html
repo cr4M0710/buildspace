@@ -90,6 +90,14 @@ header p{margin:2px 0 0;color:var(--soft);font-size:.98rem}
 .ca{color:var(--A)}.cb{color:var(--B)}.cr{color:var(--R)}.ck{color:var(--K)}.cx{color:var(--X)}.cc{color:var(--C)}
 .op{font-weight:900;padding:0 2px}
 .per{text-decoration:overline}
+.trio{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:6px;margin-top:10px}
+.trio .tb{flex:1 1 92px;min-width:92px;border:2px solid var(--cellline);border-radius:14px;padding:8px 6px;text-align:center;background:var(--card,#fff)}
+.trio .tb b{display:block;font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin-bottom:4px}
+.trio .tv{font-size:1.45rem;font-weight:800;color:var(--R);min-height:2.6rem;display:flex;align-items:center;justify-content:center}
+.trio .ta{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;align-items:center;font-size:.72rem;font-weight:800;color:var(--K);line-height:1.15;text-align:center;max-width:74px}
+.trio .ta span{font-size:1.1rem}
+.trio-back{width:100%;text-align:center;font-size:.75rem;font-weight:800;color:var(--K);margin-top:2px}
+@media (max-width:560px){.trio{flex-direction:column;align-items:stretch;gap:4px}.trio .tb{flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 14px}.trio .tb b{margin:0}.trio .tv{min-height:0}.trio .ta{flex-direction:row;gap:8px;max-width:none}.trio .ta span{transform:rotate(90deg)}}
 .hl{background:var(--Bsoft);border-radius:6px;padding:0 4px}
 .lvls{display:flex;flex-wrap:wrap;gap:8px}
 .lvl{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-height:56px;padding:6px 14px;border-radius:16px;border:2px solid var(--line);background:var(--card);font-weight:800}
@@ -388,6 +396,21 @@ function periodic(z,n){ // Zähler:Nenner als Dezimal mit Periode
   if(!r)return {s:ip+(ds?','+ds:''),per:false,html:ip+(ds?','+ds:'')};
   const p=seen[r];return {s:ip+','+ds,per:true,html:`${ip},${ds.slice(0,p)}<span class="per">${ds.slice(p)}</span>`,plain:`${ip},${ds.slice(0,p)}${ds.slice(p)}${ds.slice(p)}…`};
 }
+function trioVals(z,n){ // Bruch (gekürzt), Dezimalzahl, Prozent – jeweils mit Periode, falls nötig
+  const g=gcd(z,n)||1;const a=z/g,b=n/g;const d=periodic(a,b),p=periodic(a*100,b);
+  return {a,b,dec:d.html,pct:p.html+' %',per:d.per,line:`${F(a,b)} ${O('=')} ${d.html} ${O('=')} ${p.html} %`};
+}
+function trioHTML(z,n,o){ // alle drei Darstellungen mit Umrechnungspfeilen
+  o=o||{};const v=trioVals(z,n);const fin=[10,100,1000].find(k=>k%v.b===0);
+  const f2dTxt=fin?`erweitern auf ${fin}`:'Zähler : Nenner';
+  const box=(lab,val)=>`<div class="tb"><b>${lab}</b><div class="tv">${val}</div></div>`;
+  const arr=(txt)=>`<div class="ta"><span>→</span>${txt}</div>`;
+  const pic=o.pic===false?'':(z*100%n===0&&z<=n?svgHundert(z*100/n):'');
+  return `${pic}<div class="trio">${box('Bruch',F(v.a,v.b))}${arr(f2dTxt)}${box('Dezimalzahl',v.dec)}${arr('· 100')}${box('Prozent',v.pct)}</div>`+
+    `<div class="trio-back">zurück: Prozent : 100 → Dezimalzahl → Zehnerbruch → kürzen</div>`;
+}
+function trioStep(z,n){const v=trioVals(z,n);
+  return {say:'Alle drei Darstellungen beschreiben denselben Anteil. Die Pfeile zeigen, wie du umrechnest.',svg:trioHTML(z,n),add:`<span class="note">Alle drei:</span> ${C(v.line,'cr')}`}}
 function stepsF2D(z,n){
   const st=[];let k=0,f=1;for(const t of [10,100,1000]){if(t%n===0){f=t/n;k=t;break}}
   if(k){const zz=z*f;const d=norm({m:zz,e:String(k).length-1});
@@ -400,7 +423,9 @@ function stepsF2D(z,n){
     st.push({say:`${n} passt in keine Zehnerzahl. Rechne Zähler durch Nenner: ${z} : ${n}.`,svg:svgHundert(Math.min(100,Math.round(z*100/n))),add:`${F(z,n,'ca')} ${O('=')} ${z} : ${n}`});
     st.push({say:p.per?'Die Division hört nie auf – eine Ziffernfolge wiederholt sich (Periode).':'Die Division geht auf.',svg:st[0].svg,add:`${O('=')} ${p.per?p.plain:p.s}`});
     if(p.per)st.push({say:'Die Periode schreibst du mit einem Strich darüber.',svg:st[0].svg,add:`${O('=')} ${C(p.html,'cr')}`});
+    const pp=periodic(z*100,n);st.push({say:'Prozent heißt Hundertstel: mal 100 – das Komma rückt zwei Stellen nach rechts.',svg:st[0].svg,add:`${O('=')} ${C(pp.html+' %','cr')}`});
   }
+  st.push(trioStep(z,n));
   return st;
 }
 function stepsD2F(d){
@@ -408,6 +433,15 @@ function stepsD2F(d){
   st.push({say:`${S(d)} hat ${d.e} Stelle${d.e>1?'n':''} nach dem Komma – also ${FNAME(d.e)}.`,svg:d.e<=2&&d.m<=100?svgHundert(d.m*pw(2-d.e)):svgStw([{d,cls:'--A'}]),add:`${C(S(d),'ca')} ${O('=')} ${F(d.m,den)}`});
   if(g>1)st.push({say:`Kürze mit ${g}.`,svg:st[0].svg,add:`${O('=')} ${F(`${d.m}${C(':'+g,'ck')}`,`${den}${C(':'+g,'ck')}`)} ${O('=')} ${F(d.m/g,den/g,'cr')}`});
   st.push({say:'Als Prozent: mal 100.',svg:st[0].svg,add:`${O('=')} ${C(S(mul(d,{m:100,e:0}))+' %','cr')}`});
+  st.push(trioStep(d.m,den));
+  return st;
+}
+function stepsP2X(p){ // Prozent -> Dezimalzahl und Bruch
+  const d=norm(div(p,{m:100,e:0},10));const den=pw(d.e),g=gcd(d.m,den);const st=[];
+  st.push({say:`Prozent heißt Hundertstel: ${S(p)} % sind ${S(p)} von 100.`,svg:val(p)<=100&&p.e===0?svgHundert(p.m):svgStw([{d,cls:'--A'}]),add:`${C(S(p)+' %','ca')} ${O('=')} ${F(S(p),100)}`});
+  st.push({say:'Dezimalzahl: durch 100 – das Komma rückt zwei Stellen nach links.',svg:st[0].svg,add:`${O('=')} ${C(S(d),'cr')}`});
+  st.push({say:g>1?`Als Bruch: Zehnerbruch schreiben und mit ${g} kürzen.`:'Als Bruch: Zehnerbruch schreiben.',svg:st[0].svg,add:`${O('=')} ${F(d.m,den)}${g>1?` ${O('=')} ${F(d.m/g,den/g,'cr')}`:''}`});
+  st.push(trioStep(d.m,den));
   return st;
 }
 function stepsCmp(a,b){
@@ -501,7 +535,7 @@ function stepsTerm(t){
 /* ---------- Beispiele ---------- */
 const EX={
  stw:[()=>stepsStw(D('3,407')),()=>stepsStw(D('12,05')),()=>stepsStw(D('0,382'))],
- bdp:[()=>stepsF2D(3,4),()=>stepsD2F(D('0,35')),()=>stepsF2D(2,3)],
+ bdp:[()=>stepsF2D(3,4),()=>stepsD2F(D('0,35')),()=>stepsF2D(2,3),()=>stepsP2X(D('40'))],
  vgl:[()=>stepsCmp(D('3,6'),D('3,12')),()=>stepsCmp(D('0,8'),D('0,125')),()=>stepsCmp(D('2,05'),D('2,5'))],
  rnd:[()=>stepsRnd(D('3,847'),2),()=>stepsRnd(D('7,349'),1),()=>stepsRnd(D('9,995'),2)],
  add:[()=>stepsAdd(D('23,7'),D('5,86'),'+'),()=>stepsAdd(D('41,6'),D('18,47'),'−'),()=>stepsAdd(D('12'),D('4,35'),'−')],
@@ -509,7 +543,7 @@ const EX={
  div:[()=>stepsDiv(D('34,5'),D('100')),()=>stepsDiv(D('25,8'),D('6')),()=>stepsDiv(D('4,5'),D('0,15'))],
  term:[()=>stepsTerm(tok('2,5 + 1,5 · 2')),()=>stepsTerm(tok('(2,5 + 1,5) · 2')),()=>stepsTerm(tok('1,2 · (3,5 + 1,5) − 0,8'))],
 };
-const EXT={stw:['3,407','12,05','0,382'],bdp:['¾ → 0,75','0,35 → Bruch','⅔ periodisch'],vgl:['3,6 und 3,12','0,8 und 0,125','2,05 und 2,5'],rnd:['3,847 ≈ ?','7,349 ≈ ?','9,995 ≈ ?'],add:['23,7 + 5,86','41,6 − 18,47','12 − 4,35'],mul:['3,45 · 100','0,3 · 0,2','4,7 · 3,2'],div:['34,5 : 100','25,8 : 6','4,5 : 0,15'],term:['2,5 + 1,5 · 2','(2,5 + 1,5) · 2','1,2 · (3,5 + 1,5) − 0,8']};
+const EXT={stw:['3,407','12,05','0,382'],bdp:['¾ → 0,75','0,35 → Bruch','⅔ periodisch','40 % → Bruch'],vgl:['3,6 und 3,12','0,8 und 0,125','2,05 und 2,5'],rnd:['3,847 ≈ ?','7,349 ≈ ?','9,995 ≈ ?'],add:['23,7 + 5,86','41,6 − 18,47','12 − 4,35'],mul:['3,45 · 100','0,3 · 0,2','4,7 · 3,2'],div:['34,5 : 100','25,8 : 6','4,5 : 0,15'],term:['2,5 + 1,5 · 2','(2,5 + 1,5) · 2','1,2 · (3,5 + 1,5) − 0,8']};
 
 /* ---------- Aufgaben-Generatoren ---------- */
 // Rückgabe: {instr, q, kind, ans, exactE, opts, sol, help, meta, pq, pa}
@@ -539,16 +573,16 @@ G.stw=[
 const NICE=[[1,2],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5],[1,10],[3,10],[7,10],[9,10],[1,20],[3,20],[7,20],[9,20],[11,20],[1,25],[3,25],[6,25],[12,25],[1,50],[7,50],[1,8],[3,8],[5,8],[7,8]];
 function f2d(z,n){const r=div({m:z,e:0},{m:n,e:0});return r}
 G.bdp=[
- [()=>{const [z,n]=pick(NICE.slice(0,22));const d=f2d(z,n);return T({instr:'Schreibe als Dezimalzahl.',q:`${F(z,n)} ${O('=')}`,kind:NUMK,ans:d,sol:stepsF2D(z,n).map(s=>s.add),help:()=>svgHundert(Math.round(z*100/n)),meta:{t:'expr',e:`${z}/${n}`},pq:`${F(z,n)} = <span class="ws-blank"></span>`,pa:`${F(z,n)} = <b>${S(d)}</b>`})},
-  ()=>{const d=pick([{m:ri(1,9),e:1},{m:ri(11,99),e:2}]);if(d.e===2&&d.m%10===0)return G.bdp[0][1]();const p=mul(d,{m:100,e:0});return T({instr:'Schreibe in Prozent.',q:`${S(d)} ${O('=')}`,unit:'%',kind:NUMK,ans:p,sol:[`${S(d)} = ${F(d.m*pw(2-d.e),100)} = ${S(p)} %`],help:()=>svgHundert(Math.round(val(p))),meta:{t:'expr',e:`${S(d).replace(',','.')}*100`},pq:`${S(d)} = <span class="ws-blank"></span> %`,pa:`${S(d)} = <b>${S(p)} %</b>`})}],
- [()=>{let d;do{d=pick([{m:ri(1,99),e:2},{m:ri(1,9),e:1}])}while(d.m%10===0&&d.e===2);const den=pw(d.e),g=gcd(d.m,den);return T({instr:'Schreibe als vollständig gekürzten Bruch.',q:`${S(d)} ${O('=')}`,kind:'frac',ans:[d.m/g,den/g],reduced:true,sol:stepsD2F(d).map(s=>s.add),help:()=>svgHundert(d.m*pw(2-d.e)),meta:{t:'d2f',d:S(d)},pq:`${S(d)} = <span class="ws-blank"></span> (gekürzt)`,pa:`${S(d)} = <b>${F(d.m/g,den/g)}</b>`})},
-  ()=>{const d=pick([{m:ri(1,9),e:1},{m:ri(1,99),e:2},{m:ri(1,999),e:3}]);if(d.m%10===0)return G.bdp[1][1]();const r=sub({m:1,e:0},d);return T({instr:'Ergänze zu einem Ganzen.',q:`${S(d)} ${O('+')} ? ${O('=')} 1`,kind:NUMK,ans:r,sol:[`1 − ${S(d)} = ${S(r)}`],help:()=>d.e<=2?svgHundert(d.m*pw(2-d.e)):svgStw([{d,cls:'--A'}]),meta:{t:'expr',e:`1-${S(d).replace(',','.')}`},pq:`${S(d)} + <span class="ws-blank"></span> = 1`,pa:`${S(d)} + <b>${S(r)}</b> = 1`})},
-  ()=>{const [z,n]=pick([[18,25],[7,20],[9,25],[3,4],[12,50],[17,20],[21,25]]);const p=mul(f2d(z,n),{m:100,e:0});const thing=pick(['ein Haustier','ein Fahrrad','Geschwister','ein Instrument']);return T({instr:`${z} von ${n} Kindern haben ${thing}. Wie viel Prozent sind das?`,q:`${F(z,n)} ${O('=')}`,unit:'%',kind:NUMK,ans:p,sol:[`${F(z,n)} = ${F(z*100/n,100)} = ${S(p)} %`],help:()=>svgHundert(Math.round(val(p))),meta:{t:'expr',e:`${z}/${n}*100`},pq:`${z} von ${n} Kindern haben ${thing}: <span class="ws-blank"></span> %`,pa:`<b>${S(p)} %</b>`})}],
- [()=>{const [z,n]=pick([[1,8],[3,8],[5,8],[7,8],[3,40],[7,40],[9,16],[1,16]]);const d=f2d(z,n);return T({instr:'Rechne Zähler : Nenner und schreibe als Dezimalzahl.',q:`${F(z,n)} ${O('=')}`,kind:NUMK,ans:d,sol:stepsF2D(z,n).map(s=>s.add),help:()=>svgHundert(Math.round(z*100/n)),meta:{t:'expr',e:`${z}/${n}`},pq:`${F(z,n)} = <span class="ws-blank"></span>`,pa:`${F(z,n)} = <b>${S(d)}</b>`})},
-  ()=>{let d;do{d={m:ri(1,999),e:3}}while(d.m%10===0);const g=gcd(d.m,1000);return T({instr:'Schreibe als vollständig gekürzten Bruch.',q:`${S(d)} ${O('=')}`,kind:'frac',ans:[d.m/g,1000/g],reduced:true,sol:stepsD2F(d).map(s=>s.add),help:()=>svgStw([{d,cls:'--A'}]),meta:{t:'d2f',d:S(d)},pq:`${S(d)} = <span class="ws-blank"></span> (gekürzt)`,pa:`<b>${F(d.m/g,1000/g)}</b>`})},
+ [()=>{const [z,n]=pick(NICE.slice(0,22));const d=f2d(z,n);return T({instr:'Schreibe als Dezimalzahl.',q:`${F(z,n)} ${O('=')}`,kind:NUMK,ans:d,sol:stepsF2D(z,n).map(s=>s.add),help:()=>svgHundert(Math.round(z*100/n)),meta:{t:'expr',e:`${z}/${n}`},pq:`${F(z,n)} = <span class="ws-blank"></span>`,pa:`${F(z,n)} = <b>${S(d)}</b> = ${trioVals(z,n).pct}`})},
+  ()=>{const d=pick([{m:ri(1,9),e:1},{m:ri(11,99),e:2}]);if(d.e===2&&d.m%10===0)return G.bdp[0][1]();const p=mul(d,{m:100,e:0});return T({instr:'Schreibe in Prozent.',q:`${S(d)} ${O('=')}`,unit:'%',kind:NUMK,ans:p,sol:[`${S(d)} = ${F(d.m*pw(2-d.e),100)} = ${S(p)} %`,`<span class="note">Alle drei:</span> ${trioVals(d.m,pw(d.e)).line}`],help:()=>svgHundert(Math.round(val(p))),meta:{t:'expr',e:`${S(d).replace(',','.')}*100`},pq:`${S(d)} = <span class="ws-blank"></span> %`,pa:`${S(d)} = <b>${S(p)} %</b> = ${F(trioVals(d.m,pw(d.e)).a,trioVals(d.m,pw(d.e)).b)}`})}],
+ [()=>{let d;do{d=pick([{m:ri(1,99),e:2},{m:ri(1,9),e:1}])}while(d.m%10===0&&d.e===2);const den=pw(d.e),g=gcd(d.m,den);return T({instr:'Schreibe als vollständig gekürzten Bruch.',q:`${S(d)} ${O('=')}`,kind:'frac',ans:[d.m/g,den/g],reduced:true,sol:stepsD2F(d).map(s=>s.add),help:()=>svgHundert(d.m*pw(2-d.e)),meta:{t:'d2f',d:S(d)},pq:`${S(d)} = <span class="ws-blank"></span> (gekürzt)`,pa:`${S(d)} = <b>${F(d.m/g,den/g)}</b> = ${trioVals(d.m,den).pct}`})},
+  ()=>{const d=pick([{m:ri(1,9),e:1},{m:ri(1,99),e:2},{m:ri(1,999),e:3}]);if(d.m%10===0)return G.bdp[1][1]();const r=sub({m:1,e:0},d);return T({instr:'Ergänze zu einem Ganzen.',q:`${S(d)} ${O('+')} ? ${O('=')} 1`,kind:NUMK,ans:r,sol:[`1 − ${S(d)} = ${S(r)}`,`<span class="note">Alle drei:</span> ${trioVals(r.m,pw(r.e)).line}`],help:()=>d.e<=2?svgHundert(d.m*pw(2-d.e)):svgStw([{d,cls:'--A'}]),meta:{t:'expr',e:`1-${S(d).replace(',','.')}`},pq:`${S(d)} + <span class="ws-blank"></span> = 1`,pa:`${S(d)} + <b>${S(r)}</b> = 1`})},
+  ()=>{const [z,n]=pick([[18,25],[7,20],[9,25],[3,4],[12,50],[17,20],[21,25]]);const p=mul(f2d(z,n),{m:100,e:0});const thing=pick(['ein Haustier','ein Fahrrad','Geschwister','ein Instrument']);return T({instr:`${z} von ${n} Kindern haben ${thing}. Wie viel Prozent sind das?`,q:`${F(z,n)} ${O('=')}`,unit:'%',kind:NUMK,ans:p,sol:[`${F(z,n)} = ${F(z*100/n,100)} = ${S(p)} %`,`<span class="note">Alle drei:</span> ${trioVals(z,n).line}`],help:()=>svgHundert(Math.round(val(p))),meta:{t:'expr',e:`${z}/${n}*100`},pq:`${z} von ${n} Kindern haben ${thing}: <span class="ws-blank"></span> %`,pa:`<b>${S(p)} %</b>`})}],
+ [()=>{const [z,n]=pick([[1,8],[3,8],[5,8],[7,8],[3,40],[7,40],[9,16],[1,16]]);const d=f2d(z,n);return T({instr:'Rechne Zähler : Nenner und schreibe als Dezimalzahl.',q:`${F(z,n)} ${O('=')}`,kind:NUMK,ans:d,sol:stepsF2D(z,n).map(s=>s.add),help:()=>svgHundert(Math.round(z*100/n)),meta:{t:'expr',e:`${z}/${n}`},pq:`${F(z,n)} = <span class="ws-blank"></span>`,pa:`${F(z,n)} = <b>${S(d)}</b> = ${trioVals(z,n).pct}`})},
+  ()=>{let d;do{d={m:ri(1,999),e:3}}while(d.m%10===0);const g=gcd(d.m,1000);return T({instr:'Schreibe als vollständig gekürzten Bruch.',q:`${S(d)} ${O('=')}`,kind:'frac',ans:[d.m/g,1000/g],reduced:true,sol:stepsD2F(d).map(s=>s.add),help:()=>svgStw([{d,cls:'--A'}]),meta:{t:'d2f',d:S(d)},pq:`${S(d)} = <span class="ws-blank"></span> (gekürzt)`,pa:`<b>${F(d.m/g,1000/g)}</b> = ${trioVals(d.m,1000).pct}`})},
   ()=>{const ps=shuffle([[7,20],[9,25],[3,10],[8,25],[17,50],[2,5]]).slice(0,3);const names=['Mia','Ben','Ali'];const vals=ps.map(([z,n])=>f2d(z,n));let best=0;vals.forEach((v,i)=>{if(cmp(v,vals[best])>0)best=i});
    if(vals.some((v,i)=>i!==best&&cmp(v,vals[best])===0))return G.bdp[2][2]();
-   return T({instr:`Trefferquote: ${names.map((m,i)=>`${m} trifft ${ps[i][0]} von ${ps[i][1]}`).join(', ')}. Wer ist am besten?`,q:'Beste Quote:',kind:'pick',opts:names,ans:names[best],sol:names.map((m,i)=>`${m}: ${F(ps[i][0],ps[i][1])} = ${S(vals[i])}`).concat([`Am besten: ${names[best]}`]),help:()=>svgHundert(Math.round(val(vals[best])*100)),meta:{t:'best',ps,ans:best},pq:`${names.map((m,i)=>`${m}: ${ps[i][0]} von ${ps[i][1]}`).join(' · ')}. Beste Quote: <span class="ws-blank"></span>`,pa:`<b>${names[best]}</b> (${vals.map(v=>S(v)).join(' · ')})`})}]];
+   return T({instr:`Trefferquote: ${names.map((m,i)=>`${m} trifft ${ps[i][0]} von ${ps[i][1]}`).join(', ')}. Wer ist am besten?`,q:'Beste Quote:',kind:'pick',opts:names,ans:names[best],sol:names.map((m,i)=>`${m}: ${trioVals(ps[i][0],ps[i][1]).line}`).concat([`Am besten: ${names[best]}`]),help:()=>svgHundert(Math.round(val(vals[best])*100)),meta:{t:'best',ps,ans:best},pq:`${names.map((m,i)=>`${m}: ${ps[i][0]} von ${ps[i][1]}`).join(' · ')}. Beste Quote: <span class="ws-blank"></span>`,pa:`<b>${names[best]}</b> (${ps.map(([z,n])=>trioVals(z,n).pct).join(' · ')})`})}]];
 
 /* Vergleichen */
 function nearPair(){const e1=ri(1,3),e2=ri(1,3);let a=rd(0,9,e1);const tricks=[()=>({m:a.m*10+ri(1,9),e:a.e+1}),()=>{const s=S(a);const p=s.split(',');return P(p[0]+','+p[1].split('').reverse().join(''))},()=>rd(Math.floor(val(a)),Math.floor(val(a)),e2),()=>norm({m:a.m*10,e:a.e+1})];let b=pick(tricks)();if(!b||b.m===0)b=rd(0,9,e2);if(cmp(a,b)===0&&Math.random()<.75)return nearPair();return Math.random()<.5?[a,b]:[b,a]}
@@ -696,7 +730,7 @@ function renderLabor(){
   const t=st.t;let form='';
   const inp=(id,ph,w)=>`<input class="numin" id="${id}" inputmode="decimal" placeholder="${ph}" style="width:${w||140}px" aria-label="${ph}">`;
   if(t==='stw')form=`${inp('l1','z. B. 3,407')}`;
-  else if(t==='bdp')form=`<span class="fin"><input id="lz" inputmode="numeric" aria-label="Zähler" placeholder="3"><span class="fl"></span><input id="ln" inputmode="numeric" aria-label="Nenner" placeholder="4"></span> <span class="small muted">oder</span> ${inp('l1','Dezimalzahl')}`;
+  else if(t==='bdp')form=`<span class="fin"><input id="lz" inputmode="numeric" aria-label="Zähler" placeholder="3"><span class="fl"></span><input id="ln" inputmode="numeric" aria-label="Nenner" placeholder="4"></span> <span class="small muted">oder</span> ${inp('l1','Dezimalzahl')} <span class="small muted">oder</span> ${inp('l3','Prozent',110)}<span>%</span>`;
   else if(t==='vgl')form=`${inp('l1','1. Zahl')} <span>und</span> ${inp('l2','2. Zahl')}`;
   else if(t==='rnd')form=`${inp('l1','z. B. 3,847')} <span>auf</span> <select id="lk" aria-label="Rundungsstelle"><option value="0">Ganze</option><option value="1">Zehntel</option><option value="2" selected>Hundertstel</option><option value="3">Tausendstel</option></select>`;
   else if(t==='add')form=`<span id="addRow" style="display:contents">${inp('l1','1. Zahl')} <select id="lo" aria-label="Rechenart"><option>+</option><option>−</option></select> ${inp('l2','2. Zahl')}</span><button class="btn ghost" id="lplus" type="button">＋ weitere Zahl</button><button class="btn ghost" id="lminus" type="button" style="display:none" aria-label="Letzte Zahl entfernen">✕</button>`;
@@ -716,7 +750,11 @@ function runLabor(){
   const t=st.t,E=$('#lerr');E.textContent='';const g=id=>$(id)?$(id).value:'';const p1=P(g('#l1')),p2=P(g('#l2'));let steps=null;
   const need=(...xs)=>{if(xs.some(x=>!x)){E.textContent='Bitte gib gültige Zahlen ein, z. B. 3,45 (Komma oder Punkt).';return false}return true};
   if(t==='stw'){if(!need(p1))return;if(p1.e>6||val(p1)>=1e7){E.textContent='Die Stellenwerttafel reicht von den Millionen bis zu den Millionsteln (höchstens 6 Nachkommastellen).';return}steps=stepsStw(p1)}
-  else if(t==='bdp'){const z=parseInt(g('#lz'),10),n=parseInt(g('#ln'),10);if(z&&n){if(n>1000||z>10000){E.textContent='Bitte kleinere Zahlen (Nenner bis 1000).';return}steps=stepsF2D(z,n)}else if(p1){if(p1.e>4){E.textContent='Höchstens 4 Nachkommastellen.';return}steps=stepsD2F(p1)}else{E.textContent='Gib einen Bruch (Zähler und Nenner) oder eine Dezimalzahl ein.';return}}
+  else if(t==='bdp'){const z=parseInt(g('#lz'),10),n=parseInt(g('#ln'),10);const p3=P(g('#l3').replace('%','').trim());
+    if(z&&n){if(n>1000||z>10000){E.textContent='Bitte kleinere Zahlen (Nenner bis 1000).';return}steps=stepsF2D(z,n)}
+    else if(p1){if(p1.e>4){E.textContent='Höchstens 4 Nachkommastellen.';return}steps=stepsD2F(p1)}
+    else if(p3){if(p3.e>2||val(p3)>100000){E.textContent='Bitte Prozent mit höchstens 2 Nachkommastellen.';return}steps=stepsP2X(p3)}
+    else{E.textContent='Gib einen Bruch (Zähler und Nenner), eine Dezimalzahl oder einen Prozentwert ein.';return}}
   else if(t==='vgl'){if(!need(p1,p2))return;steps=stepsCmp(p1,p2)}
   else if(t==='rnd'){if(!need(p1))return;const k=+$('#lk').value;if(p1.e<=k){E.textContent=`Die Zahl hat schon höchstens ${k} Nachkommastellen – da gibt es nichts zu runden.`;return}steps=stepsRnd(p1,k)}
   else if(t==='add'){const ns=$$('#addRow input').map(x=>P(x.value));if(!need(...ns))return;const op=$('#lo').value;
