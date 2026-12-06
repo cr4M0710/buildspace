@@ -1517,4 +1517,18 @@ const posts = [
     titleEn: "Powers Workshop",
     excerptEn: "Powers, roots and power functions shown visually and symbolically side by side: powers, zero and negative exponents, scientific notation, laws of exponents and roots, rational exponents, graphs and symmetry of f(x) = xⁿ – with step-by-step examples, practice on three levels with picture hints and worked solutions, your own inputs, printable worksheets with answer sheets and the cheat sheet for the test as a PDF."
    },
+   {
+    title: "Unterrichtseinheit Potenzen 10",
+    excerpt: "Komplette Einheit zu Potenzen, Wurzeln und Potenzfunktionen (Kerncurriculum Kapitel 2, B-Kurs) übersichtlich gebündelt: Verlaufsplan (Word), EIS-Einstieg, Begleit- und Lösungspräsentation, vier Arbeitsblätter in drei Niveaus mit Lösungen, Stationsarbeit, Checkliste, Übungsblatt, Spickzettel und Potenz-Werkstatt – einzeln oder als Gesamtpaket.",
+    date: "2026-12-06",
+    category: "schule",
+    subcategory: "mathematik",
+    folder: "unterrichtsmaterialien",
+    gate: "material",
+    url: "ue-potenzen-10.html",
+    emoji: "🗂️",
+    tags: ["zahlen", "funktionen", "jg10"],
+    titleEn: "Teaching Unit: Powers (Year 10)",
+    excerptEn: "A complete unit on powers, roots and power functions (core curriculum chapter 2, B course), neatly bundled: lesson plan (Word), hands-on introduction, companion and solution slides, four worksheets on three levels with answer sheets, learning stations, checklist, practice sheet, cheat sheet and the Powers Workshop – individually or as a full package."
+   },
 ];
