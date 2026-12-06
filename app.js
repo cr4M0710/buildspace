@@ -51,6 +51,7 @@ const folderStructure = {
     subfolders: [
       { id: "mathematik" },
       { id: "arbeitslehre" },
+      { id: "gesellschaftslehre" },
       { id: "faecheruebergreifend" },
       { id: "weiterefaecher" },
       { id: "sonstiges" }
@@ -138,6 +139,7 @@ const I18N = {
       zahlen: "Zahlen", bruchrechnung: "Brüche", prozent: "Prozent", gleichungen: "Gleichungen", funktionen: "Funktionen & Koordinaten", geometrie: "Geometrie", kopfrechnen: "Kopfrechnen", wahrscheinlichkeit: "Zufall & Wahrscheinlichkeit",
       berufsorientierung: "Berufsorientierung", wirtschaft: "Wirtschaft & Geld", werkstatt: "Werkstatt & Technik", ernaehrung: "Ernährung", ki: "KI", projektarbeit: "Projektarbeit",
       organisation: "Unterrichtsorganisation", raetsel: "Rätsel",
+      politik: "Politik & Wirtschaft", erdkunde: "Erdkunde",
       geschichte: "Geschichte", naturwissenschaften: "Naturwissenschaften", sprachen: "Sprachen",
       einzelarbeit: "Einzelarbeit", partnerarbeit: "Partnerarbeit", gruppenarbeit: "Gruppenarbeit",
       mehrgeraete: "Mehrere Geräte", klassenquiz: "Klassenquiz mit Host", vertretung: "Ohne Lehrkraft nutzbar",
@@ -169,7 +171,7 @@ const I18N = {
     guestLocked: "Nur mit Zugangscode",
     folders: { neueste: "Neueste", schule: "Schule", handball: "Handball", freizeit: "Freizeit" },
     subfolders: {
-      mathematik: "Mathematik", arbeitslehre: "Arbeitslehre",
+      mathematik: "Mathematik", arbeitslehre: "Arbeitslehre", gesellschaftslehre: "Gesellschaftslehre",
       faecheruebergreifend: "Classroom Management", weiterefaecher: "Weitere Fächer",
       sonstiges: "Sonstiges", unterrichtsmaterialien: "Unterrichtsmaterialien",
       verein: "Verein", jugend: "Jugend", maenner1: "Männer 1", maenner2: "Männer 2",
@@ -230,6 +232,7 @@ const I18N = {
       zahlen: "Numbers", bruchrechnung: "Fractions", prozent: "Percentages", gleichungen: "Equations", funktionen: "Functions & coordinates", geometrie: "Geometry", kopfrechnen: "Mental maths", wahrscheinlichkeit: "Chance & probability",
       berufsorientierung: "Career orientation", wirtschaft: "Economy & money", werkstatt: "Workshop & technology", ernaehrung: "Nutrition", ki: "AI", projektarbeit: "Project work",
       organisation: "Class organisation", raetsel: "Puzzles",
+      politik: "Politics & economics", erdkunde: "Geography",
       geschichte: "History", naturwissenschaften: "Science", sprachen: "Languages",
       einzelarbeit: "Solo", partnerarbeit: "Pairs", gruppenarbeit: "Groups",
       mehrgeraete: "Several devices", klassenquiz: "Class quiz with host", vertretung: "No teacher needed",
@@ -261,7 +264,7 @@ const I18N = {
     guestLocked: "Access code required",
     folders: { neueste: "Latest", schule: "School", handball: "Handball", freizeit: "Leisure" },
     subfolders: {
-      mathematik: "Mathematics", arbeitslehre: "Vocational Studies",
+      mathematik: "Mathematics", arbeitslehre: "Vocational Studies", gesellschaftslehre: "Social Studies",
       faecheruebergreifend: "Classroom Management", weiterefaecher: "Other subjects",
       sonstiges: "Miscellaneous", unterrichtsmaterialien: "Teaching materials",
       verein: "Club", jugend: "Youth", maenner1: "Men's 1", maenner2: "Men's 2",
@@ -422,7 +425,7 @@ function renderPostList(list, opts) {
 --------------------------------------------------------- */
 const TAG_GROUPS = [
   { id: "art", tags: ["spiel", "tool"] },
-  { id: "thema", tags: ["zahlen", "bruchrechnung", "prozent", "gleichungen", "funktionen", "geometrie", "kopfrechnen", "wahrscheinlichkeit", "berufsorientierung", "wirtschaft", "werkstatt", "ernaehrung", "ki", "projektarbeit", "organisation", "raetsel", "geschichte", "naturwissenschaften", "sprachen"] },
+  { id: "thema", tags: ["zahlen", "bruchrechnung", "prozent", "gleichungen", "funktionen", "geometrie", "kopfrechnen", "wahrscheinlichkeit", "berufsorientierung", "wirtschaft", "werkstatt", "ernaehrung", "ki", "projektarbeit", "organisation", "raetsel", "politik", "erdkunde", "geschichte", "naturwissenschaften", "sprachen"] },
   { id: "form", tags: ["einzelarbeit", "partnerarbeit", "gruppenarbeit"] },
   { id: "nutzung", tags: ["mehrgeraete", "klassenquiz", "vertretung"] },
   { id: "jahrgang", tags: ["jg5", "jg6", "jg7", "jg8", "jg9", "jg10"] }

@@ -1543,4 +1543,18 @@ const posts = [
     titleEn: "Number Cannon",
     excerptEn: "Mental maths as a cannon game: read the problem and shoot the target with the right answer. Small and large times tables, division, addition and subtraction up to 20, 100 or 1000, doubling, square numbers or your own number range – easy, medium, hard or adaptive. With a practice mode with calculation tricks, a side-by-side duel, a times-table progress chart, mistake training, a leaderboard and printable worksheets with answers."
    },
+   {
+    title: "Fachcurriculum Gesellschaftslehre 5–10",
+    excerpt: "Das GL-Fachcurriculum der GGL interaktiv: Politik & Wirtschaft, Erdkunde und Geschichte nach Jahrgang, Fach und Zeitfenster filtern – mit Jahresplan, TRIO- und Durchblick-Bezügen, Kompetenzen, Freiem Lernen, Methoden, Materialien und Übersicht der SOL-Lernpfade.",
+    date: "2026-12-06",
+    category: "schule",
+    subcategory: "gesellschaftslehre",
+    folder: "unterrichtsmaterialien",
+    gate: "material",
+    url: "kerncurriculum-gesellschaftslehre.html",
+    emoji: "🌍",
+    tags: ["tool", "politik", "erdkunde", "geschichte", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
+    titleEn: "Social Studies Curriculum 5–10",
+    excerptEn: "The school's social studies curriculum, interactive: filter politics & economics, geography and history by grade, subject and term – with a year plan, textbook references, competencies, independent learning, methods, materials and an overview of the self-directed learning paths."
+   },
 ];

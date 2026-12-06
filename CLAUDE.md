@@ -1,6 +1,6 @@
 # CLAUDE.md – buildspace
 
-Persönliche Sammlung von Marc Stroh (Lehrer an einer IGS in Hessen, Mathematik & Arbeitslehre, Jg. 5–10; Handball bei der HSG Wettenberg). Live unter https://buildspaceos.de (GitHub Pages, Branch `main`).
+Persönliche Sammlung von Marc Stroh (Lehrer an einer IGS in Hessen, Mathematik, Arbeitslehre & Gesellschaftslehre, Jg. 5–10; Handball bei der HSG Wettenberg). Live unter https://buildspaceos.de (GitHub Pages, Branch `main`).
 
 Reines HTML/CSS/JS, **kein Framework, kein Build-Schritt**. Was im Repo liegt, ist sofort die Website.
 
@@ -51,12 +51,12 @@ Wenn Marc „stell das auf buildspace“, „neues Tool“ o. Ä. schreibt, imme
 ```
 
 - `category` / `subcategory` – nur diese Werte:
-  - `schule` → `mathematik` | `arbeitslehre` | `faecheruebergreifend` (= „Classroom Management“) | `weiterefaecher` | `sonstiges`
+  - `schule` → `mathematik` | `arbeitslehre` | `gesellschaftslehre` (Politik & Wirtschaft, Erdkunde, Geschichte) | `faecheruebergreifend` (= „Classroom Management“) | `weiterefaecher` | `sonstiges`
   - `handball` → `verein` | `jugend` | `hallendienst` | `training`
   - `freizeit` → `subcategory: null`
 - `tags` (optional, werden als Filter-Chips über der Liste jedes Fachs/Ordners angeboten – ab 5 Beiträgen; Gruppen ODER, zwischen Gruppen UND). Nur diese Werte (Reihenfolge: Art, Thema, Sozialform, Einsatz, Jahrgang):
   - Art: `spiel` | `tool`
-  - Thema: Mathematik `zahlen` `bruchrechnung` `prozent` `gleichungen` `funktionen` (inkl. Koordinaten) `geometrie` `kopfrechnen` `wahrscheinlichkeit`; Arbeitslehre `berufsorientierung` `wirtschaft` `werkstatt` `ernaehrung` `ki` `projektarbeit`; Fächerübergreifend `organisation` `raetsel` (+ `ki`, `projektarbeit`); Weitere Fächer `geschichte` `naturwissenschaften` `sprachen`
+  - Thema: Mathematik `zahlen` `bruchrechnung` `prozent` `gleichungen` `funktionen` (inkl. Koordinaten) `geometrie` `kopfrechnen` `wahrscheinlichkeit`; Arbeitslehre `berufsorientierung` `wirtschaft` `werkstatt` `ernaehrung` `ki` `projektarbeit`; Fächerübergreifend `organisation` `raetsel` (+ `ki`, `projektarbeit`); Gesellschaftslehre `politik` `erdkunde` `geschichte`; Weitere Fächer `geschichte` `naturwissenschaften` `sprachen`
   - Sozialform: `einzelarbeit` | `partnerarbeit` | `gruppenarbeit`
   - Einsatz: `mehrgeraete` (Seite steht in `MULTIPLAYER_FILES`), `klassenquiz` (Host zeigt Aufgaben am Beamer), `vertretung` = ohne Lehrkraft selbsterklärend nutzbar
   - Jahrgang: `jg5`–`jg10`, jedes Schul-Tool bekommt sie. Ein Tool darf **mehrere** Jahrgänge tragen und erscheint dann bei jedem davon; im Zweifel lieber einen Jahrgang mehr. Reine Lehrkraft-Werkzeuge (z. B. KI-Guide, Kurse & Projekte) und Freizeit/Handball bleiben ohne Jahrgang.

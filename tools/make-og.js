@@ -7,7 +7,7 @@ const { chromium } = require("playwright");
 const root = path.join(__dirname, "..");
 const code = fs.readFileSync(path.join(root, "posts-data.js"), "utf8");
 const posts = new Function(code + ";return posts;")();
-const SUB = { mathematik: "Mathematik", arbeitslehre: "Arbeitslehre", faecheruebergreifend: "Classroom Management", weiterefaecher: "Weitere Fächer", sonstiges: "Sonstiges", jugend: "Jugend", maenner1: "Männer 1", maenner2: "Männer 2", hallendienst: "Hallendienst", training: "Training" };
+const SUB = { mathematik: "Mathematik", arbeitslehre: "Arbeitslehre", gesellschaftslehre: "Gesellschaftslehre", faecheruebergreifend: "Classroom Management", weiterefaecher: "Weitere Fächer", sonstiges: "Sonstiges", jugend: "Jugend", maenner1: "Männer 1", maenner2: "Männer 2", hallendienst: "Hallendienst", training: "Training" };
 const CAT = { schule: "Schule", handball: "Handball", freizeit: "Freizeit" };
 const bg = "data:image/jpeg;base64," + fs.readFileSync(path.join(root, "assets/bg-nacht.jpg")).toString("base64");
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
