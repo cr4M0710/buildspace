@@ -279,7 +279,7 @@ function badges(t){var o='';t.kurse.forEach(function(c){o+='<span class="bd '+c+
   if(t.art==='LFS-Abschluss')o+='<span class="bd ab" title="Abschlusskompetenz der Lernfortschrittstufe">LFS-Abschluss</span>';return o}
 function digLabel(k){var j=D.jahrgaenge.filter(function(x){return x.jg===k.jg})[0];return k.digital.map(function(c){var d=j.digital.filter(function(x){return x.k===c})[0];return c+(d?' – '+d.bereich:'')})}
 function ueLinks(k){var L=LINKS[k.id]||[];return L.map(function(p){return '<a class="uelink" href="'+esc(p.url)+'"><span aria-hidden="true">'+esc(p.emoji||'🗂️')+'</span><span>'+esc(p.title)+'<small>'+esc(linkKind(p))+' öffnen</small></span></a>'}).join('')}
-function ueBadge(k){var n=(LINKS[k.id]||[]).length;return n?'<span class="sol ok">'+(n>1?n+' Einheiten':'Einheit')+' ✓</span>':''}
+function ueBadge(k){var L=LINKS[k.id]||[];if(!L.length)return '';var ue=L.filter(function(p){return linkKind(p)==='Unterrichtseinheit'}).length,lp=L.length-ue;return '<span class="sol ok">'+[ue?(ue>1?ue+' Einheiten':'Einheit'):'',lp?(lp>1?lp+' Lernpfade':'Lernpfad'):''].filter(Boolean).join(' + ')+' ✓</span>'}
 function tfShort(tf){return tf.replace(' & ','&nbsp;&amp;&nbsp;')}
 
 function chapter(k,open){
@@ -291,17 +291,17 @@ function chapter(k,open){
   var dg=digLabel(k),ue=ueLinks(k);
   return '<details class="kap tf'+tfIdx(k.tf)+'" id="'+k.id+'"'+(open?' open':'')+'><summary><span class="fachb">Jg '+k.jg+'</span><span><span class="ttl">Kapitel '+esc(k.nr)+' · '+hl(k.titel)+'</span><span class="meta"><span class="tag">'+esc(k.tf)+'</span>'+(k.wochen?'<span class="tag">'+k.wochen+' Wochen</span>':'')+'</span>'+(ue?'<span style="display:block">'+ueBadge(k)+'</span>':'')+'</span></summary>'
    +'<div class="kbody">'
-   +'<div class="full"><h4>Unterrichtseinheit</h4>'+(ue?'<div class="uebox">'+ue+'</div>':LINKS_READY?'<p class="uenone" style="margin:0">Noch keine Unterrichtseinheit auf buildspace.</p>':'<p class="uenone" style="margin:0">Wird geladen …</p>')+'</div>'
+   +'<div class="full"><h4>Unterrichtseinheit &amp; Lernpfade</h4>'+(ue?'<div class="uebox">'+ue+'</div>':LINKS_READY?'<p class="uenone" style="margin:0">Noch keine Unterrichtseinheit oder kein Lernpfad auf buildspace.</p>':'<p class="uenone" style="margin:0">Wird geladen …</p>')+'</div>'
    +'<div><h4>Themen &amp; Differenzierung</h4><ul>'+(lis||'<li class="soft">Keine Themen für diese Auswahl.</li>')+'</ul></div>'
    +'<div><h4>Inhaltsbezogene Kompetenzen</h4><ul>'+k.kompetenzen.map(function(x){return '<li>'+hl(x)+'</li>'}).join('')+'</ul></div>'
    +'<div><h4>Kompetenzbereiche (Bildungsstandards)</h4><ul>'+k.bereiche.map(function(x){return '<li>'+hl(x)+'</li>'}).join('')+'</ul></div>'
    +(dg.length?'<div class="full"><h4>Digitale Kompetenzen</h4><div class="dig">'+dg.map(function(x){return '<span class="tag">'+hl(x)+'</span>'}).join('')+'</div></div>':'')
    +(mat?'<div class="full mat">'+mat+'</div>':'')+'</div></details>'}
 
-function legend(){return '<div class="legend">'+D.tfs.map(function(tf,i){return '<span class="tf'+i+'"><span class="fdot"></span>'+esc(tf)+'</span>'}).join('')+'<span><span class="sol ok" style="margin:0 6px 0 0">✓</span>Unterrichtseinheit vorhanden</span></div>'}
+function legend(){return '<div class="legend">'+D.tfs.map(function(tf,i){return '<span class="tf'+i+'"><span class="fdot"></span>'+esc(tf)+'</span>'}).join('')+'<span><span class="sol ok" style="margin:0 6px 0 0">✓</span>Einheit / Lernpfad vorhanden</span></div>'}
 function viewPlan(list){
   var ok={};list.forEach(function(k){ok[k.id]=1});
-  var h=legend()+'<p class="soft small" style="margin:0 0 10px">Kapitel in der Reihenfolge des Curriculums. Tippe ein Kapitel an, um Themen, Kompetenzen und die Unterrichtseinheit zu sehen.</p><div class="card" style="padding:6px 14px">';
+  var h=legend()+'<p class="soft small" style="margin:0 0 10px">Kapitel in der Reihenfolge des Curriculums. Tippe ein Kapitel an, um Themen, Kompetenzen, Unterrichtseinheit und Lernpfade zu sehen.</p><div class="card" style="padding:6px 14px">';
   D.jahrgaenge.forEach(function(j){
     if(S.jg.length&&S.jg.indexOf(j.jg)<0)return;
     h+='<div class="pjg"><h3>Jg '+j.jg+'<small>'+esc(j.info||'')+'</small></h3><div class="prow">'+j.kapitel.map(function(k){
@@ -317,11 +317,11 @@ function viewKapitel(list){
     var g=list.filter(function(k){return S.sort==='jg'?k.jg===key:k.tf===key});if(!g.length)return;
     if(S.sort==='tf')g=g.slice().sort(function(a,b){return a.jg-b.jg});
     var wo=0,ue=0;g.forEach(function(k){wo+=k.wochen||0;if((LINKS[k.id]||[]).length)ue++});
-    h+='<h2 class="grp">'+(S.sort==='jg'?'Jahrgang '+key:esc(key))+'<small>'+g.length+' Kapitel'+(wo?' · '+wo+' Wochen':'')+(ue?' · '+ue+' mit Unterrichtseinheit':'')+'</small></h2>'+g.map(function(k){return chapter(k,open)}).join('')});
+    h+='<h2 class="grp">'+(S.sort==='jg'?'Jahrgang '+key:esc(key))+'<small>'+g.length+' Kapitel'+(wo?' · '+wo+' Wochen':'')+(ue?' · '+ue+' mit Einheit/Lernpfad':'')+'</small></h2>'+g.map(function(k){return chapter(k,open)}).join('')});
   return tools+h}
 function viewUe(list){
   var all=CH.filter(function(k){return (LINKS[k.id]||[]).length}).length;
-  var h='<div class="card"><h2>Unterrichtseinheiten</h2><p class="soft" style="margin:0 0 12px">Einheiten aus dem Ordner „Unterrichtsmaterialien“ erscheinen hier automatisch beim passenden Kapitel, sobald sie auf buildspace stehen.</p><div class="bar" aria-hidden="true"><i style="width:'+Math.round(all/CH.length*100)+'%"></i></div><p class="count" style="margin:8px 0 0">'+(LINKS_READY?all+' von '+CH.length+' Kapiteln mit Unterrichtseinheit':'Unterrichtseinheiten werden geladen …')+'</p></div>';
+  var h='<div class="card"><h2>Unterrichtseinheiten</h2><p class="soft" style="margin:0 0 12px">Unterrichtseinheiten und Lernpfade von buildspace erscheinen hier automatisch beim passenden Kapitel, sobald sie auf buildspace stehen.</p><div class="bar" aria-hidden="true"><i style="width:'+Math.round(all/CH.length*100)+'%"></i></div><p class="count" style="margin:8px 0 0">'+(LINKS_READY?all+' von '+CH.length+' Kapiteln mit Einheit oder Lernpfad':'Unterrichtseinheiten werden geladen …')+'</p></div>';
   JGS.forEach(function(j){
     var g=list.filter(function(k){return k.jg===j});if(!g.length)return;
     h+='<h2 class="grp">Jahrgang '+j+'<small>'+g.filter(function(k){return (LINKS[k.id]||[]).length}).length+' von '+g.length+' Kapiteln</small></h2>'+g.map(function(k){
@@ -351,7 +351,7 @@ function draw(){
   $('#f-jg').innerHTML=JGS.map(function(j){return chip('jg',j,'Jg '+j,S.jg.indexOf(j)>=0,CH.filter(function(k){return k.jg===j}).length)}).join('');
   $('#f-kurs').innerHTML=[['','Alle Kurse'],['A','A-Kurs'],['B','B-Kurs'],['C','C-Kurs']].map(function(x){return chip('kurs',x[0],x[1],S.kurs===x[0])}).join('');
   $('#f-tf').innerHTML=D.tfs.map(function(t,i){return chip('tf',t,t,S.tf.indexOf(t)>=0,CH.filter(function(k){return k.tf===t}).length,'tfc tf'+i,'<span class="fdot"></span>')}).join('');
-  $('#f-art').innerHTML=[['','Alle'],['diff','Nur differenziert (A/B/C)'],['extra','LFS-Extra'],['abschluss','LFS-Abschluss'],['ue','Mit Unterrichtseinheit']].map(function(x){return chip('art',x[0],x[1],S.art===x[0])}).join('');
+  $('#f-art').innerHTML=[['','Alle'],['diff','Nur differenziert (A/B/C)'],['extra','LFS-Extra'],['abschluss','LFS-Abschluss'],['ue','Mit Einheit / Lernpfad']].map(function(x){return chip('art',x[0],x[1],S.art===x[0])}).join('');
   $('#views').innerHTML=VIEWS.map(function(v){return '<button type="button" role="tab" class="chip" data-g="view" data-v="'+v[0]+'" aria-pressed="'+(S.view===v[0])+'" aria-selected="'+(S.view===v[0])+'">'+v[1]+'</button>'}).join('');
   $('#sort').value=S.sort;$('#sortbox').style.display=S.view==='kapitel'?'':'none';
   var wk=0;list.forEach(function(k){wk+=k.wochen||0});
