@@ -1505,4 +1505,16 @@ const posts = [
     titleEn: "Teaching Unit: Basic Geometry (Year 5)",
     excerptEn: "A complete unit on basic geometric terms, the coordinate system and plane shapes (core curriculum chapter 5), neatly bundled: lesson plan (Word), companion and solution slides, seven worksheets on three levels with answer sheets (including an extra), learning stations, checklist, practice sheet, cheat sheet and the Geometry Workshop – individually or as a full package."
    },
+   {
+    title: "Potenz-Werkstatt",
+    excerpt: "Potenzen, Wurzeln und Potenzfunktionen ikonisch und symbolisch nebeneinander: Potenzen, Exponent 0 und negative Exponenten, wissenschaftliche Schreibweise, Potenz- und Wurzelgesetze, rationale Exponenten, Graphen und Symmetrie von f(x) = xⁿ – mit Schritt-für-Schritt-Beispielen, Übungen in drei Niveaus mit Bild-Hilfe und Lösungsweg, eigenen Eingaben, Arbeitsblättern mit Lösungsblatt und dem Spickzettel zur Klassenarbeit als PDF.",
+    date: "2026-12-06",
+    category: "schule",
+    subcategory: "mathematik",
+    url: "potenz-werkstatt.html",
+    emoji: "🔋",
+    tags: ["tool", "zahlen", "funktionen", "einzelarbeit", "vertretung", "jg9", "jg10"],
+    titleEn: "Powers Workshop",
+    excerptEn: "Powers, roots and power functions shown visually and symbolically side by side: powers, zero and negative exponents, scientific notation, laws of exponents and roots, rational exponents, graphs and symmetry of f(x) = xⁿ – with step-by-step examples, practice on three levels with picture hints and worked solutions, your own inputs, printable worksheets with answer sheets and the cheat sheet for the test as a PDF."
+   },
 ];
