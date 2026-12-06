@@ -64,6 +64,7 @@
     "bruch-werkstatt.html",
     "prozent-werkstatt.html",
     "dezimal-werkstatt.html",
+    "geometrie-werkstatt.html",
     "mission-erde.html",
     "tueren-challenge.html",
     "trigonometrie-lernpfad.html",

@@ -1479,4 +1479,30 @@ const posts = [
     titleEn: "Teaching Unit: Decimals (Year 6)",
     excerptEn: "A complete unit on decimals (core curriculum chapter 3), neatly bundled: lesson plan (Word), companion and solution slides, eight worksheets on three levels with answer sheets, learning stations, checklist, practice sheet, cheat sheet and the Decimal Workshop – individually or as a full package."
    },
+   {
+    title: "Geometrie-Werkstatt",
+    excerpt: "Geometrische Grundbegriffe für Klasse 5 im Bild und in Fachsprache: Strecke, Halbgerade und Gerade, senkrecht und parallel, Koordinatensystem, Figuren im Koordinatensystem, Entfernung und Abstand, Achsensymmetrie, besondere Vierecke und als Extra Verschiebung und Bandornamente – mit Schritt-für-Schritt-Beispielen, Übungen in drei Niveaus mit Hilfe und Lösungsweg, eigenen Eingaben, Arbeitsblättern mit Lösungsblatt und dem Spickzettel als PDF.",
+    date: "2026-12-06",
+    category: "schule",
+    subcategory: "mathematik",
+    url: "geometrie-werkstatt.html",
+    emoji: "📐",
+    tags: ["tool", "geometrie", "funktionen", "einzelarbeit", "vertretung", "jg5", "jg6"],
+    titleEn: "Geometry Workshop",
+    excerptEn: "Basic geometry for year 5, shown as pictures and in mathematical language: line segment, ray and line, perpendicular and parallel, the coordinate system, shapes in the coordinate system, distance, line symmetry, special quadrilaterals and, as an extra, translations and frieze patterns – with step-by-step examples, practice on three levels with hints and worked solutions, your own inputs, printable worksheets with answer sheets and the cheat sheet as a PDF."
+   },
+   {
+    title: "Unterrichtseinheit Geometrie 5",
+    excerpt: "Komplette Einheit „Mit geometrischen Grundbegriffen, dem Koordinatensystem und ebenen Figuren umgehen“ (Kerncurriculum Kapitel 5) übersichtlich gebündelt: Verlaufsplan (Word), Begleit- und Lösungspräsentation, sieben Arbeitsblätter in drei Niveaus mit Lösungen (inkl. LFS-Extra), Stationsarbeit, Checkliste, Übungsblatt, Spickzettel und Geometrie-Werkstatt – einzeln oder als Gesamtpaket.",
+    date: "2026-12-06",
+    category: "schule",
+    subcategory: "mathematik",
+    folder: "unterrichtsmaterialien",
+    gate: "material",
+    url: "ue-geometrie-5.html",
+    emoji: "🗂️",
+    tags: ["geometrie", "jg5"],
+    titleEn: "Teaching Unit: Basic Geometry (Year 5)",
+    excerptEn: "A complete unit on basic geometric terms, the coordinate system and plane shapes (core curriculum chapter 5), neatly bundled: lesson plan (Word), companion and solution slides, seven worksheets on three levels with answer sheets (including an extra), learning stations, checklist, practice sheet, cheat sheet and the Geometry Workshop – individually or as a full package."
+   },
 ];
