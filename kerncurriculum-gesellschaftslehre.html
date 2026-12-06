@@ -152,6 +152,10 @@ details.kap{border-left:5px solid var(--fc,var(--line))}
 .solcard .fl{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--fc);font-weight:700}
 .solcard h3{margin:4px 0 6px;font-size:1.02rem;line-height:1.3}
 .note{padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.06);font-size:.92rem;color:#e4e6ec}
+.uebox{display:flex;gap:10px;flex-wrap:wrap}
+.uelink{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:8px 16px;border-radius:16px;border:1px solid var(--ok);background:rgba(123,216,164,.16);color:var(--ink);text-decoration:none;font-weight:700;line-height:1.25}
+.uelink:hover,.uelink:focus-visible{background:rgba(123,216,164,.3)}
+.uelink small{display:block;font-weight:400;color:var(--soft);font-size:.78rem}
 @media print{.tile,.band,.solcard,.mi,.meth div{background:#fff!important;color:#000!important;border-color:#999!important}.tile .fl,.solcard .fl{color:#000!important}.plan th{color:#000!important}}
 </style>
 <meta property="og:type" content="website">
@@ -196,6 +200,19 @@ function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&am
 function norm(s){return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/ß/g,'ss')}
 var store={get:function(k,d){try{var v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
+/* Verknüpfte Beiträge von buildspace automatisch laden (posts-data.js):
+   Feld  curriculum: "gesellschaftslehre:j5-schule"  (auch mehrere als Liste; die IDs stehen in den Themen unten) */
+var LINKS={},LINKS_READY=false;
+function addLink(id,p){(LINKS[id]=LINKS[id]||[]).some(function(x){return x.url===p.url})||LINKS[id].push(p)}
+function loadLinks(fach,auto,done){
+  fetch('posts-data.js',{cache:'no-cache'}).then(function(r){return r.text()}).then(function(t){
+    var posts=new Function(t+';return posts;')();
+    posts.forEach(function(p){
+      var c=p.curriculum;if(c){(Array.isArray(c)?c:[c]).forEach(function(x){var m=String(x).split(':');if(m[0]===fach&&m[1])addLink(m[1],p)});return}
+      if(auto){var id=auto(p);if(id)addLink(id,p)}});
+  }).catch(function(){}).then(function(){LINKS_READY=true;done()})}
+function linkKind(p){return /^ue-/.test(p.url)?'Unterrichtseinheit':/^sol-/.test(p.url)?'SOL-Lernpfad':/lernpfad/.test(p.url)?'Lernpfad':p.folder?'Material':'Tool'}
+
 var D=JSON.parse(document.getElementById('gldata').textContent);
 var JGS=['5','6','7','8','9','10','9a'];
 var JGL={'9a':'9a (HSA)'};
@@ -227,14 +244,17 @@ function hl(s){
   var m=[ranges[0]];for(var r=1;r<ranges.length;r++){var l=m[m.length-1];if(ranges[r][0]<=l[1])l[1]=Math.max(l[1],ranges[r][1]);else m.push(ranges[r])}
   var o='',p=0;m.forEach(function(x){o+=s.slice(p,x[0])+'<mark>'+s.slice(x[0],x[1])+'</mark>';p=x[1]});return o+s.slice(p)}
 function zfText(t){var z=zfOf(t);if(!z.length)return 'optional';return z.length===1?z[0]+'. Zeitfenster':z[0]+'.–'+z[z.length-1]+'. Zeitfenster'}
-function solBadge(t){if(!t.sol)return '';return t.sol.url?'<a class="sol ok" href="'+esc(t.sol.url)+'">SOL-Lernpfad öffnen</a>':'<span class="sol" title="Wird nach und nach als SOL-Lernpfad erstellt">SOL-Lernpfad in Arbeit</span>'}
+function solUrl(t){var L=(LINKS[t.id]||[]).filter(function(p){return linkKind(p)==='SOL-Lernpfad'});return L.length?L[0].url:null}
+function solBadge(t){if(!t.sol&&!solUrl(t))return '';var u=solUrl(t);return u?'<a class="sol ok" href="'+esc(u)+'">SOL-Lernpfad öffnen</a>':'<span class="sol" title="Wird nach und nach als SOL-Lernpfad erstellt">SOL-Lernpfad in Arbeit</span>'}
+function linkBlock(t){var L=LINKS[t.id]||[];if(!L.length)return '';return '<div class="full"><h4>Auf buildspace</h4><div class="uebox">'+L.map(function(p){return '<a class="uelink" href="'+esc(p.url)+'"><span aria-hidden="true">'+esc(p.emoji||'🗂️')+'</span><span>'+esc(p.title)+'<small>'+esc(linkKind(p))+' öffnen</small></span></a>'}).join('')+'</div></div>'}
 
 function topic(t,open){
   var f=D.faecher[t.fach];
   var refs=(t.lehrwerk||[]).map(function(x){var k=/^DURCHBLICK/.test(x)?'Durchblick':/^Stark/.test(x)?'Stark in':/TOP/.test(x)?'TOP-Hefte':'TRIO';return '<div class="ref"><span class="k">'+k+'</span><span>'+hl(x)+'</span></div>'}).join('');
   var hin=(t.hinweise||[]).map(function(x){return '<li>'+hl(x)+'</li>'}).join('');
-  return '<details class="kap f-'+t.fach+'" id="'+t.id+'"'+(open?' open':'')+'><summary><span class="fachb">'+esc(f.kurz)+'</span><span><span class="ttl">'+hl(t.titel)+(t.optional?' <span class="soft small">(optional)</span>':'')+'</span><span class="meta"><span class="tag">'+esc(jgLabel(t.jg))+'</span><span class="tag">'+esc(zfText(t))+'</span>'+(zfOf(t).length===1?'<span class="tag">'+zfOf(t)[0]+'. GL-Arbeit</span>':'')+'</span>'+(t.sol?'<span style="display:block">'+solBadge(t)+'</span>':'')+'</span></summary>'
+  return '<details class="kap f-'+t.fach+'" id="'+t.id+'"'+(open?' open':'')+'><summary><span class="fachb">'+esc(f.kurz)+'</span><span><span class="ttl">'+hl(t.titel)+(t.optional?' <span class="soft small">(optional)</span>':'')+'</span><span class="meta"><span class="tag">'+esc(jgLabel(t.jg))+'</span><span class="tag">'+esc(zfText(t))+'</span>'+(zfOf(t).length===1?'<span class="tag">'+zfOf(t)[0]+'. GL-Arbeit</span>':'')+'</span>'+(t.sol||solUrl(t)?'<span style="display:block">'+solBadge(t)+'</span>':'')+'</span></summary>'
    +'<div class="kbody">'
+   +linkBlock(t)
    +(t.inhalt?'<div class="full"><h4>Inhalte</h4><p style="margin:0">'+hl(t.inhalt)+'</p></div>':'')
    +'<div><h4>Lehrwerk</h4>'+(refs||'<p class="soft" style="margin:0">Materialien variabel (Reader)</p>')+'</div>'
    +'<div><h4>Kompetenzen '+esc(f.kurz)+'</h4><ul>'+f.kompetenzen.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ul></div>'
@@ -252,7 +272,7 @@ function viewPlan(){
     h+='<tr><th scope="row">'+(j==='9a'?'9a<small>HSA-Klasse</small>':'Jg '+j)+'</th>';
     zfs.forEach(function(z){
       var cell=D.themen.filter(function(t){return t.jg===j&&zfOf(t).indexOf(z)>=0}).map(function(t){
-        return '<button type="button" class="tile f-'+t.fach+(topicOk(t)?'':' dim')+'" data-go="'+t.id+'"><span class="fl">'+esc(D.faecher[t.fach].kurz)+(zfOf(t).length>1?' · ZF '+zfOf(t)[0]+'–'+zfOf(t)[zfOf(t).length-1]:'')+(t.optional?' · optional':'')+'</span>'+hl(t.titel)+(t.sol?'<br>'+(t.sol.url?'<span class="sol ok">SOL ✓</span>':'<span class="sol">SOL folgt</span>'):'')+'</button>'}).join('');
+        return '<button type="button" class="tile f-'+t.fach+(topicOk(t)?'':' dim')+'" data-go="'+t.id+'"><span class="fl">'+esc(D.faecher[t.fach].kurz)+(zfOf(t).length>1?' · ZF '+zfOf(t)[0]+'–'+zfOf(t)[zfOf(t).length-1]:'')+(t.optional?' · optional':'')+'</span>'+hl(t.titel)+(t.sol||solUrl(t)?'<br>'+(solUrl(t)?'<span class="sol ok">SOL ✓</span>':'<span class="sol">SOL folgt</span>'):'')+'</button>'}).join('');
       var bands=D.baender.filter(function(b){var vis=b.zf.filter(function(x){return zfs.indexOf(x)>=0});return b.jg===j&&vis[0]===z}).map(function(b){var span=b.zf.length===4?' (ganzjährig)':b.zf.length>1?' (ZF '+b.zf[0]+'–'+b.zf[b.zf.length-1]+')':'';return '<div class="band'+(b.typ==='ev'?' ev':'')+'"><b>'+(b.typ==='ev'?'':'FL'+span+': ')+'</b>'+esc(b.text)+'</div>'}).join('');
       h+='<td>'+cell+bands+'</td>'});
     var opt=D.themen.filter(function(t){return t.jg===j&&!zfOf(t).length});
@@ -269,8 +289,8 @@ function viewThemen(list){
     h+='<h2 class="grp">'+esc(jgLabel(j))+'<small>'+g.length+(g.length===1?' Thema':' Themen')+(D.lehrwerke[j]?' · '+esc(D.lehrwerke[j]):'')+'</small></h2>'+g.map(function(t){return topic(t,open)}).join('')});
   return h}
 function viewSol(){
-  var j5=D.themen.filter(function(t){return t.sol});
-  var done=j5.filter(function(t){return t.sol.url}).length;
+  var j5=D.themen.filter(function(t){return t.sol||solUrl(t)});
+  var done=j5.filter(function(t){return solUrl(t)}).length;
   return '<div class="card"><h2>SOL-Lernpfade für Lernende</h2><p class="soft" style="margin:0 0 12px">Die Themen werden nach und nach im SOL-Format (Selbstorganisiertes Lernen) für die Schülerinnen und Schüler erstellt – beginnend mit Jahrgang 5. Fertige Lernpfade erscheinen hier und im Ordner „Unterrichtsmaterialien“ unter Gesellschaftslehre.</p><div class="bar" aria-hidden="true"><i style="width:'+Math.round(done/j5.length*100)+'%"></i></div><p class="count" style="margin:8px 0 0">'+done+' von '+j5.length+' Lernpfaden für Jahrgang 5 fertig</p></div>'
    +'<div class="solrow">'+j5.map(function(t){return '<div class="solcard f-'+t.fach+'"><span class="fl">'+esc(D.faecher[t.fach].name)+' · '+zfOf(t)[0]+'. Zeitfenster</span><h3>'+esc(t.titel)+'</h3><p class="soft small" style="margin:0 0 8px">'+esc(t.inhalt||'')+'</p>'+solBadge(t)+' <button type="button" class="btn ghost small" data-go="'+t.id+'" style="margin-top:8px">Im Curriculum</button></div>'}).join('')+'</div>'}
 function viewFl(){
@@ -319,6 +339,7 @@ $('#q').addEventListener('input',function(){S.q=this.value;var y=window.scrollY;
 $('#reset').onclick=function(){S={q:'',jg:[],fach:[],zf:[],view:S.view};$('#q').value='';draw()};
 window.addEventListener('beforeprint',function(){$$('details.kap').forEach(function(d){d.open=true})});
 draw();
+loadLinks('gesellschaftslehre',null,function(){var y=window.scrollY;var open=$$('details.kap[open]').map(function(d){return d.id});draw();open.forEach(function(id){var el=document.getElementById(id);if(el)el.open=true});window.scrollTo(0,y)});
 if(location.hash.length>1){var h0=location.hash.slice(1);if(D.themen.some(function(t){return t.id===h0}))setTimeout(function(){goTo(h0)},50)}
 </script>
 <script>window.TOUR = { steps: [
