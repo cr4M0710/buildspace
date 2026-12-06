@@ -1531,4 +1531,16 @@ const posts = [
     titleEn: "Teaching Unit: Powers (Year 10)",
     excerptEn: "A complete unit on powers, roots and power functions (core curriculum chapter 2, B course), neatly bundled: lesson plan (Word), hands-on introduction, companion and solution slides, four worksheets on three levels with answer sheets, learning stations, checklist, practice sheet, cheat sheet and the Powers Workshop – individually or as a full package."
    },
+   {
+    title: "Zahlenkanone",
+    excerpt: "Kopfrechnen als Kanonenspiel: Aufgabe lesen, das Ziel mit dem richtigen Ergebnis abschießen. Kleines und großes 1×1, Geteilt, Plus & Minus bis 20, 100 oder 1000, Verdoppeln, Quadratzahlen oder eigener Zahlenraum – leicht, mittel, schwer oder adaptiv. Mit Übungsmodus samt Rechentricks, Duell am Smartboard, 1×1-Fortschrittstafel, Fehlertraining, Bestenliste und Arbeitsblatt mit Lösungen.",
+    date: "2026-12-06",
+    category: "schule",
+    subcategory: "mathematik",
+    url: "zahlenkanone.html",
+    emoji: "💥",
+    tags: ["spiel", "kopfrechnen", "einzelarbeit", "partnerarbeit", "vertretung", "jg5", "jg6", "jg7", "jg8"],
+    titleEn: "Number Cannon",
+    excerptEn: "Mental maths as a cannon game: read the problem and shoot the target with the right answer. Small and large times tables, division, addition and subtraction up to 20, 100 or 1000, doubling, square numbers or your own number range – easy, medium, hard or adaptive. With a practice mode with calculation tricks, a side-by-side duel, a times-table progress chart, mistake training, a leaderboard and printable worksheets with answers."
+   },
 ];

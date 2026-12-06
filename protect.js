@@ -61,6 +61,7 @@
      halten dieselbe Auswahl fest (getrennt, weil diese Datei auch auf
      einzelnen Werkzeug-Seiten ohne posts-data.js läuft). */
   const VERTRETUNG_FILES = [
+    "zahlenkanone.html",
     "bruch-werkstatt.html",
     "prozent-werkstatt.html",
     "dezimal-werkstatt.html",
