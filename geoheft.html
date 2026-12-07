@@ -216,6 +216,7 @@ const ICON={
  eraser:'<path d="M8 20h12"/><path d="M5.5 15.5l9-9a2 2 0 012.8 0l2.2 2.2a2 2 0 010 2.8L12 19H8.5z"/><path d="M9.5 11.5l5 5"/>',
  point:'<path d="M7 7l10 10M17 7L7 17"/>',
  compass:'<path d="M12 3v3"/><circle cx="12" cy="7.5" r="1.8"/><path d="M11 9.2L6 21M13 9.2l5 11.8"/><path d="M7.6 17h8.8"/>',
+ laser:'<path d="M3.5 20.5l10-10"/><path d="M12 9l3 3"/><circle cx="17.5" cy="6.5" r="2.2" fill="currentColor"/><path d="M17.5 1.8v1.3M22.2 6.5h-1.3M20.8 3.2l-.9.9M20.8 9.8l-.9-.9M14.2 3.2l.9.9"/>',
  hand:'<path d="M8 13V5.5a1.5 1.5 0 013 0V11"/><path d="M11 10V4a1.5 1.5 0 013 0v7"/><path d="M14 10.5V6a1.5 1.5 0 013 0v8a7 7 0 01-7 7h-.5a6 6 0 01-4.6-2.2L3.5 15.6a1.6 1.6 0 012.4-2.1L8 15"/>',
  geo:'<path d="M2.5 18.5h19L12 7z"/><path d="M8 18.5a4 4 0 018 0"/><path d="M6 18.5v-1.5M9 18.5v-1M12 18.5V17M15 18.5v-1M18 18.5V17"/>',
  import:'<path d="M12 15V3M7 10l5 5 5-5"/><path d="M4 15v4a2 2 0 002 2h12a2 2 0 002-2v-4"/>',
@@ -226,10 +227,11 @@ const ICON={
  prev:'<path d="M15 18l-6-6 6-6"/>', next:'<path d="M9 18l6-6-6-6"/>', add:'<path d="M12 5v14M5 12h14"/>'
 };
 const svg=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
-const TOOLS=[['pen','Stift'],['marker','Textmarker'],['eraser','Radierer'],['point','Punkt setzen'],['compass','Zirkel'],['hand','Verschieben']];
+const TOOLS=[['pen','Stift'],['marker','Textmarker'],['eraser','Radierer'],['point','Punkt setzen'],['compass','Zirkel'],['laser','Laserpointer'],['hand','Verschieben']];
 const PEN=['#1B1F24','#2E6099','#C8322B','#2F8F4E','#E08A00','#7A3FB0'];
 const MARK=['#FFE14D','#8EE3A8','#9DD0FF','#FFA8CC'];
 const PW=[0.25,0.4,0.6,1,1.6], MW=[3,5,8];
+const LASER=['#FF2B2B','#22C55E','#3B82F6','#F5B400'];
 const GEOC=['#2E6099','#1B1F24','#C8322B','#2F8F4E','#E08A00','#7A3FB0'];
 const GH=90, DEG=Math.PI/180;
 const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -240,7 +242,7 @@ let dpr=1,W=0,H=0;
 const newPage=(paper='kariert',w=210,h=297,bg=null)=>({id:rid(),at:Date.now(),w,h,paper,bg,bgKey:bg?rid():null,items:[]});
 const S={doc:null,pi:0,z:3,ox:0,oy:0,tool:'pen',color:PEN[0],mcolor:MARK[0],pw:0.4,mw:5,
   geo:{on:true,x:105,y:210,a:0,color:GEOC[0]},comp:{has:false,cx:0,cy:0,r:40,ang:-0.6},
-  set:{pencilOnly:true,snap:true,labels:true},penSeen:false,ver:0,undo:[],redo:[],calibMode:false};
+  set:{pencilOnly:true,snap:true,labels:true},penSeen:false,lcolor:LASER[0],ltrail:true,ver:0,undo:[],redo:[],calibMode:false};
 
 /* ---------- Helfer ---------- */
 const fmt=(v,d=1)=>v.toFixed(d).replace('.',',');
@@ -365,7 +367,27 @@ function draw(){
   if(G&&G.type==='point'){const sp=snapPoint(G.w)||G.w;ctx.strokeStyle=S.color;ctx.lineWidth=1.4/S.z;const s=1.6;ctx.beginPath();ctx.moveTo(sp[0]-s,sp[1]-s);ctx.lineTo(sp[0]+s,sp[1]+s);ctx.moveTo(sp[0]+s,sp[1]-s);ctx.lineTo(sp[0]-s,sp[1]+s);ctx.stroke()}
   if(snapAt){ctx.strokeStyle='#E08A00';ctx.lineWidth=2/S.z;ctx.beginPath();ctx.arc(snapAt[0],snapAt[1],7/S.z,0,7);ctx.stroke()}
   ctx.restore();
-  drawCompass();drawGeo();
+  drawCompass();drawGeo();drawLaser();
+}
+/* ---------- Laserpointer (nur Anzeige, wird nicht gespeichert) ---------- */
+const LZ={pts:[],hover:null},LFADE=1100;
+function laserAdd(w,start){LZ.pts.push({x:w[0],y:w[1],t:performance.now(),br:start});if(LZ.pts.length>600)LZ.pts.splice(0,LZ.pts.length-600)}
+function drawLaser(){
+  const now=performance.now(),live=G&&G.type==='laser';
+  if(live&&LZ.pts.length)LZ.pts[LZ.pts.length-1].t=now;
+  LZ.pts=LZ.pts.filter(q=>now-q.t<LFADE);
+  const col=S.lcolor;ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor=col;
+  if(S.ltrail&&LZ.pts.length>1){
+    for(let i=1;i<LZ.pts.length;i++){const a=LZ.pts[i-1],b=LZ.pts[i];if(b.br)continue;
+      const al=Math.max(0,1-(now-b.t)/LFADE),A=w2s(a.x,a.y),B=w2s(b.x,b.y);
+      ctx.globalAlpha=al;ctx.shadowBlur=14;ctx.strokeStyle=col;ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();
+      ctx.shadowBlur=0;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=2.2;ctx.stroke()}
+  }
+  const tip=live&&LZ.pts.length?LZ.pts[LZ.pts.length-1]:(LZ.hover?{x:LZ.hover[0],y:LZ.hover[1]}:null);
+  if(tip&&S.tool==='laser'){const s=w2s(tip.x,tip.y);ctx.globalAlpha=1;ctx.shadowBlur=22;ctx.fillStyle=col;ctx.beginPath();ctx.arc(s[0],s[1],9,0,7);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s[0],s[1],3.5,0,7);ctx.fill()}
+  ctx.restore();
+  if(live||LZ.pts.length)req();
 }
 function drawGeo(X=ctx){
   const g=S.geo;if(!g.on)return;const k=S.doc.calib,[sx,sy]=w2s(g.x,g.y),col=g.color;
@@ -446,6 +468,7 @@ cv.addEventListener('pointermove',onMove);
 cv.addEventListener('pointerup',onUp);
 cv.addEventListener('pointercancel',onUp);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerleave',()=>{if(LZ.hover){LZ.hover=null;req()}});
 function onDown(e){
   e.preventDefault();closePanels();
   if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true}
@@ -463,6 +486,7 @@ function startSingle(e,sp){
   const id=e.pointerId,isPen=e.pointerType==='pen',isTouch=e.pointerType==='touch',w=s2w(...sp);
   const canDraw=!isTouch||!(S.set.pencilOnly&&S.penSeen);
   const pr=isPen?(e.pressure||.5):.5;
+  if(S.tool==='laser'&&canDraw){G={type:'laser',id,pen:isPen};LZ.hover=null;laserAdd(w,true);return}
   if(S.geo.on){
     if(dist(w,knobW())<Math.max(22/S.z,6*S.doc.calib)){G={type:'geoRot',id};geoBadge();return}
     const [lx,ly]=w2g(...w);
@@ -493,7 +517,9 @@ function updEdge(){const a=edgePt(G.ed,G.t0),b=edgePt(G.ed,G.t1);
 function startPinch(a,b){const p1=ptrs.get(a).s,p2=ptrs.get(b).s;G={type:'pinch',a,b,d0:dist(p1,p2),m0:[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2],z0:S.z,o0:[S.ox,S.oy]};snapAt=null;req()}
 function startGeoTwo(a,b){const f1=s2w(...ptrs.get(a).s),f2=s2w(...ptrs.get(b).s);G={type:'geoTwo',a,b,f1,f2,g0:{x:S.geo.x,y:S.geo.y,a:S.geo.a}}}
 function onMove(e){
-  const P=ptrs.get(e.pointerId);if(!P)return;e.preventDefault();P.s=evPos(e);if(!G)return;
+  const P=ptrs.get(e.pointerId);
+  if(!P){if(S.tool==='laser'&&e.pointerType!=='touch'){LZ.hover=s2w(...evPos(e));req()}return}
+  e.preventDefault();P.s=evPos(e);if(!G)return;
   if(G.type==='pinch'){if(e.pointerId!==G.a&&e.pointerId!==G.b)return;const p1=ptrs.get(G.a),p2=ptrs.get(G.b);if(!p1||!p2)return;
     const d=dist(p1.s,p2.s),m=[(p1.s[0]+p2.s[0])/2,(p1.s[1]+p2.s[1])/2],z=clamp(G.z0*d/G.d0,.4,80),wx=(G.m0[0]-G.o0[0])/G.z0,wy=(G.m0[1]-G.o0[1])/G.z0;
     S.z=z;S.ox=m[0]-wx*z;S.oy=m[1]-wy*z;updZoom();req();return}
@@ -508,6 +534,7 @@ function onMove(e){
 }
 function moveOne(e,w){
   switch(G.type){
+  case 'laser':laserAdd(w,false);break;
   case 'pan':{const s=evPos(e);S.ox=G.o[0]+s[0]-G.s[0];S.oy=G.o[1]+s[1]-G.s[1];break}
   case 'stroke':{const p=G.it.p,lx=p[p.length-3],ly=p[p.length-2];if(Math.hypot(w[0]-lx,w[1]-ly)*S.z<1.2)break;
     p.push(+w[0].toFixed(2),+w[1].toFixed(2),e.pointerType==='pen'?(e.pressure||.5):.5);break}
@@ -586,6 +613,9 @@ function updSub(){
   if(t==='eraser')h+=`<span class="hint">Über Linien wischen entfernt sie ganz.</span><div class="sep"></div><span id="clrBox"><button class="btn danger" id="bClr">Seite leeren</button></span>`;
   if(t==='point')h+=`<div class="sep"></div><span class="hint">Tippen setzt A, B, C … und rastet an Schnittpunkten ein.</span>`;
   if(t==='hand')h+=`<span class="hint">Ziehen verschiebt das Blatt. Mit zwei Fingern zoomen.</span>`;
+  if(t==='laser')h+=`<span class="lbl">Farbe</span><div class="grp" style="gap:6px">${swatches(LASER,S.lcolor,'data-lcol')}</div><div class="sep"></div>
+    <button class="btn${S.ltrail?' pri':''}" id="lTrail" aria-pressed="${S.ltrail}">Spur ${S.ltrail?'an':'aus'}</button>
+    <span class="hint">Zum Zeigen am Beamer – die Spur verblasst nach einer Sekunde, nichts wird ins Heft geschrieben.</span>`;
   if(t==='compass'){const c=S.comp;h+=`<div class="sep"></div><span class="lbl">Radius</span><input class="num" id="cR" type="number" step="0.1" min="0.1" inputmode="decimal" value="${c.has?(c.r/S.doc.calib/10).toFixed(1):'4.0'}"><span class="kbd">cm</span>
     <button class="btn" id="cFull"${c.has?'':' disabled'}>Vollkreis</button><button class="btn" id="cNew">Neu ansetzen</button>
     <span class="hint">${c.has?'Blauer Griff = Einstich, farbiger Griff = Radius. Woanders ziehen zeichnet einen Bogen.':'Einstich setzen und zum Radius ziehen.'}</span>`}
@@ -595,7 +625,7 @@ function updSub(){
   s.innerHTML=h;
 }
 $('#sub').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.col){S.color=d.col}else if(d.mcol){S.mcolor=d.mcol}else if(d.pw){S.pw=+d.pw}else if(d.mw){S.mw=+d.mw}else if(d.gcol){S.geo.color=d.gcol}
+  if(d.lcol){S.lcolor=d.lcol}else if(b.id==='lTrail'){S.ltrail=!S.ltrail}else if(d.col){S.color=d.col}else if(d.mcol){S.mcolor=d.mcol}else if(d.pw){S.pw=+d.pw}else if(d.mw){S.mw=+d.mw}else if(d.gcol){S.geo.color=d.gcol}
   else if(b.id==='g0'){S.geo.a=0;geoBadge()}else if(b.id==='gHere'){const c=s2w(W/2,H*.6);S.geo.x=c[0];S.geo.y=c[1]}
   else if(b.id==='cFull'){const c=S.comp;if(c.has&&c.r>.2)setItems([...page().items,{t:'a',cx:c.cx,cy:c.cy,r:c.r,a0:0,a1:2*Math.PI,c:S.color,w:S.pw}])}
   else if(b.id==='cNew'){S.comp.has=false}
@@ -876,6 +906,7 @@ function wire(){
   { title: "Willkommen im Geoheft", text: "<p>Ein Heft zum Konstruieren wie in Goodnotes – mit Geodreieck und Zirkel, die einrasten.</p>" },
   { sel: "#bGeo", title: "Geodreieck", text: "<p>Mit einem Finger verschieben, mit zwei Fingern drehen. Es rastet bei 15°-Schritten, an Linien und mit dem Nullpunkt an Punkten ein. Mit dem Stift an einer Kante entlang ziehen ergibt eine gerade Linie mit Längenanzeige.</p>" },
   { sel: "[data-tool=\"compass\"]", title: "Zirkel", text: "<p>Einstich setzen und zum Radius ziehen. Danach woanders ziehen zeichnet einen Bogen. Radius auch als Zahl eingeben.</p>" },
+  { sel: "[data-tool=\"laser\"]", title: "Laserpointer", text: "<p>Zum Zeigen am Beamer oder Smartboard: Ein leuchtender Punkt mit kurzer Spur, die von selbst verblasst. Ins Heft wird nichts geschrieben.</p>" },
   { sel: "[data-tool=\"point\"]", title: "Punkte", text: "<p>Tippen setzt A, B, C … – an Schnittpunkten von Linien und Kreisen rastet der Punkt genau ein.</p>" },
   { sel: "#bImport", title: "Arbeitsblätter", text: "<p>PDF oder Foto importieren. PDFs behalten ihre Originalgröße, das Geodreieck misst darauf echte Zentimeter.</p>" },
   { sel: "#bAcct", title: "Alle Geräte", text: "<p>Mit Google anmelden – dann ist das Heft auf iPad, iPhone und Mac gleich.</p>" },
