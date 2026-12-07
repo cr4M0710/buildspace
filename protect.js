@@ -67,6 +67,7 @@
     "dezimal-werkstatt.html",
     "geometrie-werkstatt.html",
     "potenz-werkstatt.html",
+    "dreieck-werkstatt.html",
     "mission-erde.html",
     "tueren-challenge.html",
     "trigonometrie-lernpfad.html",

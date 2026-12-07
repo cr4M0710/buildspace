@@ -1560,4 +1560,30 @@ const posts = [
     titleEn: "Social Studies Curriculum 5–10",
     excerptEn: "The school's social studies curriculum, interactive: filter politics & economics, geography and history by grade, subject and term – with a year plan, textbook references, competencies, independent learning, methods, materials and an overview of the self-directed learning paths."
    },
+   {
+    title: "Dreieck-Werkstatt",
+    excerpt: "Winkel, Dreiecke und Vierecke für Klasse 7 im Bild und in Fachsprache: Winkelarten, Winkel messen und zeichnen, Scheitel-, Neben-, Stufen- und Wechselwinkel, Winkelsumme im Dreieck, Dreiecksarten, Dreiecke konstruieren (SSS, SWS, WSW), Höhen, Vierecke und Haus der Vierecke, Winkel im Viereck und Symmetrie – mit Schritt-für-Schritt-Beispielen, Übungen in drei Niveaus mit Hilfe und Lösungsweg, eigenen Eingaben, Arbeitsblättern mit Lösungsblatt und dem Spickzettel als PDF.",
+    date: "2026-12-07",
+    category: "schule",
+    subcategory: "mathematik",
+    url: "dreieck-werkstatt.html",
+    emoji: "📐",
+    tags: ["tool", "geometrie", "einzelarbeit", "vertretung", "jg7", "jg8"],
+    titleEn: "Triangle Workshop",
+    excerptEn: "Angles, triangles and quadrilaterals for year 7, shown as pictures and in mathematical language: types of angles, measuring and drawing angles, vertical, adjacent, corresponding and alternate angles, angle sum in a triangle, types of triangles, constructing triangles (SSS, SAS, ASA), altitudes, quadrilaterals, angles in quadrilaterals and symmetry – with step-by-step examples, practice on three levels with hints and worked solutions, your own inputs, printable worksheets with answer sheets and the cheat sheet as a PDF."
+   },
+   {
+    title: "Unterrichtseinheit Geometrie 7",
+    excerpt: "Komplette Einheit „Geometrie (Winkel, Dreiecke und Vielecke)“ (Kerncurriculum Kapitel 5) für den C-Kurs übersichtlich gebündelt: Verlaufsplan (Word), Begleit- und Lösungspräsentation, EIS-Einstieg, neun Arbeitsblätter in drei Niveaus mit Lösungen, Stationsarbeit, Checkliste, Übungsblatt, Spickzettel und Dreieck-Werkstatt – einzeln oder als Gesamtpaket.",
+    date: "2026-12-07",
+    category: "schule",
+    subcategory: "mathematik",
+    folder: "unterrichtsmaterialien",
+    gate: "material",
+    url: "ue-geometrie-7.html",
+    emoji: "🗂️",
+    tags: ["geometrie", "jg7"],
+    titleEn: "Teaching Unit: Angles, Triangles and Polygons (Year 7)",
+    excerptEn: "A complete unit on angles, triangles and polygons (core curriculum chapter 5) for the basic course, neatly bundled: lesson plan (Word), companion and solution slides, a hands-on introduction, nine worksheets on three levels with answer sheets, learning stations, checklist, practice sheet, cheat sheet and the Triangle Workshop – individually or as a full package."
+   },
 ];
