@@ -1586,4 +1586,16 @@ const posts = [
     titleEn: "Teaching Unit: Angles, Triangles and Polygons (Year 7)",
     excerptEn: "A complete unit on angles, triangles and polygons (core curriculum chapter 5) for the basic course, neatly bundled: lesson plan (Word), companion and solution slides, a hands-on introduction, nine worksheets on three levels with answer sheets, learning stations, checklist, practice sheet, cheat sheet and the Triangle Workshop – individually or as a full package."
    },
+   {
+    title: "Stellenwert-Werkstatt",
+    excerpt: "Interaktive Stellenwerttafel von den Millionen bis zu den Tausendsteln: Plättchen ziehen, 10er-Bündel als Übertrag nach links bündeln und wieder entbündeln, mal und durch 10 rechnen – die gelegte Zahl erscheint als Dezimalzahl, Bruch, Stellenwerte oder Zahlwort. Mit Schritt-für-Schritt-Beispielen, Übungen in drei Niveaus mit Bild-Hilfe und Arbeitsblättern mit Lösungsblatt.",
+    date: "2026-12-08",
+    category: "schule",
+    subcategory: "mathematik",
+    url: "stellenwert-werkstatt.html",
+    emoji: "🔟",
+    tags: ["tool", "zahlen", "einzelarbeit", "partnerarbeit", "jg5", "jg6", "jg7"],
+    titleEn: "Place Value Workshop",
+    excerptEn: "An interactive place value chart from millions to thousandths: drag counters, bundle groups of ten to the left as a carry and unbundle them again, multiply and divide by 10 – the number appears as a decimal, fraction, place values or in words. With step-by-step examples, practice on three levels with visual hints and printable worksheets with answer sheets."
+   },
 ];
