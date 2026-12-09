@@ -44,7 +44,7 @@ header p{margin:2px 0 0;color:var(--soft);font-size:.98rem}
 
 .topics{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .topics::-webkit-scrollbar{display:none}
-.topics[hidden]{display:none}
+.topics[hidden],.row[hidden]{display:none}
 .topic{flex:none;display:flex;align-items:center;gap:8px;min-height:50px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:1rem;white-space:nowrap}
 .topic .ti{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--card2);font-weight:900}
 .topic[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accink)}
@@ -85,6 +85,8 @@ header p{margin:2px 0 0;color:var(--soft);font-size:.98rem}
 .bcol.ac::before{content:",";position:absolute;left:-13px;bottom:-14px;font-size:2.6rem;font-weight:900;color:var(--X);line-height:1;z-index:2;pointer-events:none}
 .bh{position:relative;text-align:center;padding:6px 2px 5px;background:var(--card2);background:color-mix(in srgb,var(--cc) 20%,var(--card));border-bottom:1.5px solid var(--line)}
 .bh b{display:block;font-size:1.35rem;font-weight:900;color:var(--cc);line-height:1.1}
+.bcol.uc .bh b{font-size:1.25rem;letter-spacing:-.01em}
+.bcol.uc .bh{box-shadow:inset 0 -3px 0 var(--cc)}
 .bh small{display:block;font-size:.64rem;font-weight:800;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bb{flex:1;min-height:var(--bbh,176px);padding:8px 5px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;justify-items:center;gap:5px;position:relative}
 .bd:not(.ro) .bb{cursor:copy}
@@ -326,6 +328,44 @@ const CV={0:'--R',1:'--A',2:'--H',3:'--R',4:'--A',5:'--H',6:'--R','-1':'--K','-2
 const cc=e=>`var(${CV[e]})`;
 const TONE={A:'var(--A)',B:'var(--B)',X:'var(--X)'};
 
+/* Größen: Einheiten an den Spalten (Exponent relativ zur Grundeinheit in Spalte E) */
+const UNITS={
+ laenge:{name:'Länge',lo:-3,hi:3,base:0,u:{3:['km','Kilometer'],0:['m','Meter'],'-1':['dm','Dezimeter'],'-2':['cm','Zentimeter'],'-3':['mm','Millimeter']}},
+ masse:{name:'Masse',lo:-3,hi:3,base:0,u:{6:['t','Tonnen'],3:['kg','Kilogramm'],0:['g','Gramm'],'-3':['mg','Milligramm']}},
+ geld:{name:'Geld',lo:-2,hi:2,base:0,u:{0:['€','Euro'],'-2':['ct','Cent']}},
+ hohl:{name:'Hohlmaße',lo:-3,hi:3,base:0,u:{3:['m³','Kubikmeter'],2:['hl','Hektoliter'],0:['l','Liter'],'-1':['dl','Deziliter'],'-2':['cl','Zentiliter'],'-3':['ml','Milliliter']}},
+ flaeche:{name:'Fläche',lo:-2,hi:6,base:0,u:{6:['km²','Quadratkilometer'],4:['ha','Hektar'],2:['a','Ar'],0:['m²','Quadratmeter'],'-2':['dm²','Quadratdezimeter']}}
+};
+const REL={2:'H',1:'Z','-1':'z','-2':'h'};
+function uExps(us){return Object.keys(us.u).map(Number).sort((a,b)=>b-a)}
+function uLab(us,e){ // [groß, klein]
+  if(us.u[e])return [us.u[e][0],us.u[e][1]];
+  const ex=uExps(us),below=ex.filter(x=>x<e),ue=below.length?below[0]:ex.filter(x=>x>e).slice(-1)[0],rel=e-ue;
+  const v=rel>0?grp(String(P10(rel))):('0,'+'0'.repeat(-rel-1)+'1');
+  return [REL[rel]||sh(e),`${v} ${us.u[ue][0]}`];
+}
+/* Zahl N/10^S als Text (beliebig viele Nachkommastellen), Komma bei Einheit k */
+function fmtNS(N,S){let t=String(N);if(S<=0)return grp(t+'0'.repeat(-S));t=t.padStart(S+1,'0');let i=t.slice(0,-S),f=t.slice(-S).replace(/0+$/,'');return grp(i)+(f?','+f:'')}
+const inUnit=(u,k,us)=>{let t=fmtNS(u,3+k);if(us&&us.u[k]&&us.u[k][0]==='€'&&/,\d$/.test(t))t+='0';return t}; // u = Tausendstel der Grundeinheit
+function coloredAt(u,k,minLo){ // Ziffern in Spaltenfarben, Komma nach Spalte k
+  const te=Math.max(k,topE(u));let le=Math.min(k,u?lowE(u):k);if(minLo!==undefined)le=Math.min(le,minLo);let s='';
+  for(let e=te;e>=le;e--){const d=Math.floor(u/pv(e))%10;if(e===k-1)s+='<b style="color:var(--X)">,</b>';if(e>=k&&(e-k+1)%3===0&&e<te&&te-k>=3)s+='\u202F';s+=Cn(d,e)}
+  return s}
+function mixedUnits(u,us){ // z. B. 3 m 4 dm 7 cm
+  const ex=uExps(us);const p=[];let rest=u;
+  ex.forEach((e,i)=>{const q=Math.floor(rest/pv(e));rest-=q*pv(e);if(q)p.push(`${grp(String(q))}\u00A0${us.u[e][0]}`)});
+  if(rest){const k=ex[ex.length-1];p.push(`${inUnit(rest,k)}\u00A0${us.u[k][0]}`)}
+  return p.join(' ')||'0'}
+function parseGr(s,us,dk){ // „347 cm“ → Tausendstel der Grundeinheit (ohne Einheit: dk)
+  s=String(s||'').trim();let k=dk||0;
+  if(us){const ex=uExps(us).sort((a,b)=>us.u[b][0].length-us.u[a][0].length);for(const e of ex){const sym=us.u[e][0];if(s.toLowerCase().endsWith(sym.toLowerCase())){k=e;s=s.slice(0,-sym.length).trim();break}}}
+  if(s.includes('/')){const r=parseNum(s);if(r.err)return r;const u=r.u*P10(k);return Number.isInteger(u)&&u<=UMAX?{u,k}:{err:'Diese Größe passt nicht in die Tafel.'}}
+  s=s.replace(/[\s\u202F]/g,'');if((s.match(/\./g)||[]).length>1||(/,/.test(s)&&/\./.test(s)))s=s.replace(/\./g,'');s=s.replace('.',',');
+  if(!/^\d*(,\d*)?$/.test(s)||s===''||s===',')return {err:'Bitte eine Zahl eingeben, z. B. 3,47 oder 347 cm'};
+  const [a,b='']=s.split(',');const N=+(a+b),S=b.length;const sh_=3+k-S;
+  if(sh_<0&&N%P10(-sh_)!==0)return {err:'So viele Nachkommastellen hat die Tafel nicht (kleinste Spalte: Tausendstel).'};
+  const u=sh_>=0?N*P10(sh_):N/P10(-sh_);if(u>UMAX)return {err:'Die Größe ist zu groß für die Tafel.'};return {u,k}}
+
 /* Zahlen formatieren / lesen */
 function needDec(u){u=Math.abs(u);if(u%1000===0)return 0;if(u%100===0)return 1;if(u%10===0)return 2;return 3}
 function grp(s){return s.length>3?s.replace(/\B(?=(\d{3})+(?!\d))/g,' '):s}
@@ -391,8 +431,8 @@ function svgTafel(lo,hi,c,opt){
   s+=`<line x1="${pad}" y1="${pad+HH}" x2="${pad+n*W}" y2="${pad+HH}" stroke="#1a1a1a" stroke-width="1.2"/>`;
   if(opt.dig) s+=`<line x1="${pad}" y1="${pad+HH+BH}" x2="${pad+n*W}" y2="${pad+HH+BH}" stroke="#1a1a1a" stroke-width="1"/>`;
   for(let i=0;i<n;i++){const e=hi-i,x=pad+i*W;
-    if(i>0){const ac=e===-1;s+=`<line x1="${x}" y1="${pad}" x2="${x}" y2="${pad+HH+BH+(opt.dig?26:0)}" stroke="${ac?'#d6453d':'#1a1a1a'}" stroke-width="${ac?3:1}"/>`}
-    s+=`<text x="${x+W/2}" y="${pad+17}" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" font-size="14" fill="#1B2F4A">${sh(e)}</text>`;
+    if(i>0){const ac=e===(opt.ce||0)-1;s+=`<line x1="${x}" y1="${pad}" x2="${x}" y2="${pad+HH+BH+(opt.dig?26:0)}" stroke="${ac?'#d6453d':'#1a1a1a'}" stroke-width="${ac?3:1}"/>`}
+    const isU=opt.unit&&opt.unit.u[e],lb=opt.unit?(isU?uLab(opt.unit,e)[0]:uLab(opt.unit,e)[1].replace(/\u202F/g,'')):sh(e);s+=`<text x="${x+W/2}" y="${pad+17}" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="${isU||!opt.unit?900:700}" font-size="${!opt.unit||lb.length<=2?14:lb.length<=4?12:10}" fill="${isU||!opt.unit?'#1B2F4A':'#5b677a'}">${esc(lb)}</text>`;
     const k=(c&&c[e])||0;if(k){const per=k<=10?2:k<=15?3:4,rows=Math.ceil(k/per),r=k<=10?5.2:4.3,gx=per===2?14:per===3?12:10,gy=Math.min(13,(BH-10)/Math.max(rows,1));
       for(let j=0;j<k;j++){const cx=x+W/2+((j%per)-(per-1)/2)*gx,cy=pad+HH+9+Math.floor(j/per)*gy;s+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="#1a1a1a"/>`}}
   }
@@ -408,7 +448,7 @@ let UID=1;
 class Board{
   constructor(el,o){o=o||{};this.el=el;this.ro=!!o.ro;this.lo=o.lo??-2;this.hi=o.hi??2;this.cols={};for(let e=LO;e<=HI;e++)this.cols[e]=[];
     this.mode=o.mode||'keep';this.digits=o.digits!==false;this.btns=o.btns!==false;this.max=40;this.busy=false;this.instant=false;this.hl=[];this.hist=[];this.undo=!!o.undo;this.onChange=o.onChange||null;this.lastDrag=0;
-    this.bbh=o.bbh||null;
+    this.bbh=o.bbh||null;this.unit=o.unit||null;this.ce=o.ce||0;
     if(!this.ro){el.addEventListener('pointerdown',ev=>this._down(ev));el.addEventListener('click',ev=>this._click(ev))}
   }
   counts(){const c={};for(let e=LO;e<=HI;e++)c[e]=this.cols[e].length;return c}
@@ -432,8 +472,8 @@ class Board{
   html(){
     const n=this.hi-this.lo+1;let h=`<div class="bd${this.ro?' ro':''}" style="--n:${n}${this.bbh?`;--bbh:${this.bbh}px`:''}">`;
     for(let e=this.hi;e>=this.lo;e--){const ds=this.cols[e],k=ds.length;
-      h+=`<div class="bcol${e===-1?' ac':''}${k>9?' many':''}${this.hl.includes(e)?' hl':''}" data-e="${e}" style="--cc:${cc(e)}">`;
-      h+=`<div class="bh"><b>${sh(e)}</b><small>${nm(e)}</small></div><div class="bb" data-e="${e}">`;
+      h+=`<div class="bcol${e===this.ce-1?' ac':''}${this.unit&&this.unit.u[e]?' uc':''}${k>9?' many':''}${this.hl.includes(e)?' hl':''}" data-e="${e}" style="--cc:${cc(e)}">`;
+      const L=this.unit?uLab(this.unit,e):[sh(e),nm(e)];h+=`<div class="bh"><b>${esc(L[0])}</b><small>${esc(L[1])}</small></div><div class="bb" data-e="${e}">`;
       if(k>9&&!this.ro&&this.btns) h+=`<button class="bun" data-act="bund" data-e="${e}" aria-label="10 ${nm(e)} bündeln">10 → 1<small>bündeln</small></button>`;
       for(const d of ds) h+=`<i class="dt${d.t==='X'?' x':''}" data-id="${d.id}" data-e="${e}"${d.t&&d.t!=='X'?` style="background:${TONE[d.t]}"`:''}></i>`;
       h+=`</div>`;
@@ -563,7 +603,8 @@ const TOPICS=[
  {id:'bund',name:'Bündeln',merke:'Bündeln: 10 Plättchen einer Spalte werden zu 1 Plättchen links daneben. Entbündeln: 1 Plättchen wird zu 10 Plättchen rechts daneben. Der Wert der Zahl bleibt gleich.'},
  {id:'frac',name:'Dezimalzahl ↔ Bruch',merke:'Die letzte Stelle bestimmt den Nenner: Zehntel → 10, Hundertstel → 100, Tausendstel → 1000. Zum Beispiel 0,25 = 25/100 = 1/4.'},
  {id:'mul',name:'· 10 und : 10',merke:'Mal 10: Jedes Plättchen rückt eine Stelle nach links. Durch 10: Jedes Plättchen rückt eine Stelle nach rechts. Das Komma bleibt stehen – die Ziffern wandern.'},
- {id:'add',name:'Plus & Minus',merke:'Lege beide Zahlen zusammen und bündle, wo mehr als 9 Plättchen liegen (Übertrag). Beim Minus: Reichen die Plättchen nicht, entbündle zuerst 1 Plättchen von links.'}
+ {id:'add',name:'Plus & Minus',merke:'Lege beide Zahlen zusammen und bündle, wo mehr als 9 Plättchen liegen (Übertrag). Beim Minus: Reichen die Plättchen nicht, entbündle zuerst 1 Plättchen von links.'},
+ {id:'gr',name:'Größen',merke:'In der Stellenwerttafel für Größen steht über den Spalten die Einheit. Beim Umrechnen bleiben die Ziffern stehen – nur das Komma wandert hinter die neue Einheit. Leere Spalten werden zur 0.'}
 ];
 
 /* ================= Zustand ================= */
@@ -585,11 +626,12 @@ const PRESETS=[{k:'nat',l:'T bis E',lo:0,hi:3},{k:'dec',l:'H bis t',lo:-3,hi:2},
 const TV=store.get('views',{dec:true,frac:true,stw:false,word:false,cover:false,dig:true});
 let FB=null;
 function viewTafel(){
-  const saved=store.get('board',null);const mode=store.get('bmode','keep');const pre=store.get('preset','dec');
+  const saved=store.get('board',null);const mode=store.get('bmode','keep');const pre=store.get('preset','dec');const uk=UNITS[store.get('unit','')]?store.get('unit',''):'';const us=uk?UNITS[uk]:null;let ck=store.get('ce',0);if(!us||!us.u[ck])ck=0;
   main.innerHTML=`
   <div class="card">
     <div class="row" style="justify-content:space-between;margin-bottom:12px">
-      <div class="row"><span class="lab">Stellen</span><div class="seg" id="preSeg">${PRESETS.map(p=>`<button data-p="${p.k}" aria-pressed="${p.k===pre}">${p.l}</button>`).join('')}</div></div>
+      <div class="row"${us?' hidden':''}><span class="lab">Stellen</span><div class="seg" id="preSeg">${PRESETS.map(p=>`<button data-p="${p.k}" aria-pressed="${p.k===pre}">${p.l}</button>`).join('')}</div></div>
+      <div class="row"><span class="lab">Größe</span><div class="seg" id="unitSeg"><button data-u="" aria-pressed="${!uk}">Zahl</button>${Object.entries(UNITS).map(([k,x])=>`<button data-u="${k}" aria-pressed="${k===uk}">${x.name}</button>`).join('')}</div></div>
       <div class="row"><span class="lab">Ziehen</span><div class="seg" id="modeSeg"><button data-m="keep" aria-pressed="${mode==='keep'}">Wert bleibt gleich</button><button data-m="free" aria-pressed="${mode==='free'}">Frei verschieben</button></div></div>
     </div>
     <div id="fb"></div>
@@ -607,21 +649,22 @@ function viewTafel(){
       <button class="btn ghost sm" id="tClr">Leeren</button>
     </div>
     <div class="row" style="margin-top:14px">
-      <span class="lab">Zahl legen</span>
-      <span class="numin"><input id="numIn" inputmode="decimal" placeholder="z. B. 3,47 oder 3/4" aria-label="Zahl oder Bruch eingeben" autocomplete="off"><button class="btn sm" id="numGo">Legen</button></span>
+      <span class="lab">${us?'Größe legen':'Zahl legen'}</span>
+      <span class="numin"><input id="numIn" inputmode="decimal" placeholder="${us?'z. B. 3,47 '+us.u[ck][0]:'z. B. 3,47 oder 3/4'}" aria-label="Zahl oder Größe eingeben" autocomplete="off"><button class="btn sm" id="numGo">Legen</button></span>
     </div>
     <div class="err" id="numErr" role="alert"></div>
   </div>
   <div class="card" id="numCard">
-    <div class="ph"><span class="dot"></span>Die gelegte Zahl</div>
+    <div class="ph"><span class="dot"></span>${us?'Die gelegte Größe':'Die gelegte Zahl'}</div>
+    ${us?`<div class="row" style="margin-bottom:10px"><span class="lab">Komma bei</span><div class="seg" id="ceSeg">${uExps(us).map(e=>`<button data-e="${e}" aria-pressed="${e===ck}">${esc(us.u[e][0])}</button>`).join('')}</div></div>`:''}
     <div class="vchips" id="vchips">
       ${[['dec','Dezimalzahl'],['frac','Bruch'],['stw','Stellenwerte'],['word','Zahlwort'],['dig','Ziffern unter der Tafel'],['cover','🙈 Verdecken']].map(([k,l])=>`<button class="vchip" data-v="${k}" aria-pressed="${!!TV[k]}">${l}</button>`).join('')}
     </div>
     <div id="numView" aria-live="polite"></div>
   </div>`;
   const p=PRESETS.find(x=>x.k===pre)||PRESETS[1];
-  FB=new Board($('#fb'),{lo:p.lo,hi:p.hi,undo:true,mode,digits:TV.dig&&!TV.cover,onChange:updNum});
-  if(saved&&saved.c){FB.restore(saved,false)}else{FB.lo=p.lo;FB.hi=p.hi;FB.cols[0]=[1,2,3].map(()=>({id:UID++,t:null}));FB.cols[-1]=[1,2,3,4].map(()=>({id:UID++,t:null}));FB.cols[-2]=[1,2,3,4,5,6,7].map(()=>({id:UID++,t:null}));FB.render({flip:false})}
+  FB=new Board($('#fb'),{lo:p.lo,hi:p.hi,undo:true,mode,digits:TV.dig&&!TV.cover,onChange:updNum,unit:us,ce:ck});
+  if(saved&&saved.c){FB.restore(saved,false);if(us){FB.lo=Math.min(FB.lo,us.lo);FB.hi=Math.max(FB.hi,us.hi);FB.render({flip:false})}}else{FB.lo=p.lo;FB.hi=p.hi;FB.cols[0]=[1,2,3].map(()=>({id:UID++,t:null}));FB.cols[-1]=[1,2,3,4].map(()=>({id:UID++,t:null}));FB.cols[-2]=[1,2,3,4,5,6,7].map(()=>({id:UID++,t:null}));FB.render({flip:false})}
   updNum();setHint();
   $('#src').addEventListener('pointerdown',ev=>{ev.preventDefault();FB.drag(ev,null,null,$('#src i'))});
   $('#preSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=PRESETS.find(x=>x.k===b.dataset.p);store.set('preset',q.k);document.querySelectorAll('#preSeg button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));FB.setRange(q.lo,q.hi);if(FB.lo<q.lo||FB.hi>q.hi)toast('Spalten mit Plättchen bleiben sichtbar.')});
@@ -632,7 +675,11 @@ function viewTafel(){
   $('#tDiv').onclick=async()=>{if(await FB.shift(-1))toast(': 10: Jedes Plättchen rückt eine Stelle nach rechts.')};
   $('#tClr').onclick=()=>FB.clear();
   $('#tRnd').onclick=()=>{const lo=FB.lo,hi=Math.min(FB.hi,4);let u=0;for(let e=lo;e<=hi;e++)u+=ri(0,9)*pv(e);if(!u)u=pv(lo)*ri(1,9);layNumber(u)};
-  const go=()=>{const r=parseNum($('#numIn').value);$('#numErr').textContent=r.err||'';if(!r.err)layNumber(r.u)};
+  const go=()=>{const r=us?parseGr($('#numIn').value,us,ck):parseNum($('#numIn').value);$('#numErr').textContent=r.err||'';if(!r.err)layNumber(r.u)};
+  $('#unitSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.u;store.set('unit',k);store.set('ce',0);
+    if(k){const x=UNITS[k];FB.lo=x.lo;FB.hi=x.hi;const ul=FB.usedLo(),uh=FB.usedHi();if(ul!==null){FB.lo=Math.min(FB.lo,ul);FB.hi=Math.max(FB.hi,uh)}store.set('board',FB.snap())}
+    viewTafel();if(k)toast(`Stellenwerttafel für ${UNITS[k].name}: An den Spalten stehen jetzt die Einheiten.`)});
+  const cs=$('#ceSeg');if(cs)cs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ck=+b.dataset.e;store.set('ce',ck);FB.ce=ck;cs.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));$('#numIn').placeholder='z. B. 3,47 '+us.u[ck][0];FB.render({flip:false});updNum();toast(`Das Komma steht jetzt hinter ${us.u[ck][1]==='Euro'?'den Euro':'der Einheit '+us.u[ck][0]} – die Ziffern bleiben, wo sie sind.`)});
   $('#numGo').onclick=go;$('#numIn').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
   $('#vchips').addEventListener('click',e=>{const b=e.target.closest('.vchip');if(!b)return;const k=b.dataset.v;TV[k]=!TV[k];b.setAttribute('aria-pressed',String(TV[k]));store.set('views',TV);FB.digits=TV.dig&&!TV.cover;FB.render({flip:false});updNum()});
 }
@@ -644,6 +691,7 @@ function updNum(){
   const v=$('#numView');if(!v)return;const c=FB.counts(),u=valC(c),norm=FB.isNorm(),ul=FB.usedLo();const dec=ul!==null&&ul<0?-ul:0;
   if(TV.cover){v.innerHTML='<div class="cover">Zahl verdeckt – welche Zahl liegt? Tippe „Verdecken“ zum Aufdecken.</div>';return}
   if(ul===null){v.innerHTML='<p class="muted">Die Tafel ist leer. Zieh Plättchen in die Spalten oder gib oben eine Zahl ein.</p>';return}
+  if(FB.unit){v.innerHTML=grHTML(FB,u,c,norm);return}
   let h='<div class="nv">';
   const unb=norm?'':`<div class="note">⚠ In einer Spalte liegen mehr als 9 Plättchen – so kann man keine Ziffer schreiben. Bündle zuerst! Der Wert ist trotzdem:</div>`;
   if(TV.dec) h+=`<div class="nvb"><span class="lab">Dezimalzahl${dec?'':' (natürliche Zahl)'}</span>${unb}<div class="big">${colored(u,dec)}</div>${dec&&needDec(u)<dec?`<div class="muted small">Endnullen darf man weglassen: ${fmt(u,dec)} = ${fmt(u)}</div>`:''}</div>`;
@@ -658,11 +706,28 @@ function updNum(){
   v.innerHTML=h+'</div>';
 }
 
+function grHTML(b,u,c,norm){
+  const us=b.unit,k=b.ce,sym=us.u[k][0],ul=b.usedLo();const minLo=ul!==null&&ul<k?ul:undefined;
+  let h='<div class="nv">';
+  const unb=norm?'':`<div class="note">⚠ In einer Spalte liegen mehr als 9 Plättchen – bündle zuerst! Der Wert ist trotzdem:</div>`;
+  if(TV.dec) h+=`<div class="nvb"><span class="lab">Größe in ${esc(us.u[k][1])}</span>${unb}<div class="big">${coloredAt(u,k,minLo)}${sym==='€'&&/,\d$/.test(inUnit(u,k))&&(minLo===undefined||minLo>-2)?Cn(0,-2):''}\u00A0<span style="color:var(--ink)">${esc(sym)}</span></div></div>`;
+  h+=`<div class="nvb"><span class="lab">In anderen Einheiten</span><div class="mid" style="flex-direction:column;align-items:flex-start;gap:2px">${uExps(us).map(e=>`<span${e===k?' style="color:var(--acc)"':''}>${coloredAt(u,e)}${us.u[e][0]==='€'&&/,\d$/.test(inUnit(u,e))?Cn(0,-2):''}\u00A0${esc(us.u[e][0])}</span>`).join('')}</div>
+    <div class="muted small" style="margin-top:6px">Die Ziffern bleiben gleich – nur das Komma wandert zur neuen Einheit.</div></div>`;
+  h+=`<div class="nvb"><span class="lab">Mit mehreren Einheiten</span><div class="mid">${mixedUnits(u,us)}</div></div>`;
+  if(TV.frac){const v=inUnit(u,k);const S=Math.max(0,3+k);const N=u,den=P10(S);if(S>0&&N%den){const w=Math.floor(N/den),z=N-w*den,g=gcd(z,den);
+      h+=`<div class="nvb"><span class="lab">Bruch</span><div class="mid">${v} ${esc(sym)} ${O('=')} ${fracHTML(w?grp(String(w)):0,grp(String(z)),grp(String(den)))} ${esc(sym)}${g>1?` ${O('=')} ${fracHTML(w?grp(String(w)):0,z/g,den/g)} ${esc(sym)}`:''}</div></div>`}}
+  if(TV.stw) h+=`<div class="nvb"><span class="lab">Stellenwerte</span><div class="mid">${(()=>{const p=[];for(let e=HI;e>=LO;e--)if(c[e])p.push(Cn(c[e]+'\u00B7'+uLab(us,e)[0],e)+(us.u[e]?'':`<span class="muted small">(${esc(uLab(us,e)[1])})</span>`));return p.join(O('+'))})()}</div></div>`;
+  if(TV.word){const S=3+k;const txt=S>=0?wordsNS(u,S):words(u*P10(-S));h+=`<div class="nvb"><span class="lab">Gelesen</span><div style="font-size:1.2rem;font-weight:800;overflow-wrap:anywhere">${esc(txt)} ${esc(us.u[k][1])}</div></div>`}
+  return h+'</div>';
+}
+function wordsNS(N,S){const t=String(N).padStart(S+1,'0');const i=+t.slice(0,t.length-S),f=t.slice(t.length-S).replace(/0+$/,'');let s=words(i);if(f)s+=' Komma '+f.split('').map(d=>ONES[+d]).join(' ');return s}
+
 /* ================= Beispiele ================= */
+const unitOff=async b=>{b.unit=null;b.ce=0};
 // Schritt: {say, ln (Zeile Rechnung), op: async b=>{}}
 function layEx(u,lo,hi,intro,introLn){
   const d=digitsU(u),te=Math.max(0,topE(u)),le=Math.min(0,lowE(u)),dec=-le;const st=[];
-  st.push({say:intro,ln:introLn,op:async b=>{b.lo=lo;b.hi=hi;for(let e=LO;e<=HI;e++)b.cols[e]=[];b.hl=[];await b.render({flip:false})}});
+  st.push({say:intro,ln:introLn,op:async b=>{b.unit=null;b.ce=0;b.lo=lo;b.hi=hi;for(let e=LO;e<=HI;e++)b.cols[e]=[];b.hl=[];await b.render({flip:false})}});
   const sum=[];
   for(let e=te;e>=le;e--){const k=d[e];sum.push(k?Cn(fmt(k*pv(e)),e):null);
     st.push({say:k?`Lege ${k} Plättchen in die Spalte <b>${nm(e)}</b> (${sh(e)}). ${k} ${k===1?nm1(e):nm(e)} ${k===1?'ist':'sind'} ${fmt(k*pv(e))}.`:`Bei den <b>${nm(e)}</b> liegt kein Plättchen – dort schreibst du die Ziffer <b>0</b>.`,
@@ -673,8 +738,10 @@ function layEx(u,lo,hi,intro,introLn){
   if(dec) st.push({say:'Als Bruch: Jede Stelle rechts vom Komma ist ein Stellenbruch.',ln:`${colored(u)} ${O('=')} ${(()=>{const p=[];const w=Math.floor(u/1000);if(w)p.push(grp(String(w)));for(let e=-1;e>=le;e--)if(d[e])p.push(F(Cn(d[e],e),Cn(P10(-e),e)));return p.join(O('+'))})()} ${O('=')} ${F(grp(String(u/P10(3-dec))),P10(dec))}`,op:async()=>{}});
   return st;
 }
-const setOp=(lo,hi,c,tone)=>async b=>{b.lo=lo;b.hi=hi;b.hl=[];for(let e=LO;e<=HI;e++)b.cols[e]=[];await b.setCounts(c,tone,{keep:true})};
+const setOp=(lo,hi,c,tone)=>async b=>{b.unit=null;b.ce=0;b.lo=lo;b.hi=hi;b.hl=[];for(let e=LO;e<=HI;e++)b.cols[e]=[];await b.setCounts(c,tone,{keep:true})};
 const hl=(...e)=>async b=>{b.hl=e;await b.render({flip:false})};
+const setU=(key,ce,c)=>async b=>{const x=UNITS[key];b.unit=x;b.ce=ce;b.lo=x.lo;b.hi=x.hi;b.hl=[];for(let e=LO;e<=HI;e++)b.cols[e]=[];await b.setCounts(c,null,{keep:true})};
+const ceOp=(k,...h)=>async b=>{b.ce=k;b.hl=h;await b.render({flip:false})};
 const EX={
  nat:[
   {lab:'2 354',steps:layEx(2354000,0,3,'Die Stellenwerttafel hat Spalten für Tausender (T), Hunderter (H), Zehner (Z) und Einer (E). Jede Spalte ist 10-mal so viel wert wie die Spalte rechts daneben.',`1 T ${O('=')} 10 H · 1 H ${O('=')} 10 Z · 1 Z ${O('=')} 10 E`)},
@@ -725,6 +792,21 @@ const EX={
    {say:'Mal 100 ist zweimal mal 10: zuerst eine Spalte nach links …',ln:`${colored(600)} ${O('·')} 10 ${O('=')} ${colored(6000)}`,op:async b=>{await b.shift(1)}},
    {say:'… und noch eine Spalte nach links.',ln:`${colored(6000)} ${O('·')} 10 ${O('=')} <b>${colored(60000)}</b>`,op:async b=>{await b.shift(1)}},
    {say:'Merke: · 100 → zwei Stellen nach links, · 1000 → drei Stellen.',ln:`${colored(600)} ${O('·')} 100 ${O('=')} <b>${colored(60000)}</b>`,op:async()=>{}}]}],
+ gr:[
+  {lab:'3,47 m in cm',steps:[
+   {say:'In der Stellenwerttafel für Längen steht über jeder Spalte eine Einheit. Benachbarte Einheiten unterscheiden sich um 10: 1 m = 10 dm, 1 dm = 10 cm, 1 cm = 10 mm.',ln:`<b>3,47 m</b>`,op:setU('laenge',0,{0:3,'-1':4,'-2':7})},
+   {say:'Umrechnen in Zentimeter: Die Plättchen bleiben liegen! Nur das Komma rückt hinter die cm-Spalte.',ln:`3,47 m ${O('=')} <b>347 cm</b>`,op:ceOp(-2,-2)},
+   {say:'In Millimeter: Das Komma rückt hinter die mm-Spalte. Die leere mm-Spalte wird zur 0.',ln:`${O('=')} <b>3\u202F470 mm</b>`,op:ceOp(-3,-3)},
+   {say:'In Kilometer: Das Komma rückt hinter die km-Spalte. Die leeren Spalten davor werden zu Nullen.',ln:`${O('=')} <b>0,00347 km</b>`,op:ceOp(3,3)}]},
+  {lab:'2 kg 45 g',steps:[
+   {say:'Lege 2 kg: 2 Plättchen in die kg-Spalte.',ln:`<b>2 kg</b>`,op:setU('masse',3,{3:2})},
+   {say:'Lege 45 g dazu: 4 Plättchen bei 10 g und 5 Plättchen bei g.',ln:`2 kg 45 g`,op:async b=>{b.hl=[1,0];await b.addMany({1:4,0:5})}},
+   {say:'In Kilogramm: Das Komma steht hinter der kg-Spalte. Achtung: Die Spalte 100 g ist leer – dort steht eine 0!',ln:`2 kg 45 g ${O('=')} <b>2,045 kg</b>`,op:ceOp(3,2)},
+   {say:'In Gramm: Das Komma rückt hinter die g-Spalte.',ln:`${O('=')} <b>2\u202F045 g</b>`,op:ceOp(0,0)}]},
+  {lab:'4,50 € in ct',steps:[
+   {say:'Lege 4,50 €: 4 Plättchen bei €, 5 Plättchen bei 10 ct.',ln:`<b>4,50 €</b>`,op:setU('geld',0,{0:4,'-1':5})},
+   {say:'In Cent: Das Komma rückt hinter die ct-Spalte. Die leere ct-Spalte wird zur 0.',ln:`4,50 € ${O('=')} <b>450 ct</b>`,op:ceOp(-2,-2)},
+   {say:'Mit zwei Einheiten geschrieben:',ln:`${O('=')} <b>4 € 50 ct</b>`,op:ceOp(0)}]}],
  add:[
   {lab:'2,7 + 1,5',steps:[
    {say:'Lege die erste Zahl 2,7 (blau).',ln:`<b style="color:var(--A)">2,7</b>`,op:setOp(-2,1,{0:2,'-1':7},'A')},
@@ -868,6 +950,34 @@ const GEN={
     ()=>{const a=rndU(5,20,2),b=rndU(1,4,2);const n=pick(['Lena','Tom','Mia','Ben','Ali','Sara']);if(b>=a)return GEN.add[2]();const r=a-b;
       const t=`${n} hat ${fmt(a,2)} €. Sie kauft für ${fmt(b,2)} € ein. Wie viel Geld bleibt übrig?`;return tNum(t+' (in €)',r,{setup:{lo:-2,hi:1,c:normC(a,-2,1)},hint:'Rechne Startbetrag minus Ausgabe. Lege den Startbetrag und nimm Plättchen weg – entbündle, wenn sie nicht reichen.',solC:normC(r,-2,1),sol:`${fmt(a,2)} € ${O('−')} ${fmt(b,2)} € ${O('=')} <b>${fmt(r,2)} €</b>`,a:`${fmt(r,2)} €`,qtail:`<div>Antwort: ${blank} €</div>`})}])()]
 };
+/* ---- Größen ---- */
+const GR_SYS=['laenge','masse','geld','hohl'];
+function uIn(us){return uExps(us).filter(e=>e>=us.lo&&e<=us.hi)}
+function grVal(fromK,decs,iMax){for(let t=0;t<300;t++){const d=pick(decs);const N=ri(1,iMax*P10(d));if(N%10===0&&d>0)continue;const sh=3+fromK-d;if(sh<0)continue;const u=N*P10(sh);if(u>0&&u<=UMAX)return {u,d}}return {u:P10(3+fromK),d:0}}
+const decOf=str=>(str.split(',')[1]||'').length;
+function tLayU(key,u,k,text){const x=UNITS[key],us=x;text=text||`Lege <b>${inUnit(u,k,us)} ${us.u[k][0]}</b> in die Stellenwerttafel.`;const sol=normC(u,x.lo,x.hi);
+  return {kind:'board',text,setup:{lo:x.lo,hi:x.hi,c:{},unit:key,ce:k},check:b=>b.val()===u?{ok:true,msg:b.isNorm()?'':'Der Wert stimmt! Mit Bündeln wird es übersichtlicher.'}:{ok:false,msg:`Deine Tafel zeigt ${inUnit(b.val(),k,us)} ${us.u[k][0]}.`},
+   hint:`Das Komma steht hinter der Spalte ${us.u[k][0]}. Lege jede Ziffer in ihre Spalte.`,solC:sol,sol:`${inUnit(u,k,us)} ${us.u[k][0]} ${O('=')} ${mixedUnits(u,us)}`,
+   ws:{q:`<span class="it">${text.replace(/<\/?b>/g,'').replace('Lege','Zeichne Plättchen für').replace(' in die Stellenwerttafel','')}</span>${svgTafel(x.lo,x.hi,{},{unit:us,ce:k})}`,a:`${svgTafel(x.lo,x.hi,sol,{unit:us,ce:k})}<div>${inUnit(u,k,us)} ${esc(us.u[k][0])}</div>`}}}
+function tConv(key,u,k1,k2,text){const us=UNITS[key],a=inUnit(u,k2,us);text=text||`<b>${inUnit(u,k1,us)} ${us.u[k1][0]}</b> = ? ${us.u[k2][0]}`;
+  return {kind:'num',text,ans:u,us:key,ak:k2,sub:'Die Größe liegt schon in der Tafel. Wo steht das Komma bei der neuen Einheit?',setup:{lo:us.lo,hi:us.hi,c:normC(u,us.lo,us.hi),unit:key,ce:k1,ro:true,cebtn:true},
+   hint:`Die Ziffern bleiben gleich. Setze das Komma hinter die Spalte ${us.u[k2][0]} und lies ab.`,solC:normC(u,us.lo,us.hi),sol:`${inUnit(u,k1,us)} ${us.u[k1][0]} ${O('=')} <b>${a} ${us.u[k2][0]}</b>`,a:`${a} ${us.u[k2][0]}`,
+   ws:{q:`${text.replace(/<\/?b>/g,'').replace('= ? '+us.u[k2][0],'')} = ${blank} ${esc(us.u[k2][0])}`,a:`<b>${a} ${esc(us.u[k2][0])}</b>`}}}
+function convPick(key,maxStep){const us=UNITS[key],ex=uIn(us);for(let t=0;t<500;t++){const k1=pick(ex),k2=pick(ex);if(k1===k2||Math.abs(k1-k2)>maxStep)continue;const {u}=grVal(k1,[0,1,2],k1>k2?20:999);const a=inUnit(u,k2),b=inUnit(u,k1);if(decOf(a)>3||decOf(b)>2)continue;return [u,k1,k2]}return [3470,0,-2]}
+GEN.gr=[
+ ()=>pick([()=>{const key=pick(GR_SYS),us=UNITS[key],k=pick(uIn(us).filter(e=>e-us.lo>=1&&(e<=0||key==='laenge')));const {u}=grVal(k,[ri(1,Math.min(2,k-us.lo))],9);return tLayU(key,u,k)},
+           ()=>{const key=pick(GR_SYS);const [u,k1,k2]=convPick(key,3);return tConv(key,u,k1,k2)}])(),
+ ()=>pick([()=>{const key=pick(['laenge','masse','geld']),us=UNITS[key],ex=uIn(us);let u,big;for(;;){big=pick(ex.slice(0,-1));const sm=ex[ex.indexOf(big)+1];u=ri(1,9)*pv(big)+ri(1,P10(big-sm)-1)*pv(sm);if(u<=UMAX)break}
+             const t=`<b>${mixedUnits(u,us)}</b> = ? ${us.u[big][0]}`;return tConv(key,u,big,big,t)},
+           ()=>{const key=pick(GR_SYS);const [u,k1,k2]=convPick(key,6);return tConv(key,u,k1,k2)},
+           ()=>{const key=pick(['laenge','geld','masse']),us=UNITS[key],ex=uIn(us);const big=ex[0]===3&&key!=='geld'?pick([0,3].filter(x=>ex.includes(x))):0;const sm=ex[ex.indexOf(big)+1];const u=ri(1,9)*pv(big)+ri(1,9)*pv(sm);
+             return tLayU(key,u,big,`Lege <b>${mixedUnits(u,us)}</b> in die Stellenwerttafel.`)}])(),
+ ()=>pick([
+   ()=>{const g=pick([125,250,375,750]),n=pick([2,4,8]);const u=g*n*1000;return Object.assign(tConv('masse',u,0,3,`Eine Packung wiegt ${g} g. Wie viel <b>kg</b> wiegen ${n} Packungen?`),{sub:'',hint:`Rechne zuerst in Gramm: ${n} · ${g} g. Rechne dann in kg um.`,sol:`${n} · ${g} g ${O('=')} ${grp(String(g*n))} g ${O('=')} <b>${inUnit(u,3)} kg</b>`,setup:{lo:-3,hi:3,c:{},unit:'masse',ce:3},ws:{q:`Eine Packung wiegt ${g} g. Wie viel kg wiegen ${n} Packungen?<div>Antwort: ${blank} kg</div>`,a:`<b>${inUnit(u,3)} kg</b>`}})},
+   ()=>{const L=ri(15,30)*10,cut=ri(20,95);const u=(L-cut)*10;return Object.assign(tConv('laenge',u,-2,0,`Ein Brett ist ${inUnit(L*10,0)} m lang. Du sägst ${cut} cm ab. Wie viel <b>m</b> bleiben übrig?`),{sub:'',hint:'Rechne beide Längen in dieselbe Einheit um, zum Beispiel in cm.',sol:`${inUnit(L*10,0)} m ${O('=')} ${L} cm; ${L} cm ${O('−')} ${cut} cm ${O('=')} ${L-cut} cm ${O('=')} <b>${inUnit(u,0)} m</b>`,setup:{lo:-3,hi:3,c:normC(L*10,-3,3),unit:'laenge',ce:0},ws:{q:`Ein Brett ist ${inUnit(L*10,0)} m lang. Du sägst ${cut} cm ab. Wie viel m bleiben übrig?<div>Antwort: ${blank} m</div>`,a:`<b>${inUnit(u,0)} m</b>`}})},
+   ()=>{const [u,k1,k2]=(()=>{for(;;){const k1=pick([6,4,2,0]),k2=pick([4,2,0,-2]);if(k1<=k2)continue;const {u}=grVal(k1,[0,1],9);if(decOf(inUnit(u,k2))<=2&&u<=UMAX)return [u,k1,k2]}})();return tConv('flaeche',u,k1,k2)},
+   ()=>{const g=pick([200,250,500]),L=pick([1,1.5,2,3]);const n=L*1000/g;if(!Number.isInteger(n))return GEN.gr[2]();return tNum(`Wie viele Gläser mit je ${g} ml kannst du aus einer Flasche mit ${String(L).replace('.',',')} l füllen?`,n*1000,{hint:'Rechne die Liter zuerst in Milliliter um.',setup:{lo:-3,hi:3,c:normC(L*1000,-3,3),unit:'hohl',ce:0,ro:true,cebtn:true},solC:normC(L*1000,-3,3),sol:`${String(L).replace('.',',')} l ${O('=')} ${grp(String(L*1000))} ml; ${grp(String(L*1000))} ml ${O(':')} ${g} ml ${O('=')} <b>${n}</b>`,a:`${n} Gläser`,qtail:`<div>Antwort: ${blank} Gläser</div>`})}])()
+];
 function tAdd(a,b,op){const r=op==='+'?a+b:a-b;const dec=Math.max(needDec(a),needDec(b));const lo=Math.min(-1,-dec),hi=Math.max(1,topE(Math.max(a,r)));
   const c=normC(a,lo,hi);return tNum(`<b>${fmt(a)} ${op} ${fmt(b)}</b> = ?`,r,{sub:op==='+'?'Beide Zahlen sind gelegt (blau und orange). Bündle!':`${fmt(a)} ist gelegt. Nimm ${fmt(b)} weg – entbündle, wenn es nicht reicht.`,
    setup:{lo,hi,c,tone:op==='+'?'A':null,c2:op==='+'?normC(b,lo,hi):null},hint:op==='+'?'Zähle die Plättchen in jeder Spalte zusammen. Mehr als 9? Dann 10 bündeln (Übertrag).':'Fang rechts an. Wenn zu wenige Plättchen da sind: 1 Plättchen von links entbündeln.',
@@ -887,17 +997,19 @@ function viewUeben(){
 function newTask(){
   const t=TOPICS[ST.topic];TASK=GEN[t.id][lvlOf()]();HELP=0;SOLVED=false;
   const k=TASK.kind;let ans='';
-  if(k==='num') ans=`<input class="inp" id="ansIn" inputmode="decimal" autocomplete="off" placeholder="Zahl" aria-label="Antwort">`;
+  if(k==='num') ans=`<input class="inp" id="ansIn" inputmode="decimal" autocomplete="off" placeholder="Zahl" aria-label="Antwort">${TASK.us?`<b style="font-size:1.2rem">${esc(UNITS[TASK.us].u[TASK.ak][0])}</b>`:''}`;
   if(k==='frac') ans=`<span class="fin"><input class="inp whole" id="fW" inputmode="numeric" placeholder="ganz" aria-label="Ganze (optional)"><span class="fstack"><input class="inp" id="fZ" inputmode="numeric" aria-label="Zähler"><i></i><input class="inp" id="fN" inputmode="numeric" aria-label="Nenner"></span></span>`;
   $('#taskCard').innerHTML=`<p class="task">${TASK.text}${TASK.sub?`<span class="sub">${TASK.sub}</span>`:''}</p>
    ${k!=='num'||TASK.setup?`<p class="modeinfo" id="mi"></p><div id="tb"></div>`:''}
    ${!TASK.setup||TASK.setup.ro?'':`<div class="tools"><button class="btn ghost sm" id="tbReset">↺ Neu anfangen</button>${TASK.shift?'<button class="btn sm" id="tbMul">· 10</button><button class="btn sm" id="tbDiv">: 10</button>':''}<button class="btn warm sm" id="tbBund">Alles bündeln</button></div>`}
    <div class="ansrow">${ans}<button class="btn green" id="chk">Prüfen</button><button class="btn ghost" id="help">💡 Hilfe</button><button class="btn ghost" id="nxt">Nächste Aufgabe ▶</button></div>
    <div id="fb2" aria-live="polite"></div><div id="helpOut"></div>`;
-  if(TASK.setup){const s=TASK.setup;TB=new Board($('#tb'),{lo:s.lo,hi:s.hi,ro:!!s.ro,digits:false,mode:TASK.mode||'keep',undo:true,bbh:150});
+  if(TASK.setup){const s=TASK.setup;TB=new Board($('#tb'),{lo:s.lo,hi:s.hi,ro:!!s.ro,digits:false,mode:TASK.mode||'keep',undo:true,bbh:150,unit:s.unit?UNITS[s.unit]:null,ce:s.ce||0});
     const lay=()=>{for(let e=LO;e<=HI;e++)TB.cols[e]=[];TB.lo=s.lo;TB.hi=s.hi;TB.hist=[];for(const e in s.c)for(let i=0;i<s.c[e];i++)TB.cols[e].push({id:UID++,t:s.tone||null});if(s.c2)for(const e in s.c2)for(let i=0;i<s.c2[e];i++)TB.cols[e].push({id:UID++,t:'B'});TB.render({flip:false})};
     lay();TASK._lay=lay;
-    $('#mi').textContent=s.ro?'Die Tafel zeigt die Zahl.':(TB.mode==='free'?'Ziehe ein Plättchen in eine andere Spalte – die Zahl ändert sich. Tippe in eine Spalte, um ein Plättchen zu legen.':'Tippe in eine Spalte, um ein Plättchen zu legen. Nach links ziehen = bündeln, nach rechts = entbündeln, nach unten wegziehen = entfernen.');
+    if(s.cebtn){const us=UNITS[s.unit];$('#mi').insertAdjacentHTML('afterend',`<div class="row" style="margin-bottom:8px"><span class="lab">Komma bei</span><div class="seg" id="tbCe">${uExps(us).filter(e=>e>=TB.lo&&e<=TB.hi).map(e=>`<button data-e="${e}" aria-pressed="${e===TB.ce}">${esc(us.u[e][0])}</button>`).join('')}</div></div>`);
+      $('#tbCe').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;TB.ce=+b.dataset.e;$('#tbCe').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));TB.render({flip:false})}}
+    $('#mi').textContent=s.ro?(s.unit?'Die Tafel zeigt die Größe. Tippe auf eine Einheit, um das Komma zu verschieben.':'Die Tafel zeigt die Zahl.'):(TB.mode==='free'?'Ziehe ein Plättchen in eine andere Spalte – die Zahl ändert sich. Tippe in eine Spalte, um ein Plättchen zu legen.':'Tippe in eine Spalte, um ein Plättchen zu legen. Nach links ziehen = bündeln, nach rechts = entbündeln, nach unten wegziehen = entfernen.');
     const r=$('#tbReset');if(r)r.onclick=()=>{lay();$('#fb2').innerHTML=''};
     const m=$('#tbMul');if(m){m.onclick=()=>TB.shift(1);$('#tbDiv').onclick=()=>TB.shift(-1)}
     const bb=$('#tbBund');if(bb)bb.onclick=()=>TB.bundleAll();
@@ -911,7 +1023,8 @@ function fb(cls,html){$('#fb2').innerHTML=`<div class="fb ${cls}">${html}</div>`
 function check(){
   if(!TASK)return;let res;
   if(TASK.kind==='board'){if(TB.busy)return;res=TASK.check(TB)}
-  else if(TASK.kind==='num'){const r=parseNum($('#ansIn').value.replace(/€/g,''));if(r.err){fb('tip',esc(r.err));return}res=r.u===TASK.ans?{ok:true}:{ok:false,msg:`${fmt(r.u)} stimmt noch nicht.`}}
+  else if(TASK.kind==='num'&&TASK.us){const us=UNITS[TASK.us],r=parseGr($('#ansIn').value,us,TASK.ak);if(r.err){fb('tip',esc(r.err));return}res=r.u===TASK.ans?{ok:true}:{ok:false,msg:`${inUnit(r.u,TASK.ak)} ${us.u[TASK.ak][0]} stimmt noch nicht.`}}
+  else if(TASK.kind==='num'){const r=parseNum($('#ansIn').value.replace(/€|[a-zäöüA-ZÄÖÜ]+\.?\s*$/g,'').trim());if(r.err){fb('tip',esc(r.err));return}res=r.u===TASK.ans?{ok:true}:{ok:false,msg:`${fmt(r.u)} stimmt noch nicht.`}}
   else{const w=+($('#fW').value||0),z=+$('#fZ').value,n=+$('#fN').value;if(!$('#fZ').value||!$('#fN').value||!n||!Number.isInteger(z)||!Number.isInteger(n)){fb('tip','Bitte Zähler und Nenner eintragen.');return}
     const same=(w*n+z)*TASK.n===TASK.z*n;
     if(!same)res={ok:false,msg:'Der Bruch hat nicht den richtigen Wert.'};
@@ -931,7 +1044,7 @@ function help(){
   if(HELP>=3) h+=`<div class="solbox"><div class="lab">Lösungsweg</div><div class="ln">${TASK.sol||''}</div></div>`;
   o.innerHTML=h;
   if(HELP>=2&&TASK.solC){const c=TASK.solC;let lo=TASK.setup?TASK.setup.lo:-3,hi=TASK.setup?TASK.setup.hi:3;for(const e in c)if(c[e]){lo=Math.min(lo,+e);hi=Math.max(hi,+e)}
-    const hb=new Board($('#hb'),{ro:true,lo,hi,bbh:110});hb.setCounts(c)}
+    const hb=new Board($('#hb'),{ro:true,lo,hi,bbh:110,unit:TASK.setup&&TASK.setup.unit?UNITS[TASK.setup.unit]:null,ce:TASK.setup&&TASK.setup.us!==undefined?0:(TASK.ak!==undefined?TASK.ak:(TASK.setup&&TASK.setup.ce)||0)});hb.setCounts(c)}
   $('#help').textContent=HELP<3?'💡 Mehr Hilfe':'💡 Hilfe';
 }
 
@@ -968,13 +1081,14 @@ function drawWS(){$('#wsOut').innerHTML=`<div class="ws-prevlab">Arbeitsblatt</d
 
 /* ================= Start ================= */
 renderTopics();route();
-window.__SW={GEN,TOPICS,parseNum,fmt,words,wordsU,valC,normC,EX};
+window.__SW={GEN,TOPICS,parseNum,fmt,words,wordsU,valC,normC,EX,parseGr,UNITS,inUnit,mixedUnits};
 })();
 </script>
 <script>window.TOUR = { steps: [
   { title: "Willkommen in der Stellenwert-Werkstatt", text: "<p>Hier legst du Zahlen mit <b>Plättchen</b> in die Stellenwerttafel, bündelst 10 Plättchen zu einem und siehst die Zahl als <b>Dezimalzahl</b> oder als <b>Bruch</b>.</p>" },
   { sel: "#modeTabs", title: "Vier Bereiche", text: "<p><b>Freie Tafel</b> zum Ausprobieren, <b>Beispiele</b> Schritt für Schritt, <b>Üben</b> in drei Niveaus mit Hilfe und das <b>Arbeitsblatt</b> zum Drucken mit Lösungsblatt.</p>" },
   { sel: "#fb", title: "Die Tafel", text: "<p>Tippe in eine Spalte, um ein Plättchen zu legen. Ziehe ein Plättchen <b>nach links</b>: 10 werden zu 1 gebündelt. <b>Nach rechts</b>: 1 wird zu 10 entbündelt.</p>" },
+  { sel: "#unitSeg", title: "Größen", text: "<p>Wähle <b>Länge, Masse, Geld, Hohlmaße</b> oder <b>Fläche</b>: Dann stehen die Einheiten über den Spalten. Unten kannst du das Komma hinter eine andere Einheit setzen – so siehst du, wie man umrechnet.</p>" },
   { sel: "#tray", title: "Vorrat und Papierkorb", text: "<p>Zieh neue Plättchen aus dem Vorrat in die Tafel – und überflüssige in den Papierkorb.</p>" },
   { sel: "#tools", title: "Werkzeuge", text: "<p><b>Alles bündeln</b> zeigt jeden Übertrag als Animation. Mit <b>· 10</b> und <b>: 10</b> wandern alle Plättchen eine Stelle weiter.</p>" },
   { sel: "#numCard", title: "Die Zahl dazu", text: "<p>Hier steht die gelegte Zahl – als Dezimalzahl, Bruch, Stellenwerte oder Zahlwort. Mit <b>Verdecken</b> kann man raten lassen.</p>" }
