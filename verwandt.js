@@ -129,6 +129,8 @@
   }
   function allowed(e) {
     const P = global.Protect;
+    /* Freizeit und Handball nehmen an „Passt dazu“ nicht teil. */
+    if (!e.cats.has("schule")) return false;
     if (e.gate) {
       const full = P && typeof P.getAccess === "function" && P.getAccess() === "full";
       if (!full) return false;
@@ -168,7 +170,7 @@
     const list = mergePosts(posts);
     const here = normPath(location.pathname);
     const self = list.filter(function (e) { return !isExternal(e.url) && pathOf(e.url.split("?")[0]) === here; })[0];
-    if (!self) return { self: null, matches: [] };
+    if (!self || !self.cats.has("schule")) return { self: null, matches: [] };
     const matches = list
       .filter(function (e) { return e !== self && allowed(e); })
       .map(function (e) { return { e: e, s: score(self, e) }; })

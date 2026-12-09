@@ -1918,7 +1918,8 @@
         if (!schlicht) { initFeedbackWidget(cat); initHighscoreWidget(); }
         if (!isHomeApp_() && !isEmbedMode() && !schlicht) initAutoHideUi();
         /* „Passt dazu“: verknüpft jedes Tool automatisch mit den passenden Tools (verwandt.js). */
-        loadVerwandt(schlicht, !!(scriptTag && scriptTag.dataset && scriptTag.dataset.verwandt === "0"));
+        /* Nur für Schule – im Bereich Freizeit und Handball bewusst nicht. */
+        if (cat !== "handball" && cat !== "freizeit") loadVerwandt(schlicht, !!(scriptTag && scriptTag.dataset && scriptTag.dataset.verwandt === "0"));
       }
       /* Auf der Startseite (app.js) sorgt das dafür, dass die Ordner-
          Kacheln sofort den richtigen Zugriffsstand (voll/Gast/Kolleg:in)
