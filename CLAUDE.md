@@ -63,11 +63,20 @@ Wenn Marc „stell das auf buildspace“, „neues Tool“ o. Ä. schreibt, imme
   - Neue Tags: Label in `I18N.<sprache>.tagLabels` und Gruppe in `TAG_GROUPS` (app.js) sowie `KNOWN_TAGS` in `tools/check-site.js` ergänzen.
 - `folder` (optional): legt den Beitrag in einen Ordner **innerhalb** des Unterordners, z. B. `folder: "unterrichtsmaterialien"` unter Schule → Mathematik (dritte Ebene, siehe `renderSubfolderContent` in `app.js`; neue Ordner-Namen in `I18N.subfolders` eintragen). Beiträge mit `folder` erscheinen nicht in der Hauptliste des Unterordners, sondern nur im Ordner. Der Ordner „Unterrichtsmaterialien“ ist passwortgeschützt (nur voller Zugang): Beiträge darin tragen `gate: "material"` und `data-category="material"` im `protect.js`-Tag (siehe `GATED_FOLDERS` in `app.js`, `LABELS` in `protect.js`).
 - `curriculum` (optional): verknüpft einen Beitrag mit einem Kapitel/Thema der interaktiven Curricula; er erscheint dort automatisch als Link (Feld wird beim Laden aus `posts-data.js` gelesen). Format `"<fach>:<id>"`, mehrere als Liste. Mathematik: `"mathematik:j6-k3"` (IDs = `id` der Kapitel in `kerncurriculum-mathematik.html`); Unterrichtseinheiten `ue-*.html` im Ordner „Unterrichtsmaterialien“ werden auch ohne Feld zugeordnet, wenn im `excerpt` „Kerncurriculum Kapitel N“ steht und genau ein Jahrgangs-Tag gesetzt ist. Gesellschaftslehre: `"gesellschaftslehre:j5-schule"` (IDs der Themen im JSON-Block `gldata` in `kerncurriculum-gesellschaftslehre.html`: j5-schule, j5-orientierung, j5-fruehzeit, j5-de-eu, …); SOL-Lernpfade heißen `sol-*.html` und erscheinen dort als „SOL ✓“.
+- `related` (optional): Liste von `url`-Werten anderer Einträge, die **auf jeden Fall** unter „Passt dazu“ erscheinen sollen (gilt in beide Richtungen, auch über Kategorien hinweg), z. B. `related: ["anwurf/index.html"]`. Nur nötig, wenn Tags/Titel die Verbindung nicht hergeben.
 - `titleEn` / `excerptEn` immer mitliefern.
 - `featured: true` hat seit dem Liquid-Glass-Umbau keine sichtbare Wirkung mehr (Bereich „Empfohlen“ und Tag-Filter wurden entfernt); nicht setzen.
 - Externe Links: `url` ist die volle https-Adresse, im `excerpt` am Ende „(Externe Seite, …)“ vermerken.
 
 Ist Kategorie oder Jahrgang unklar, kurz nachfragen statt raten.
+
+## „Passt dazu“ – automatische Verknüpfung der Tools (`verwandt.js`)
+
+Jedes Tool ist automatisch mit allen dazu passenden Tools verlinkt: `protect.js` lädt auf jeder Tool-Seite `verwandt.js` nach (nicht auf der Startseite, nicht bei `?embed=1`). Das Skript liest `posts-data.js` und zeigt einen Knopf **„Passt dazu“** (bei Schul-Tools unten rechts über QR-Aushang/Freigeben, blendet sich mit ihnen aus; bei Handball und `data-schlicht="1"` nur eine schmale Lasche am rechten Rand). Ein Tipp öffnet das passende Tool **im aktuellen Tool** (eingebettet, Stand bleibt erhalten), „Ganz öffnen“ wechselt hinüber. Freigaben (Kategorie, Kursmappe, Vertretung) und `gate` werden beachtet.
+
+Zuordnung (Punkte, siehe `score` in `verwandt.js`): gemeinsame Thema-Tags, gleiches `curriculum`-Kapitel, gleiches Fach/Ordner, passende Jahrgänge, gleiche Art/Einsatz, ähnliche Titelwörter, `related`. Nur innerhalb derselben Kategorie (außer `related`).
+
+**Bei jedem neuen Tool:** nichts extra einbauen – es reicht ein sauberer Eintrag in `posts-data.js` mit **Thema-Tags, Jahrgängen und ggf. `curriculum`**, dann erscheint das Tool automatisch in allen passenden Tools und umgekehrt. Danach kurz prüfen, ob die Liste stimmt (z. B. im Browser `BuildspaceVerwandt.list()` auf der neuen Seite); fehlt eine sinnvolle Verbindung, `related` ergänzen. Abschalten für eine Seite: `data-verwandt="0"` am `protect.js`-Tag (eigener Knopf dann mit `BuildspaceVerwandt.open()`).
 
 ## Programme zum Herunterladen (`#/programme`)
 

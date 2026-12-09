@@ -95,6 +95,14 @@ posts.forEach((p, i) => {
   if (!tagged && listed) err(`${id}: ${file} steht in VERTRETUNG_FILES, aber der Eintrag hat kein Tag "vertretung"`);
 });
 
+/* ---------- „Passt dazu“ (verwandt.js): related-Verweise ---------- */
+if (!fs.existsSync(path.join(root, "verwandt.js"))) err("verwandt.js fehlt (wird von protect.js für „Passt dazu“ geladen)");
+posts.forEach((p) => {
+  if (p.related == null) return;
+  if (!Array.isArray(p.related)) { err(`${p.url}: related muss eine Liste sein, z. B. related: ["andere-datei.html"]`); return; }
+  p.related.forEach((r) => { if (!posts.some((q) => q.url === r)) err(`${p.url}: related "${r}" ist kein url-Wert eines Eintrags in posts-data.js`); });
+});
+
 /* ---------- Dateien ohne Eintrag ---------- */
 fs.readdirSync(root).filter((f) => f.endsWith(".html")).forEach((f) => {
   if (!used.has(f) && !NOT_POSTS.includes(f)) warn(`${f} hat keinen Eintrag in posts-data.js (erreichbar nur per direktem Link)`);

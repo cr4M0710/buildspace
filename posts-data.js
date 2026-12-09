@@ -1199,6 +1199,7 @@ const posts = [
     url: "anpfiff.html",
     emoji: "⚽",
     tags: ["tool"],
+    related: ["anwurf/index.html"],
     titleEn: "Anpfiff – Live Sports",
     excerptEn: "Your own sports hub for football and handball: live tickers, scores, tables, team and player stats from the Bundesliga, HBL, European competitions and top leagues, with favourite teams, goal alerts and Anwurf built in for the HSG."
    },

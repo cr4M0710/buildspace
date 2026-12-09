@@ -9,7 +9,7 @@
    einmal online besucht wurden. Fremd-Herkunft (z. B. das PeerJS-CDN im
    Wizard-Kartenspiel) wird nicht angefasst — die geht immer direkt ins
    Netz, ganz ohne Cache. */
-const CACHE = 'buildspace-v51';
+const CACHE = 'buildspace-v52';
 /* Bibliotheken von Fremd-Servern (three.js, PeerJS, QR, Schriften) landen in
    einem eigenen Cache, der Versions-Wechsel überlebt — sie sind fest
    versioniert und ändern sich nicht. */
@@ -38,6 +38,7 @@ const SHELL = [
   'protect.js',
   'cursor.js',
   'tour.js',
+  'verwandt.js',
   'hero-draw.js',
   'space.js',
   'stars.js',

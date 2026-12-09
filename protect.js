@@ -1878,6 +1878,19 @@
     } catch (e) {}
   }
 
+  /* Lädt verwandt.js („Passt dazu“) nach: Knopf mit den passenden Tools aus posts-data.js.
+     Nicht auf der Startseite und nicht eingebettet. data-verwandt="0" am protect.js-Tag blendet
+     den schwebenden Knopf aus (BuildspaceVerwandt.open() bleibt für einen eigenen Knopf nutzbar). */
+  function loadVerwandt(schlicht, ohneKnopf) {
+    if (isHomeApp_() || isEmbedMode() || document.getElementById("bs-verwandt-js")) return;
+    const s = document.createElement("script");
+    s.id = "bs-verwandt-js";
+    s.src = HOME_HREF.replace(/index\.html$/, "") + "verwandt.js";
+    if (schlicht) s.dataset.schlicht = "1";
+    if (ohneKnopf) s.dataset.button = "0";
+    document.body.appendChild(s);
+  }
+
   function initStandalone() {
     const scriptTag = document.currentScript;
     const cat = scriptTag && scriptTag.dataset && scriptTag.dataset.category;
@@ -1904,6 +1917,8 @@
         if (!isHomeApp_() && !schlicht) { addBackLink(); addPosterButton(); }
         if (!schlicht) { initFeedbackWidget(cat); initHighscoreWidget(); }
         if (!isHomeApp_() && !isEmbedMode() && !schlicht) initAutoHideUi();
+        /* „Passt dazu“: verknüpft jedes Tool automatisch mit den passenden Tools (verwandt.js). */
+        loadVerwandt(schlicht, !!(scriptTag && scriptTag.dataset && scriptTag.dataset.verwandt === "0"));
       }
       /* Auf der Startseite (app.js) sorgt das dafür, dass die Ordner-
          Kacheln sofort den richtigen Zugriffsstand (voll/Gast/Kolleg:in)
