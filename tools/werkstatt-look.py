@@ -60,29 +60,35 @@ CFG = {
 ''' + FONT_ALL(':not(#printArea *)')),
 }
 SW_CSS = '''
-.lk-sw{position:fixed;z-index:9991;top:max(14px,env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 50px);height:42px;display:inline-flex;align-items:center;gap:8px;margin:0;padding:0 12px 0 10px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:linear-gradient(160deg,rgba(44,46,58,.86),rgba(14,15,20,.82));color:#F4F6FB;font:700 14px/1 "Inter",system-ui,-apple-system,sans-serif;letter-spacing:0;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.28),0 8px 22px rgba(0,0,0,.4);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.lk-sw{position:fixed;z-index:9991;top:max(14px,env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 50px);width:76px;height:42px;display:block;margin:0;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:linear-gradient(160deg,rgba(44,46,58,.86),rgba(14,15,20,.82));color:#F4F6FB;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.28),0 8px 22px rgba(0,0,0,.4);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .lk-sw.lk-solo{right:max(14px,env(safe-area-inset-right))}
 .lk-sw:focus-visible{outline:3px solid #8fb2da;outline-offset:2px}
-.lk-tr{flex:none;width:34px;height:20px;border-radius:999px;background:rgba(255,255,255,.28);position:relative;transition:background .2s}
-.lk-tr::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
-.lk-sw[aria-checked=true] .lk-tr::after{transform:translateX(14px)}
-html[data-look="modern"] .lk-sw{background:rgba(255,255,255,.92);color:#0F172A;border:1px solid #E3E8EF;box-shadow:0 1px 2px rgba(15,23,42,.06),0 10px 24px -10px rgba(15,23,42,.3)}
-html[data-look="modern"] .lk-tr{background:#2E6099}
-@media (max-width:600px){.lk-sw{padding:0 10px}.lk-sw .lk-lb{display:none}}
+.lk-k{position:absolute;top:4px;left:4px;width:32px;height:32px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);transition:transform .25s cubic-bezier(.3,.7,.3,1)}
+.lk-sw[aria-checked=true] .lk-k{transform:translateX(34px);background:#2B3547}
+.lk-sw svg{position:absolute;top:11px;width:18px;height:18px;transition:color .25s,opacity .25s}
+.lk-sun{left:11px;color:#E8A317}
+.lk-moon{right:11px;color:rgba(244,246,251,.55)}
+.lk-sw[aria-checked=true] .lk-sun{color:rgba(244,246,251,.55)}
+.lk-sw[aria-checked=true] .lk-moon{color:#F4F6FB}
+html[data-look="modern"] .lk-sw{background:#fff;border:1px solid #E3E8EF;box-shadow:0 1px 2px rgba(15,23,42,.06),0 10px 24px -10px rgba(15,23,42,.3)}
+html[data-look="modern"] .lk-k{background:#FDF3DC;box-shadow:0 1px 3px rgba(15,23,42,.2)}
+html[data-look="modern"] .lk-moon{color:#94A3B8}
 @media print{.lk-sw{display:none!important}}
-@media (prefers-reduced-motion:reduce){.lk-tr,.lk-tr::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.lk-k,.lk-sw svg{transition:none}}
 '''
-HEAD_JS = '<script>try{if(localStorage.getItem("buildspace:werkstatt-look")==="modern")document.documentElement.setAttribute("data-look","modern")}catch(e){}</script>'
+HEAD_JS = '<script>try{var lk=localStorage.getItem("buildspace:werkstatt-look");if(lk==="modern"||lk==="dunkel")document.documentElement.setAttribute("data-look",lk)}catch(e){}</script>'
 BODY_JS = '''<script>(function(){"use strict";
 if(/[?&]embed=1/.test(location.search))return;
 function init(){
-var K="buildspace:werkstatt-look",d=document.documentElement,b=document.createElement("button");
-b.type="button";b.className="lk-sw"+(window.TOUR?"":" lk-solo");b.setAttribute("role","switch");b.title="Helles, modernes Design ein- oder ausschalten";
-b.innerHTML='<span class="lk-tr" aria-hidden="true"></span><span class="lk-lb">Modern</span>';b.setAttribute("aria-label","Modernes Design");
-function set(m){if(m)d.setAttribute("data-look","modern");else d.removeAttribute("data-look");b.setAttribute("aria-checked",String(m));
-var t=document.querySelector('meta[name="theme-color"]');if(t){if(!t.dataset.orig)t.dataset.orig=t.content;t.content=m?"#F5F7FB":t.dataset.orig}}
-b.addEventListener("click",function(){var m=d.getAttribute("data-look")!=="modern";set(m);try{localStorage.setItem(K,m?"modern":"klassisch")}catch(e){}});
-set(d.getAttribute("data-look")==="modern");document.body.appendChild(b);}
+var K="buildspace:werkstatt-look",d=document.documentElement,b=document.createElement("button"),mq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;
+b.type="button";b.className="lk-sw"+(window.TOUR?"":" lk-solo");b.setAttribute("role","switch");b.setAttribute("aria-label","Dunkles Design");b.title="Hell oder dunkel";
+b.innerHTML='<span class="lk-k" aria-hidden="true"></span><svg class="lk-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.8v2.6M12 19.6v2.6M1.8 12h2.6M19.6 12h2.6M4.8 4.8l1.8 1.8M17.4 17.4l1.8 1.8M4.8 19.2l1.8-1.8M17.4 6.6l1.8-1.8"/></g></svg><svg class="lk-moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.7.7 0 0 0-.9-.9A9.8 9.8 0 1 0 21.4 15.5a.7.7 0 0 0-.9-.9z"/></svg>';
+function look(){return d.getAttribute("data-look")||""}
+function dark(){var l=look();return l==="dunkel"||(l!=="modern"&&!!(mq&&mq.matches))}
+function sync(){var k=dark();b.setAttribute("aria-checked",String(k));var t=document.querySelector('meta[name="theme-color"]');if(t){if(!t.dataset.orig)t.dataset.orig=t.content;var l=look();t.content=l==="modern"?"#F5F7FB":l==="dunkel"?"#141a24":t.dataset.orig}}
+b.addEventListener("click",function(){var n=dark()?"modern":"dunkel";d.setAttribute("data-look",n);try{localStorage.setItem(K,n)}catch(e){}sync()});
+if(mq){if(mq.addEventListener)mq.addEventListener("change",sync);else if(mq.addListener)mq.addListener(sync)}
+sync();document.body.appendChild(b);}
 if(document.body)init();else document.addEventListener("DOMContentLoaded",init);
 })();</script>
 '''
@@ -96,6 +102,119 @@ def block_after(s, i):
             depth -= 1
             if depth == 0: return j
     return -1
+
+import colorsys
+D = 'html[data-look="dunkel"]'
+def _rgb(c):
+    c=c.strip().lower()
+    if c=='white': return (1,1,1)
+    if c=='black': return (0,0,0)
+    m=re.fullmatch(r'#([0-9a-f]{3}|[0-9a-f]{6})',c)
+    if not m: return None
+    h=m.group(1)
+    if len(h)==3: h=''.join(x*2 for x in h)
+    return tuple(int(h[i:i+2],16)/255 for i in (0,2,4))
+def _hex(r,g,b): return '#%02x%02x%02x'%tuple(round(max(0,min(1,x))*255) for x in (r,g,b))
+def _bg(c):
+    rgb=_rgb(c)
+    if not rgb: return None
+    h,l,sa=colorsys.rgb_to_hls(*rgb)
+    if l<=.72: return None
+    return _hex(*colorsys.hls_to_rgb(h,.09+(l-.72)*.35,min(sa,.45)*.6))
+def _fg(c):
+    rgb=_rgb(c)
+    if not rgb: return None
+    h,l,sa=colorsys.hls_to_rgb and colorsys.rgb_to_hls(*rgb)
+    if l>=.38: return None
+    return _hex(*colorsys.hls_to_rgb(h,.9-l*.25,sa*.7))
+def _bd(c):
+    rgb=_rgb(c)
+    if not rgb: return None
+    h,l,sa=colorsys.rgb_to_hls(*rgb)
+    if l<=.72: return None
+    return _hex(*colorsys.hls_to_rgb(h,.27,min(sa,.25)))
+COL=re.compile(r'#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b|\bwhite\b')
+def _subst(val,fn):
+    ch=[False]
+    def r(m):
+        n=fn(m.group(0))
+        if n: ch[0]=True; return n
+        return m.group(0)
+    v=COL.sub(r,val); return v if ch[0] else None
+SKIP=re.compile(r'print|\.page|ws-|sheet|a4|lk-')
+def _pref(sel):
+    out=[]
+    for x in sel.split(','):
+        x=x.strip()
+        if not x or x.startswith(':root'): continue
+        if x.startswith('html'): out.append(D+x[4:])
+        else: out.append(D+' '+x)
+    return ','.join(out)
+def _rules(css):
+    """liefert (media|None, selector, decls) ohne @media print"""
+    i=0;res=[]
+    while i<len(css):
+        j=css.find('{',i)
+        if j<0: break
+        sel=css[i:j].strip(); k=block_after(css,j)
+        if sel.startswith('@media'):
+            if 'print' not in sel:
+                for _,s2,d2 in _rules(css[j+1:k]): res.append((sel,s2,d2))
+        elif not sel.startswith('@'):
+            res.append((None,sel.split('}')[-1].strip(),css[j+1:k]))
+        i=k+1
+    return res
+def gen_dark(s):
+    css=''.join(m.group(1) for m in re.finditer(r'<style(?![^>]*look-modern)[^>]*>(.*?)</style>',s,re.S))
+    css=re.sub(r'/\*.*?\*/','',css,flags=re.S)
+    root={};darkv={};out=[]
+    rules=_rules(css)
+    for media,sel,dec in rules:
+        if sel.startswith(':root') and not media:
+            for n,v in re.findall(r'(--[\w-]+)\s*:\s*([^;]+)',dec):
+                if _rgb(v.strip()):
+                    if re.search(r'line|ln|rule|border',n) and _bd(v.strip()): root[n]=_bd(v.strip())
+                    elif _bg(v.strip()): root[n]=_bg(v.strip())
+                    elif _fg(v.strip()): darkv[n]=_fg(v.strip())
+    for media,sel,dec in rules:
+        if sel.startswith(':root') and not media:
+            continue
+        if False:
+            for n,v in re.findall(r'(--[\w-]+)\s*:\s*([^;]+)',dec):
+                if _rgb(v.strip()):
+                    if _bg(v.strip()): root[n]=_bg(v.strip())
+                    elif _fg(v.strip()): darkv[n]=_fg(v.strip())
+            continue
+        if SKIP.search(sel): continue
+        ps=_pref(sel)
+        if not ps: continue
+        nd=[]
+        for prop,val in re.findall(r'([\w-]+)\s*:\s*([^;]+)',dec):
+            prop=prop.strip().lower()
+            if prop in('background','background-color','background-image'): v=_subst(val,_bg)
+            elif prop=='color':
+                v=_subst(val,_fg)
+                m=re.fullmatch(r'\s*var\((--[\w-]+)\)\s*(!important)?\s*',val)
+                if not v and m and m.group(1) in darkv: v=darkv[m.group(1)]+(' !important' if m.group(2) else '')
+            elif prop.startswith('border') or prop=='outline': v=_subst(val,_bd)
+            else: v=None
+            if v: nd.append(f'{prop}:{v.strip()}')
+        if nd:
+            r=f'{ps}{{{";".join(nd)}}}'
+            out.append(f'{media}{{{r}}}' if media else r)
+    vars_=';'.join(f'{k}:{v}' for k,v in root.items())
+    return f'{D}:not(#_m){{{vars_};color-scheme:dark}}\n'+'\n'.join(out)
+def dark_css(s, css):
+    blocks=[]
+    for m in re.finditer(r'@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{',css):
+        j=block_after(css,m.end()-1); blocks.append(css[m.end():j])
+    vs={}
+    for b in blocks:
+        for m in re.finditer(r'([^{}]+)\{([^{}]*)\}',b):
+            if m.group(1).strip().startswith(':root'):
+                vs.update(dict((n,v.strip()) for n,v in re.findall(r'(--[\w-]+)\s*:\s*([^;]+)',m.group(2))))
+    if not vs: return gen_dark(s)
+    return f'{D}:not(#_m){{{";".join(f"{k}:{v}" for k,v in vs.items())};color-scheme:dark}}'
 
 def first_style(s):
     a = s.find('<style'); b = s.find('</style>', a); return s[a:b]
@@ -113,6 +232,9 @@ def dark_names(css):
         j = block_after(css, m.end()-1); names |= set(re.findall(r'(--[\w-]+)\s*:', css[m.end():j]))
     return names
 
+DARK_EXTRA = {
+ 'winkelwerkstatt.html': 'html[data-look="dunkel"] .top{background:#0E1522}',
+}
 PH = lambda css: '@media screen and (max-width:600px){' + css + '}'
 POS = {
  'mindmap-werkstatt.html': '.lk-sw{top:calc(max(14px,env(safe-area-inset-top)) + 60px);right:auto;left:max(14px,env(safe-area-inset-left))}',
@@ -134,11 +256,11 @@ def build_css(s, cfg, fn=''):
     for v in vmap.get('font', []): decl[v] = INTER
     decl.update(vmap.get('extra', {}))
     body = ';'.join(f'{k}:{v}' for k, v in decl.items())
-    out = '<style id="look-modern">\n/* Umschaltbares helles „Modern“-Design (Schalter oben rechts) */\n'
+    out = '<style id="look-modern">\n/* Hell (modernes Design) / Dunkel – Schalter oben rechts */\n'
     out += SW_CSS + POS.get(fn, '') + '\n@media screen{\n'
     out += f'html[data-look="modern"]:not(#_m){{{body};color-scheme:light}}\n'
     out += f'{H} body{{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}}\n'
-    out += extra.strip() + '\n}\n</style>'
+    out += extra.strip() + '\n' + dark_css(s, css) + '\n' + DARK_EXTRA.get(fn, '') + '\n}\n</style>'
     return out
 
 def process(fn):
