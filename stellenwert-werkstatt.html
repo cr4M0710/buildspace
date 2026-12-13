@@ -342,8 +342,10 @@ function uLab(us,e){ // [groß, klein]
   if(us.u[e])return [us.u[e][0],us.u[e][1]];
   const ex=uExps(us),below=ex.filter(x=>x<e),ue=below.length?below[0]:ex.filter(x=>x>e).slice(-1)[0],rel=e-ue;
   const v=rel>0?grp(String(P10(rel))):('0,'+'0'.repeat(-rel-1)+'1');
+  if(us===UNITS.geld)return [`${v} ${us.u[ue][0]}`,nm(e)]; // Geld: „10 ct“ = Zehntel (keine „Zehner-Cent“)
   return [REL[rel]||sh(e),`${v} ${us.u[ue][0]}`];
 }
+const uVal=(us,e)=>us===UNITS.geld?uLab(us,e)[0]:uLab(us,e)[1]; // Wert einer Spalte, z. B. „10 ct“
 /* Zahl N/10^S als Text (beliebig viele Nachkommastellen), Komma bei Einheit k */
 function fmtNS(N,S){let t=String(N);if(S<=0)return grp(t+'0'.repeat(-S));t=t.padStart(S+1,'0');let i=t.slice(0,-S),f=t.slice(-S).replace(/0+$/,'');return grp(i)+(f?','+f:'')}
 const inUnit=(u,k,us)=>{let t=fmtNS(u,3+k);if(us&&us.u[k]&&us.u[k][0]==='€'&&/,\d$/.test(t))t+='0';return t}; // u = Tausendstel der Grundeinheit
@@ -432,7 +434,7 @@ function svgTafel(lo,hi,c,opt){
   if(opt.dig) s+=`<line x1="${pad}" y1="${pad+HH+BH}" x2="${pad+n*W}" y2="${pad+HH+BH}" stroke="#1a1a1a" stroke-width="1"/>`;
   for(let i=0;i<n;i++){const e=hi-i,x=pad+i*W;
     if(i>0){const ac=e===(opt.ce||0)-1;s+=`<line x1="${x}" y1="${pad}" x2="${x}" y2="${pad+HH+BH+(opt.dig?26:0)}" stroke="${ac?'#d6453d':'#1a1a1a'}" stroke-width="${ac?3:1}"/>`}
-    const isU=opt.unit&&opt.unit.u[e],lb=opt.unit?(isU?uLab(opt.unit,e)[0]:uLab(opt.unit,e)[1].replace(/\u202F/g,'')):sh(e);s+=`<text x="${x+W/2}" y="${pad+17}" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="${isU||!opt.unit?900:700}" font-size="${!opt.unit||lb.length<=2?14:lb.length<=4?12:10}" fill="${isU||!opt.unit?'#1B2F4A':'#5b677a'}">${esc(lb)}</text>`;
+    const isU=opt.unit&&opt.unit.u[e],lb=opt.unit?(isU?uLab(opt.unit,e)[0]:uVal(opt.unit,e).replace(/[\u202F\u00A0]/g,' ')):sh(e);s+=`<text x="${x+W/2}" y="${pad+17}" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="${isU||!opt.unit?900:700}" font-size="${!opt.unit||lb.length<=2?14:lb.length<=4?12:10}" fill="${isU||!opt.unit?'#1B2F4A':'#5b677a'}">${esc(lb)}</text>`;
     const k=(c&&c[e])||0;if(k){const per=k<=10?2:k<=15?3:4,rows=Math.ceil(k/per),r=k<=10?5.2:4.3,gx=per===2?14:per===3?12:10,gy=Math.min(13,(BH-10)/Math.max(rows,1));
       for(let j=0;j<k;j++){const cx=x+W/2+((j%per)-(per-1)/2)*gx,cy=pad+HH+9+Math.floor(j/per)*gy;s+=`<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="#1a1a1a"/>`}}
   }
@@ -700,7 +702,7 @@ function updNum(){
     else{const d=digitsU(u);let parts=[];if(w)parts.push(grp(String(w)));for(let e=-1;e>=-dec;e--)if(d[e])parts.push(F(Cn(d[e],e),Cn(P10(-e),e)));
       const g=gcd(rz,fz.n);let red='';if(rz&&g>1)red=`${O('=')}${fracHTML(w,rz/g,fz.n/g)}<span class="muted small">(gekürzt)</span>`;
       h+=`<div class="nvb"><span class="lab">Bruch</span><div class="mid">${fmt(u,dec)} ${O('=')} ${parts.join(O('+'))}</div><div class="mid" style="margin-top:6px">${O('=')}${F(grp(String(fz.z)),grp(String(fz.n)))}${w&&rz?`${O('=')}${fracHTML(w,rz,fz.n)}`:''}${red}</div></div>`}}
-  if(TV.stw){h+=`<div class="nvb"><span class="lab">Stellenwerte</span><div class="mid">${stwHTML(c)}</div><div class="mid" style="font-size:1.05rem;margin-top:4px">${O('=')}${(()=>{const p=[];for(let e=HI;e>=LO;e--)if(c[e])p.push(`${c[e]}·${fmt(pv(e))}`);return p.join(O('+'))})()} ${O('=')} ${fmt(u,dec)}</div></div>`}
+  if(TV.stw){h+=`<div class="nvb"><span class="lab">Stellenwerte</span><div class="mid">${stwHTML(c)}</div><div class="mid" style="font-size:1.05rem;margin-top:4px">${O('=')}${(()=>{const p=[];for(let e=HI;e>=LO;e--)if(c[e])p.push(`${c[e]}\u00A0·\u00A0${fmt(pv(e))}`);return p.join(O('+'))})()} ${O('=')} ${fmt(u,dec)}</div></div>`}
   if(TV.word) h+=`<div class="nvb"><span class="lab">Zahlwort</span><div style="font-size:1.25rem;font-weight:800;overflow-wrap:anywhere">${esc(wordsU(u,dec))}</div></div>`;
   if(!TV.dec&&!TV.frac&&!TV.stw&&!TV.word) h+='<p class="muted">Wähle oben, wie die Zahl angezeigt werden soll.</p>';
   v.innerHTML=h+'</div>';
@@ -716,7 +718,7 @@ function grHTML(b,u,c,norm){
   h+=`<div class="nvb"><span class="lab">Mit mehreren Einheiten</span><div class="mid">${mixedUnits(u,us)}</div></div>`;
   if(TV.frac){const v=inUnit(u,k);const S=Math.max(0,3+k);const N=u,den=P10(S);if(S>0&&N%den){const w=Math.floor(N/den),z=N-w*den,g=gcd(z,den);
       h+=`<div class="nvb"><span class="lab">Bruch</span><div class="mid">${v} ${esc(sym)} ${O('=')} ${fracHTML(w?grp(String(w)):0,grp(String(z)),grp(String(den)))} ${esc(sym)}${g>1?` ${O('=')} ${fracHTML(w?grp(String(w)):0,z/g,den/g)} ${esc(sym)}`:''}</div></div>`}}
-  if(TV.stw) h+=`<div class="nvb"><span class="lab">Stellenwerte</span><div class="mid">${(()=>{const p=[];for(let e=HI;e>=LO;e--)if(c[e])p.push(Cn(c[e]+'\u00B7'+uLab(us,e)[0],e)+(us.u[e]?'':`<span class="muted small">(${esc(uLab(us,e)[1])})</span>`));return p.join(O('+'))})()}</div></div>`;
+  if(TV.stw) h+=`<div class="nvb"><span class="lab">Stellenwerte</span><div class="mid">${(()=>{const p=[];for(let e=HI;e>=LO;e--)if(c[e])p.push(Cn(us.u[e]?`${c[e]}\u00A0${us.u[e][0]}`:`${c[e]}\u00A0·\u00A0${uVal(us,e)}`,e));return p.join(O('+'))})()}</div></div>`;
   if(TV.word){const S=3+k;const txt=S>=0?wordsNS(u,S):words(u*P10(-S));h+=`<div class="nvb"><span class="lab">Gelesen</span><div style="font-size:1.2rem;font-weight:800;overflow-wrap:anywhere">${esc(txt)} ${esc(us.u[k][1])}</div></div>`}
   return h+'</div>';
 }
@@ -744,11 +746,11 @@ const setU=(key,ce,c)=>async b=>{const x=UNITS[key];b.unit=x;b.ce=ce;b.lo=x.lo;b
 const ceOp=(k,...h)=>async b=>{b.ce=k;b.hl=h;await b.render({flip:false})};
 const EX={
  nat:[
-  {lab:'2 354',steps:layEx(2354000,0,3,'Die Stellenwerttafel hat Spalten für Tausender (T), Hunderter (H), Zehner (Z) und Einer (E). Jede Spalte ist 10-mal so viel wert wie die Spalte rechts daneben.',`1 T ${O('=')} 10 H · 1 H ${O('=')} 10 Z · 1 Z ${O('=')} 10 E`)},
+  {lab:'2 354',steps:layEx(2354000,0,3,'Die Stellenwerttafel hat Spalten für Tausender (T), Hunderter (H), Zehner (Z) und Einer (E). Jede Spalte ist 10-mal so viel wert wie die Spalte rechts daneben.',`1 T ${O('=')} 10 H;&ensp;1 H ${O('=')} 10 Z;&ensp;1 Z ${O('=')} 10 E`)},
   {lab:'4 060',steps:layEx(4060000,0,3,'Achte auf die leeren Spalten: Sie werden zur Ziffer 0.',`leere Spalte ${O('→')} Ziffer 0`)},
   {lab:'13 205',steps:layEx(13205000,0,4,'Große Zahl: Links von den Tausendern kommen die Zehntausender (ZT).',`1 ZT ${O('=')} 10 T ${O('=')} 10 000`)}],
  dec:[
-  {lab:'3,47',steps:layEx(3470,-3,1,'Rechts vom Komma geht es weiter: Zehntel (z), Hundertstel (h), Tausendstel (t). 10 Zehntel sind 1 Einer.',`1 E ${O('=')} 10 z · 1 z ${O('=')} 10 h · 1 h ${O('=')} 10 t`)},
+  {lab:'3,47',steps:layEx(3470,-3,1,'Rechts vom Komma geht es weiter: Zehntel (z), Hundertstel (h), Tausendstel (t). 10 Zehntel sind 1 Einer.',`1 E ${O('=')} 10 z;&ensp;1 z ${O('=')} 10 h;&ensp;1 h ${O('=')} 10 t`)},
   {lab:'0,305',steps:layEx(305,-3,1,'Vor dem Komma liegt kein Plättchen: Dann steht dort eine 0.',`0 Einer ${O('→')} 0,…`)},
   {lab:'12,08',steps:layEx(12080,-3,1,'Leere Spalten mitten in der Zahl werden zur 0 – auch rechts vom Komma.',`leere Spalte ${O('→')} 0`)}],
  bund:[
@@ -783,7 +785,7 @@ const EX={
   {lab:'3,47 · 10',steps:[
    {say:'Lege 3,47.',ln:`${colored(3470)}`,op:setOp(-3,2,{0:3,'-1':4,'-2':7})},
    {say:'Mal 10: Aus jedem Plättchen werden 10 – und 10 Plättchen bündelst du zu einem Plättchen links daneben. Also rückt jedes Plättchen <b>eine Spalte nach links</b>.',ln:`${colored(3470)} ${O('·')} 10 ${O('=')} <b>${colored(34700)}</b>`,op:async b=>{await b.shift(1)}},
-   {say:'Das Komma bleibt stehen, die Ziffern wandern eine Stelle nach links.',ln:`3 E → 3 Z · 4 z → 4 E · 7 h → 7 z`,op:async()=>{}}]},
+   {say:'Das Komma bleibt stehen, die Ziffern wandern eine Stelle nach links.',ln:`3 E → 3 Z;&ensp;4 z → 4 E;&ensp;7 h → 7 z`,op:async()=>{}}]},
   {lab:'52 : 10',steps:[
    {say:'Lege 52.',ln:`${colored(52000)}`,op:setOp(-3,2,{1:5,0:2})},
    {say:'Durch 10: Jedes Plättchen rückt <b>eine Spalte nach rechts</b> – es ist nur noch ein Zehntel so viel wert.',ln:`${colored(52000)} ${O(':')} 10 ${O('=')} <b>${colored(5200)}</b>`,op:async b=>{await b.shift(-1)}}]},
@@ -822,7 +824,7 @@ const EX={
   {lab:'3,2 − 1,5',steps:[
    {say:'Lege 3,2. Davon sollen 1,5 weggenommen werden: 1 Einer und 5 Zehntel.',ln:`${colored(3200)} ${O('−')} 1,5`,op:setOp(-2,1,{0:3,'-1':2})},
    {say:'Es liegen aber nur 2 Zehntel da! Entbündle 1 Einer zu 10 Zehnteln.',ln:`${Cn('3 E',0)} ${O('+')} ${Cn('2 z',-1)} ${O('=')} ${Cn('2 E',0)} ${O('+')} ${Cn('12 z',-1)}`,op:async b=>{b.hl=[0,-1];await b.unbundle(0,{nosave:true})}},
-   {say:'Jetzt kannst du 1 Einer und 5 Zehntel wegnehmen (rot markiert).',ln:`${Cn('2 E',0)} ${O('−')} ${Cn('1 E',0)} · ${Cn('12 z',-1)} ${O('−')} ${Cn('5 z',-1)}`,op:async b=>{b.hl=[];await b.mark(0,1);await b.mark(-1,5)}},
+   {say:'Jetzt kannst du 1 Einer und 5 Zehntel wegnehmen (rot markiert).',ln:`${Cn('2 E',0)} ${O('−')} ${Cn('1 E',0)};&ensp;${Cn('12 z',-1)} ${O('−')} ${Cn('5 z',-1)}`,op:async b=>{b.hl=[];await b.mark(0,1);await b.mark(-1,5)}},
    {say:'Übrig bleiben 1 Einer und 7 Zehntel.',ln:`${colored(3200)} ${O('−')} 1,5 ${O('=')} <b>${colored(1700)}</b>`,op:async b=>{await b.rmMarked()}}]}]
 };
 let EB=null,exRun=0;
