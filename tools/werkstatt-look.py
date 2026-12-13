@@ -32,6 +32,7 @@ CFG = {
  'potenz-werkstatt.html': (A, A_EXTRA),
  'prozent-werkstatt.html': (A, A_EXTRA),
  'stellenwert-werkstatt.html': (A, A_EXTRA),
+ 'sol-zusammenleben-schule.html': (A, A_EXTRA),
  'fake-news-werkstatt.html': (dict(bg='--bg', surface='--card', ink='--ink', muted='--muted', line='--line', font=['--head','--body']), ''),
  'html-werkstatt.html': (dict(bg='--bg', surface='--surface', surface2='--sunk', ink='--ink', muted='--muted', line='--line', font=['--f-body','--f-display']), ''),
  'koerper-werkstatt.html': (dict(bg='--bg', surface='--card', ink='--ink', muted='--muted', line='--line', font=['--head','--body'], extra={'--grid':'transparent'}), ''),

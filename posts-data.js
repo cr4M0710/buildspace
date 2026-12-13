@@ -1598,4 +1598,33 @@ const posts = [
     titleEn: "Place Value Workshop",
     excerptEn: "An interactive place value chart from millions to thousandths: drag counters, bundle groups of ten to the left as a carry and unbundle them again, multiply and divide by 10 – the number appears as a decimal, fraction, place values or in words. With step-by-step examples, practice on three levels with visual hints and printable worksheets with answer sheets."
    },
+   {
+    title: "SOL-Lernpfad: Zusammenleben in der Schule",
+    excerpt: "Selbstorganisiert lernen in GL Jahrgang 5: Lernlandkarte mit Fortschritt, Merkkästen und Beispiele Schritt für Schritt, Übungen in Basis, Profi und Experte mit Rückmeldung, Checkpoints, Werkzeuge (Ich-Botschaft, Anliegen-Zettel, Wahl-Auszählung), Arbeitsblatt-Generator und Spickzettel – zu Regeln, Konflikten, Klassenrat, Klassensprecherwahl, Mitbestimmung und Kinderrechten.",
+    date: "2026-12-13",
+    category: "schule",
+    subcategory: "gesellschaftslehre",
+    url: "sol-zusammenleben-schule.html",
+    emoji: "🧭",
+    tags: ["tool", "politik", "einzelarbeit", "partnerarbeit", "vertretung", "jg5", "jg6"],
+    curriculum: "gesellschaftslehre:j5-schule",
+    titleEn: "Self-Directed Learning Path: Living Together at School",
+    excerptEn: "Self-directed learning for social studies in year 5: a learning map with progress, key facts and step-by-step examples, practice on three levels with feedback, checkpoints, tools (I-messages, class council requests, vote counting), a worksheet generator and a cheat sheet – on rules, conflicts, the class council, class representative elections, participation and children's rights."
+   },
+   {
+    title: "Unterrichtseinheit Zusammenleben in der Schule 5",
+    excerpt: "Komplette SOL-Einheit für GL Jahrgang 5 (1. Zeitfenster, Politik & Wirtschaft) übersichtlich gebündelt: Verlaufsplan (Word), Begleit- und Lösungspräsentation, Standortbestimmung, Lernlandkarte mit Kompetenzraster, sieben Lernjobs in drei Niveaus mit Lösungen, Stationsarbeit, Checkliste, Übungsblatt, Spickzettel, 1. GL-Arbeit mit Erwartungshorizont und digitaler SOL-Lernpfad – einzeln oder als Gesamtpaket.",
+    date: "2026-12-13",
+    category: "schule",
+    subcategory: "gesellschaftslehre",
+    folder: "unterrichtsmaterialien",
+    gate: "material",
+    url: "ue-zusammenleben-schule-5.html",
+    emoji: "🗂️",
+    tags: ["politik", "jg5"],
+    curriculum: "gesellschaftslehre:j5-schule",
+    related: ["sol-zusammenleben-schule.html"],
+    titleEn: "Teaching Unit: Living Together at School (Year 5)",
+    excerptEn: "A complete self-directed unit for social studies in year 5, neatly bundled: lesson plan (Word), companion and solution slides, a diagnostic test, a learning map with competency grid, seven learning tasks on three levels with answer sheets, learning stations, checklist, practice sheet, cheat sheet, the first class test with marking guide and the digital learning path – individually or as a full package."
+   },
 ];
