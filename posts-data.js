@@ -1677,4 +1677,17 @@ const posts = [
     titleEn: "Join-In Works",
     excerptEn: "Get the whole class involved: a show-of-hands poll with a live chart, a word cloud from called-out terms, a buzzer for up to six teams (keys or taps), a team score race with award ceremony and printable QR codes for links, text, guest Wi-Fi and e-mail."
    },
+   {
+    title: "Klassenbuch-Werk",
+    excerpt: "Notenschlüssel mit Sofort-Nachschlagen, Tendenzen, eigenem Schlüssel und druckbarem Notenspiegel (Schnitt, Verteilung), Hausaufgaben-Check per Antippen mit Warnung bei häufigem Fehlen, Mitarbeit pro Stunde mit Notizen und CSV-Export sowie Namensschilder als Tischaufsteller oder Kärtchen – alles nur lokal auf dem Gerät.",
+    date: "2026-12-16",
+    category: "schule",
+    subcategory: "faecheruebergreifend",
+    url: "klassenbuch-werk.html",
+    emoji: "📒",
+    tags: ["tool", "organisation"],
+    related: ["praesentations-bewertung.html", "sitzplan-studio.html"],
+    titleEn: "Class Register Works",
+    excerptEn: "A grading key with instant lookup, +/− grades, custom thresholds and a printable grade distribution (average, chart), a tap-through homework check that flags frequent misses, participation notes per lesson with CSV export and name tags as folded table cards or labels – all stored locally on the device."
+   },
 ];
