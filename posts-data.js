@@ -1627,4 +1627,16 @@ const posts = [
     titleEn: "Teaching Unit: Living Together at School (Year 5)",
     excerptEn: "A complete self-directed unit for social studies in year 5, neatly bundled: lesson plan (Word), companion and solution slides, a diagnostic test, a learning map with competency grid, seven learning tasks on three levels with answer sheets, learning stations, checklist, practice sheet, cheat sheet, the first class test with marking guide and the digital learning path – individually or as a full package."
    },
+   {
+    title: "Präsentationsbewertung",
+    excerpt: "Präsentationen kriteriengeleitet bewerten: ein Bogen pro Klasse und Thema, für jede Person einzeln gespeichert – mit Vorlagen didaktisch sinnvoller Kriterien, eigenen Kriterien, Punkten je Kriterium, automatischer Note mit Anpassung und Begründung, Timer mit Zielzeit, Textbausteinen, Übersicht mit Notenspiegel und sauberer PDF-Rückmeldung mit Unterschriftsfeld für Erziehungsberechtigte.",
+    date: "2026-12-16",
+    category: "schule",
+    subcategory: "faecheruebergreifend",
+    url: "praesentations-bewertung.html",
+    emoji: "🎤",
+    tags: ["tool", "organisation"],
+    titleEn: "Presentation Assessment",
+    excerptEn: "Assess student presentations against clear criteria: one sheet per class and topic, saved for each student – with ready-made criteria templates, custom criteria, points per criterion, an automatic grade you can adjust with a reason, a timer with target time, text snippets, a class overview with grade distribution and a clean PDF feedback sheet with a parent signature field."
+   },
 ];
