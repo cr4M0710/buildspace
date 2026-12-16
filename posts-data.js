@@ -1664,4 +1664,17 @@ const posts = [
     titleEn: "Draw Works",
     excerptEn: "Random picks with your own class list: a wheel of names (drawn names drop out), groups with “keep apart” wishes and drag-to-move, a random order to reveal, dice, coin and lottery drum with frequencies, a question die and four corners for quiz or opinion questions."
    },
+   {
+    title: "Mitmach-Werk",
+    excerpt: "Die Klasse beteiligen: Umfrage per Handzeichen mit live wachsendem Diagramm, Wortwolke aus zugerufenen Begriffen, Buzzer für bis zu sechs Teams (Tasten oder Tippen), Punktestand als Balkenrennen mit Siegerehrung und QR-Codes für Links, Texte, Gäste-WLAN und E-Mail zum Drucken.",
+    date: "2026-12-16",
+    category: "schule",
+    subcategory: "faecheruebergreifend",
+    url: "mitmach-werk.html",
+    emoji: "🙋",
+    tags: ["tool", "organisation", "klassenquiz"],
+    related: ["los-werk.html", "millionenquiz.html"],
+    titleEn: "Join-In Works",
+    excerptEn: "Get the whole class involved: a show-of-hands poll with a live chart, a word cloud from called-out terms, a buzzer for up to six teams (keys or taps), a team score race with award ceremony and printable QR codes for links, text, guest Wi-Fi and e-mail."
+   },
 ];
