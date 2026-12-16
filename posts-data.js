@@ -1639,4 +1639,16 @@ const posts = [
     titleEn: "Presentation Assessment",
     excerptEn: "Assess student presentations against clear criteria: one sheet per class and topic, saved for each student – with ready-made criteria templates, custom criteria, points per criterion, an automatic grade you can adjust with a reason, a timer with target time, text snippets, a class overview with grade distribution and a clean PDF feedback sheet with a parent signature field."
    },
+   {
+    title: "Klassen-Cockpit",
+    excerpt: "Sieben Helfer für die Stunde am Beamer: Timer mit Gong, Stoppuhr mit Messreihe und Mittelwert, Countdown bis zum nächsten Termin, Lärmampel mit Sternen für ruhige Minuten, Arbeitsauftrag-Folie (Was, mit wem, wie laut, wie lange), Bewegungspause und Kugellager mit Klassenliste.",
+    date: "2026-12-16",
+    category: "schule",
+    subcategory: "faecheruebergreifend",
+    url: "klassen-cockpit.html",
+    emoji: "⏱️",
+    tags: ["tool", "organisation"],
+    titleEn: "Class Cockpit",
+    excerptEn: "Seven classroom helpers for the projector: timer with gong, stopwatch with measurement table and mean, countdown to the next event, noise traffic light with stars for quiet minutes, task slide (what, with whom, how loud, how long), movement break and inside-outside circle with your class list."
+   },
 ];
