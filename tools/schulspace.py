@@ -57,6 +57,9 @@ def convert(name, patch):
         s = re.sub(r'<script[^>]*src="' + re.escape(js) + r'"[^>]*>\s*</script>', lambda m: '<script>\n' + code + '\n</script>', s)
     # 6) relative Links auf buildspace
     s = re.sub(r'href="([a-z0-9-]+\.html)"', lambda m: 'href="' + SITE + m.group(1) + '" target="_blank" rel="noopener"', s)
+    # 6b) Spickzettel-Bilder (in JS zusammengesetzte Pfade) von buildspace laden
+    for q in ('`', "'", '"'):
+        s = s.replace(q + 'assets/spickzettel/', q + SITE + 'assets/spickzettel/')
     # 7) dateispezifische Anpassungen
     if patch:
         for a, b in patch.get('replace', []):
@@ -69,7 +72,7 @@ def convert(name, patch):
         if js:
             s = s.replace('</body>', '<script>/* Schulspace */\n' + js + '\n</script>\n</body>', 1)
     # Prüfen: keine lokalen Abhängigkeiten mehr, kein PeerJS-Tag
-    left = re.findall(r'(?:src|href)="(?!https?:|data:|#|mailto:|javascript:)([^"]+\.(?:js|css|png|ico|html))"', s)
+    left = re.findall(r'(?:src|href)="(?!https?:|data:|#|mailto:|javascript:|\$\{|\'\+)([^"]+\.(?:js|css|png|ico|html))"', s)
     assert not left, (name, left)
     assert not re.search(r'<script[^>]*src="[^"]*peerjs', s), name
     os.makedirs(OUT, exist_ok=True)
