@@ -1651,4 +1651,17 @@ const posts = [
     titleEn: "Class Cockpit",
     excerptEn: "Seven classroom helpers for the projector: timer with gong, stopwatch with measurement table and mean, countdown to the next event, noise traffic light with stars for quiet minutes, task slide (what, with whom, how loud, how long), movement break and inside-outside circle with your class list."
    },
+   {
+    title: "Los-Werk",
+    excerpt: "Auslosen mit der eigenen Klassenliste: Glücksrad (Gezogene fallen raus), Gruppen bilden mit „nicht zusammen“-Wünschen und Umsetzen per Finger, zufällige Reihenfolge zum Aufdecken, Würfel, Münze und Lostrommel mit Häufigkeiten, Fragewürfel und Vier Ecken für Quiz- und Meinungsfragen.",
+    date: "2026-12-16",
+    category: "schule",
+    subcategory: "faecheruebergreifend",
+    url: "los-werk.html",
+    emoji: "🎡",
+    tags: ["tool", "organisation"],
+    related: ["klassen-cockpit.html", "sitzplan-studio.html"],
+    titleEn: "Draw Works",
+    excerptEn: "Random picks with your own class list: a wheel of names (drawn names drop out), groups with “keep apart” wishes and drag-to-move, a random order to reveal, dice, coin and lottery drum with frequencies, a question die and four corners for quiz or opinion questions."
+   },
 ];
