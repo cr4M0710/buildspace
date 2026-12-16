@@ -1690,4 +1690,17 @@ const posts = [
     titleEn: "Class Register Works",
     excerptEn: "A grading key with instant lookup, +/− grades, custom thresholds and a printable grade distribution (average, chart), a tap-through homework check that flags frequent misses, participation notes per lesson with CSV export and name tags as folded table cards or labels – all stored locally on the device."
    },
+   {
+    title: "Druck-Werk",
+    excerpt: "Druckfertige A4-Blätter: Exit-Tickets (3-2-1, vier Smileys, Schlussaufgabe, Ampel oder eigene Fragen), Begriffs- und Zahlen-Bingo mit individuell gemischten Karten und Ziehen am Beamer, Kennenlern-Bingo mit Regeln und Timer sowie Stadt-Land-Fluss mit MINT-, Mathe-, AL- und GL-Spalten, Buchstaben-Ziehung und Spielbogen.",
+    date: "2026-12-16",
+    category: "schule",
+    subcategory: "faecheruebergreifend",
+    url: "druck-werk.html",
+    emoji: "🖨️",
+    tags: ["tool", "organisation", "raetsel"],
+    related: ["blattwerk.html", "lernwerk.html"],
+    titleEn: "Print Works",
+    excerptEn: "Print-ready A4 sheets: exit tickets (3-2-1, four smileys, final task, traffic light or your own questions), term and number bingo with individually shuffled cards and a projector draw mode, get-to-know-you bingo with rules and timer, and Scattergories with STEM, maths, work-studies and social-studies columns, letter draw and score sheet."
+   },
 ];
