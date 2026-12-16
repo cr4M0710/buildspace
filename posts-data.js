@@ -1703,4 +1703,17 @@ const posts = [
     titleEn: "Print Works",
     excerptEn: "Print-ready A4 sheets: exit tickets (3-2-1, four smileys, final task, traffic light or your own questions), term and number bingo with individually shuffled cards and a projector draw mode, get-to-know-you bingo with rules and timer, and Scattergories with STEM, maths, work-studies and social-studies columns, letter draw and score sheet."
    },
+   {
+    title: "Spielerunde",
+    excerpt: "Vier Klassenspiele zum Wiederholen und Auflockern: Begriffe erklären mit verbotenen Wörtern (Mathe, Arbeitslehre, Alltag oder eigene Karten), Zwei Wahrheiten und eine Lüge – auch mit fertigen Fach-Aussagen –, Activity mit Zeichnen, Erklären und Pantomime sowie Wort-Raten mit Luftballons statt Galgen.",
+    date: "2026-12-16",
+    category: "schule",
+    subcategory: "faecheruebergreifend",
+    url: "spielerunde.html",
+    emoji: "🎲",
+    tags: ["spiel", "raetsel", "gruppenarbeit", "klassenquiz", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
+    related: ["kritzelei.html", "lernwerk.html", "mitmach-werk.html"],
+    titleEn: "Game Round",
+    excerptEn: "Four whole-class games for review and fun: explain the word without the taboo words (maths, work studies, everyday or your own cards), two truths and a lie – also with ready-made subject statements –, charades with drawing, explaining and miming, and a word-guessing game with balloons instead of the gallows."
+   },
 ];
