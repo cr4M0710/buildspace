@@ -146,6 +146,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .editbar p{margin:0;flex:1 1 220px;font-size:14px}
 .mgrid.editing .mcard .front{border-style:dashed;border-color:var(--accent)}
 .mcard .rl{position:absolute;left:6px;top:5px;font:600 11px Lexend,sans-serif;color:#53647E}
+.offbox{margin:6px 0 4px;padding:10px 14px;border-radius:12px;background:var(--accent-soft)}
+.offbox .hint{margin:0 0 8px}
+.offrow{display:flex;align-items:center;gap:10px;margin-top:6px}
+.offrow span{flex:1;font-size:15px}
+.offrow .btn{min-width:48px;font-size:20px}
+.offrow b{min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
 .pedit{margin:10px 0 0;padding:10px 14px;border-radius:12px;border:2px dashed var(--accent);font-size:14px}
 #printArea [data-ed]{cursor:pointer}
 #printArea [data-ed]:hover{outline:3px solid #F5B301;outline-offset:-3px}
@@ -450,6 +456,11 @@ h3.sub:first-of-type{margin-top:6px}
         <h3 class="sub">Extras</h3>
         <label class="check"><input type="checkbox" id="pSol"> Lösungsblatt anhängen</label>
         <label class="check" id="pBacksL"><input type="checkbox" id="pBacks"> Rückseiten für die Karten (beidseitig drucken)</label>
+        <div class="offbox" id="offBox" hidden>
+          <p class="hint">Liegen Vorder- und Rückseite nach dem Druck nicht genau aufeinander? Verschiebe die Rückseite um so viele Millimeter, wie sie danebenliegt.</p>
+          <div class="offrow"><span>Rückseite nach unten</span><button type="button" class="btn small" data-off="y:-1" aria-label="einen Millimeter nach oben">−</button><b id="offY">0 mm</b><button type="button" class="btn small" data-off="y:1" aria-label="einen Millimeter nach unten">+</button></div>
+          <div class="offrow"><span>Rückseite nach rechts</span><button type="button" class="btn small" data-off="x:-1" aria-label="einen Millimeter nach links">−</button><b id="offX">0 mm</b><button type="button" class="btn small" data-off="x:1" aria-label="einen Millimeter nach rechts">+</button></div>
+        </div>
       </div>
       <div class="actions" data-for="print">
         <button type="button" class="btn primary big" id="pPrint">Drucken oder als PDF sichern</button>
@@ -842,7 +853,7 @@ const COUNTS = [6, 8, 10, 12, 16];
 const KEY = 'bruchspiel-v1';
 
 const S = {tab:'play', mode:'domino', reps:['bruch','dez','pct'], level:1, over:'off', count:8, players:2, names:['', '', '', ''], custom:[], pool:'level'};
-const P = {shape:'line', count:12, sol:true, backs:false, data:null};
+const P = {shape:'line', count:12, sol:true, backs:false, backOff:0, backOffX:0, data:null};
 const OVER_OPTS = [
   {id:'off', label:'Nein', ex:null},
   {id:'mixed', label:'Gemischte Zahl', ex:{t:'bruch', whole:1, n:3, d:4}},
@@ -877,10 +888,12 @@ try {
       if (q.shape === 'line' || q.shape === 'ring') P.shape = q.shape;
       if (P_COUNTS[S.mode].includes(q.count)) P.count = q.count;
       P.sol = q.sol !== false; P.backs = !!q.backs;
+      if (Number.isFinite(q.backOff)) P.backOff = Math.max(-15, Math.min(15, Math.round(q.backOff)));
+      if (Number.isFinite(q.backOffX)) P.backOffX = Math.max(-15, Math.min(15, Math.round(q.backOffX)));
     }
   }
 } catch (e) {}
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, S, {print:{shape:P.shape, count:P.count, sol:P.sol, backs:P.backs}}))); } catch (e) {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, S, {print:{shape:P.shape, count:P.count, sol:P.sol, backs:P.backs, backOff:P.backOff, backOffX:P.backOffX}}))); } catch (e) {} };
 
 const pname = i => (S.names[i] || '').trim() || 'Spieler ' + (i + 1);
 function say(html, kind){ const m = $('#msg'); m.className = 'msg' + (kind ? ' ' + kind : ''); m.innerHTML = html; }
@@ -1368,11 +1381,12 @@ const pHalf = (h, cls = 'ph', ed = '') => h.special
   : `<span class="${cls}"${ed ? ' data-ed="' + ed + '" title="Tippen: Darstellung ändern"' : ''}>${pFace(h.face)}</span>`;
 function pageHTML(o){
   const meta = o.meta.map(m => `<span>${m}</span>`).join('');
-  return `<section class="ppage">
-    <header class="phd${o.sol ? ' sol' : ''}"><div style="position:relative;z-index:1"><div class="pkick">${o.sol ? 'Lösung · ' : ''}Mathematik · Bruch, Dezimalzahl, Prozent</div><h1>${o.title}</h1><div class="pmeta">${meta}</div></div>${o.sol || o.noname ? '' : '<div class="pname"><div>Name <i></i></div><div>Klasse <i></i></div></div>'}</header>
-    ${o.task ? `<div class="ptask"><span class="pnum">${o.icon || '✂'}</span><span>${o.task}</span></div>` : '<div style="height:4mm"></div>'}
+  const ghost = o.ghost ? ' style="visibility:hidden"' : '';
+  return `<section class="ppage${o.ghost ? ' pback' : ''}">
+    <header class="phd${o.sol ? ' sol' : ''}"${ghost}><div style="position:relative;z-index:1"><div class="pkick">${o.sol ? 'Lösung · ' : ''}Mathematik · Bruch, Dezimalzahl, Prozent</div><h1>${o.title}</h1><div class="pmeta">${meta}</div></div>${o.sol || o.noname ? '' : '<div class="pname"><div>Name <i></i></div><div>Klasse <i></i></div></div>'}</header>
+    ${o.task ? `<div class="ptask"${ghost}><span class="pnum">${o.icon || '✂'}</span><span>${o.task}</span></div>` : '<div style="height:4mm"></div>'}
     <div class="pbody">${o.body}</div>
-    <footer class="pfoot"><span><b>buildspace</b> · Bruch-Domino &amp; Bruch-Memory</span><span>Seite ${o.page} von ${o.pages}</span></footer>
+    <footer class="pfoot"><span>${o.ghost ? `<b>Rückseite zu Seite ${o.backOf}</b> · beidseitig drucken, an der langen Kante wenden` : '<b>buildspace</b> · Bruch-Domino &amp; Bruch-Memory'}</span><span>Seite ${o.page} von ${o.pages}</span></footer>
   </section>`;
 }
 const chunk = (a, n) => { const r = []; for (let i = 0; i < a.length; i += n) r.push(a.slice(i, i + n)); return r; };
@@ -1454,7 +1468,11 @@ function renderPrintPages(){
         /* Rückseiten: zeilenweise gespiegelt, damit sie beim beidseitigen Druck (lange Kante) passen */
         const rows = chunk(list, 4).map(r => { const pad = Array(4 - r.length).fill(null); return pad.concat(r.slice().reverse()); });
         const cells = [].concat(...rows).map(c => c ? '<div><span class="pmb"><i>½</i></span></div>' : '<div style="border-color:transparent"></div>');
-        pages.push({title:'Bruch-Memory', meta:['Rückseiten'], noname:true, task:'Diese Seite auf die Rückseite der Karten drucken (beidseitig, an der langen Kante wenden).', icon:'↺', body:'<div class="pgrid mem">' + cells.join('') + '</div>'});
+        /* gleicher Seitenaufbau wie die Vorderseite (Kopf nur unsichtbar), damit das Raster exakt deckungsgleich liegt;
+           P.backOff/P.backOffX verschieben die Rückseite für Drucker mit Versatz beim beidseitigen Druck */
+        const front = pages.length;
+        pages.push({title:'Bruch-Memory', meta, task, ghost:true, backOf:front,
+          body:`<div class="pgrid mem" style="transform:translate(${P.backOffX}mm,${P.backOff}mm)">` + cells.join('') + '</div>'});
       }
     });
     if (P.sol){
@@ -1480,6 +1498,9 @@ function renderPrint(regen){
   $('#pShapeSec').hidden = S.mode !== 'domino';
   $('#pBacksL').hidden = S.mode !== 'memory';
   $('#pSol').checked = P.sol; $('#pBacks').checked = P.backs;
+  $('#offBox').hidden = S.mode !== 'memory' || !P.backs;
+  const mm = n => (n > 0 ? '+' : '') + n + ' mm';
+  $('#offY').textContent = mm(P.backOff); $('#offX').textContent = mm(P.backOffX);
   const max = poolSize(S), list = P_COUNTS[S.mode], ok = list.filter(c => needVals(c) <= max);
   if (!ok.includes(P.count)) P.count = ok.length ? (ok.includes(12) ? 12 : ok[ok.length - 1]) : list[0];
   const dom = S.mode === 'domino';
@@ -1498,6 +1519,10 @@ function renderPrint(regen){
 }
 $('#screen-setup').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t || t.disabled) return;
+  if (t.dataset.off){
+    const [ax, d] = t.dataset.off.split(':'), k = ax === 'y' ? 'backOff' : 'backOffX';
+    P[k] = Math.max(-15, Math.min(15, P[k] + +d)); renderPrint(false); return;
+  }
   if (t.dataset.shape){ P.shape = t.dataset.shape; renderPrint(true); }
   else if (t.dataset.pc){ P.count = +t.dataset.pc; renderPrint(true); }
 });
