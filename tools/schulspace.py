@@ -5,7 +5,7 @@ Aufruf:  OUT=/pfad/zum/ziel python3 tools/schulspace.py kritzelei.html spielesal
 Die Dateien im Repo bleiben unverändert; neue Online-Spiele brauchen ggf. einen Eintrag in PATCHES.
 
 Schulspace kann nur eine einzelne HTML-Datei aufnehmen und entfernt PeerJS.
-Deshalb: lokale Schriften und tour.js/cursor.js einbetten, protect.js und
+Deshalb: lokale Schriften und tour.js/cursor.js/knopf.js einbetten, protect.js und
 Icon-Links entfernen, relative Links absolut machen, PeerJS entfernen und
 Online-Modi ausblenden (je Datei unten in PATCHES).
 """
@@ -51,8 +51,8 @@ def convert(name, patch):
     s = re.sub(r'[ \t]*<meta[^>]*(?:property|name)="(?:og|twitter):[^"]*"[^>]*>[ \t]*\n?', '', s)
     # 4) protect.js (Login/Freigabe von buildspace) entfällt
     s = re.sub(r'[ \t]*<script[^>]*src="protect\.js"[^>]*>\s*</script>[ \t]*\n?', '', s)
-    # 5) tour.js / cursor.js einbetten
-    for js in ('tour.js', 'cursor.js'):
+    # 5) tour.js / cursor.js / knopf.js einbetten
+    for js in ('tour.js', 'cursor.js', 'knopf.js'):
         code = re.sub(r'^/\*.*?\*/\s*', '', read(js), count=1, flags=re.S).replace('</script', '<\\/script')
         s = re.sub(r'<script[^>]*src="' + re.escape(js) + r'"[^>]*>\s*</script>', lambda m: '<script>\n' + code + '\n</script>', s)
     # 6) relative Links auf buildspace

@@ -20,8 +20,9 @@ Reines HTML/CSS/JS, **kein Framework, kein Build-Schritt**. Was im Repo liegt, i
 Wenn Marc „stell das auf buildspace“, „neues Tool“ o. Ä. schreibt, immer alles erledigen:
 
 1. **HTML-Datei anlegen** im Root, Dateiname = kurzer Slug, Kleinbuchstaben, Bindestriche, keine Umlaute (`bruch-memory.html`).
-2. **Freigabe-Schutz einbauen**: vor `</body>` der neuen Seite `<script defer data-category="schule" src="protect.js"></script>` einfügen (`data-category` = `category` des Eintrags). Nur so gilt die zeitlich begrenzte Freigabe für Lernende („Für Lernende freigeben“, Kursmappe) auch auf der Tool-Seite und läuft automatisch ab. Externe Links sind davon ausgenommen. Trägt der Eintrag das Tag `vertretung`, den Dateinamen zusätzlich in `VERTRETUNG_FILES` in `protect.js` eintragen. Ist es ein Mehrspieler-Spiel (PeerJS), den Dateinamen zusätzlich in `MULTIPLAYER_FILES` eintragen – dort erscheint statt Login der Ein-Klick „Mitspielen“ (gilt nur für diese Seite und diesen Tab).
-3. **Anleitung einbauen** (Schul-Tools): vor dem `protect.js`-Tag eine kurze Einführung mit 4–7 Schritten ergänzen, die die wichtigsten Bereiche markiert:
+2. **Button-Muster**: im `<head>` `<script src="knopf.js"></script>` einbinden und Buttons mit `data-knopf`/`data-knopf-warum` markieren (siehe „Button-Muster“).
+3. **Freigabe-Schutz einbauen**: vor `</body>` der neuen Seite `<script defer data-category="schule" src="protect.js"></script>` einfügen (`data-category` = `category` des Eintrags). Nur so gilt die zeitlich begrenzte Freigabe für Lernende („Für Lernende freigeben“, Kursmappe) auch auf der Tool-Seite und läuft automatisch ab. Externe Links sind davon ausgenommen. Trägt der Eintrag das Tag `vertretung`, den Dateinamen zusätzlich in `VERTRETUNG_FILES` in `protect.js` eintragen. Ist es ein Mehrspieler-Spiel (PeerJS), den Dateinamen zusätzlich in `MULTIPLAYER_FILES` eintragen – dort erscheint statt Login der Ein-Klick „Mitspielen“ (gilt nur für diese Seite und diesen Tab).
+4. **Anleitung einbauen** (Schul-Tools): vor dem `protect.js`-Tag eine kurze Einführung mit 4–7 Schritten ergänzen, die die wichtigsten Bereiche markiert:
    ```html
    <script>window.TOUR = { steps: [
      { title: "Willkommen", text: "<p>Was das Tool macht.</p>" },
@@ -31,7 +32,7 @@ Wenn Marc „stell das auf buildspace“, „neues Tool“ o. Ä. schreibt, imme
    <script defer src="tour.js"></script>
    ```
    `tour.js` startet beim ersten Besuch automatisch (einmal pro Gerät), lässt sich überspringen und hängt oben rechts einen „?“-Knopf an. Felder und Optionen (`has`, `click`, `pos`, `btnStyle`, `button`) stehen oben in `tour.js`. Selektoren müssen auf dem Startbildschirm sichtbar sein, sonst erscheint der Schritt mittig.
-4. **Eintrag in `posts-data.js` ergänzen** – ans **Ende** des Arrays anhängen, im selben Format wie die bestehenden Einträge (3 Leerzeichen Einrückung, doppelte Anführungszeichen, Komma nach jedem Objekt).
+5. **Eintrag in `posts-data.js` ergänzen** – ans **Ende** des Arrays anhängen, im selben Format wie die bestehenden Einträge (3 Leerzeichen Einrückung, doppelte Anführungszeichen, Komma nach jedem Objekt).
 
 ### Felder eines Eintrags
 
@@ -78,6 +79,16 @@ Zuordnung (Punkte, siehe `score` in `verwandt.js`): gemeinsame Thema-Tags, gleic
 
 **Bei jedem neuen Tool:** nichts extra einbauen – es reicht ein sauberer Eintrag in `posts-data.js` mit **Thema-Tags, Jahrgängen und ggf. `curriculum`**, dann erscheint das Tool automatisch in allen passenden Tools und umgekehrt. Danach kurz prüfen, ob die Liste stimmt (z. B. im Browser `BuildspaceVerwandt.list()` auf der neuen Seite); fehlt eine sinnvolle Verbindung, `related` ergänzen. Abschalten für eine Seite: `data-verwandt="0"` am `protect.js`-Tag (eigener Knopf dann mit `BuildspaceVerwandt.open()`).
 
+## Button-Muster (`knopf.js`)
+
+Jede Seite lädt im `<head>` (nicht `defer`) `<script src="knopf.js"></script>` (Unterordner: `../knopf.js`). Das Skript gibt Buttons die vereinbarten Muster – **nur dort, wo sie dem Nutzer wirklich helfen**: Ladekreis → Haken (dauernde Aktionen wie Cloud-Speichern, Export), Halten zum Bestätigen (Unumkehrbares; ersetzt die Ja/Nein-Abfrage), Wischen zum Bestätigen (Geld/Strafen buchen), Wackeln bei Fehler (falsche Antwort, falscher Code), Herz-Pop (Favorit), Wächst in den nächsten Screen (View Transitions), „Kopiert“ mit Haken, gesperrter Button sagt beim Antippen, was fehlt, federnder Schalter. Animationen max. ca. 0,5 s mit Federkurve, „Bewegung reduzieren“ wird beachtet, Tippflächen werden auf 44 × 44 pt erweitert. **Keine Haptik, kein Liquid Glass** (bewusst so entschieden).
+
+**Bei jedem neuen Tool:** `knopf.js` einbinden und passende Buttons markieren:
+- `data-knopf="laden"` · `"halten"` · `"wischen"` · `"pruefen"` · `"herz"` · `"wachsen"` · `"schalter"` · `"kein"` (abschalten)
+- Gesperrte Buttons: `data-knopf-warum="Wähle zuerst ein Thema."` – der Button bleibt antippbar und zeigt den Text.
+- Automatisch erkannt (nichts zu tun): Kopieren (sobald die Seite etwas in die Zwischenablage legt), Buttons „Prüfen“/„Antwort abgeben“/„Beitreten“, `data-fav`, Hell/Dunkel (`#themeBtn`, `#theme-btn`) und Ton-Knöpfe, Checkbox-Schalter (`.switch`, `.toggle` …).
+- Bestehende Seiten: Zuordnungen stehen in `REGELN` in `knopf.js` (Datei → Selektor → Muster). Bei „halten“ wird ein `confirm()` oder ein eigenes Ja/Nein-Fenster der Seite automatisch bestätigt; Seiten, die „Nochmal tippen“ verlangen, bekommen `{ taps: 2 }`.
+
 ## Programme zum Herunterladen (`#/programme`)
 
 Eigener Menüpunkt „Programme“ für Programme, die auf dem Computer laufen (nicht im Browser), z. B. Heft2PDF für den Mac. Diese stehen **nicht** in `posts-data.js`, sondern in der Liste `PROGRAMS` in `app.js` (Felder siehe Heft2PDF-Eintrag, jeweils mit `…En`-Übersetzung). Dateien: ZIP und Anleitung (PDF) in `downloads/` (Kleinbuchstaben, z. B. `heft2pdf-mac.zip`), Symbol und Vorschaubild in `assets/programme/`. Bei einer neuen Programmversion ZIP/PDF ersetzen und `version` sowie die Dateigrößen in `PROGRAMS` anpassen. Zum Teilen hat jedes Programm eine eigene Seite `programme/<id>.html` mit Vorschau-Tags (og:image `assets/og/<id>.jpg`, 1200×630), die Besucher per JS nach `#/programme/<id>` weiterleitet; der „Teilen“-Knopf der Karte nutzt sie (`share` in `PROGRAMS`).
@@ -108,7 +119,7 @@ Neue Tags, Kategorien oder Übersetzungen brauchen ggf. Änderungen in `app.js` 
 
 ## Schulspace-Fassungen
 
-Schulspace nimmt nur eine einzelne HTML-Datei auf und entfernt PeerJS. `python3 tools/schulspace.py <datei.html> …` (Ziel per `OUT=…`) baut daraus eine Schulspace-Fassung: Schriften, `tour.js` und `cursor.js` eingebettet, `protect.js` entfernt, PeerJS entfernt und Online-Modi ausgeblendet (dateispezifisch in `PATCHES`). Die Dateien im Repo bleiben unverändert. Die Fassungen werden nicht ins Repo gelegt, sondern Marc als Datei gegeben.
+Schulspace nimmt nur eine einzelne HTML-Datei auf und entfernt PeerJS. `python3 tools/schulspace.py <datei.html> …` (Ziel per `OUT=…`) baut daraus eine Schulspace-Fassung: Schriften, `tour.js`, `cursor.js` und `knopf.js` eingebettet, `protect.js` entfernt, PeerJS entfernt und Online-Modi ausgeblendet (dateispezifisch in `PATCHES`). Die Dateien im Repo bleiben unverändert. Die Fassungen werden nicht ins Repo gelegt, sondern Marc als Datei gegeben.
 
 ## Vorübergehend deaktiviert
 
