@@ -89,6 +89,13 @@ Jede Seite lädt im `<head>` (nicht `defer`) `<script src="knopf.js"></script>` 
 - Automatisch erkannt (nichts zu tun): Kopieren (sobald die Seite etwas in die Zwischenablage legt), Buttons „Prüfen“/„Antwort abgeben“/„Beitreten“, `data-fav`, Hell/Dunkel (`#themeBtn`, `#theme-btn`) und Ton-Knöpfe, Checkbox-Schalter (`.switch`, `.toggle` …).
 - Bestehende Seiten: Zuordnungen stehen in `REGELN` in `knopf.js` (Datei → Selektor → Muster). Bei „halten“ wird ein `confirm()` oder ein eigenes Ja/Nein-Fenster der Seite automatisch bestätigt; Seiten, die „Nochmal tippen“ verlangen, bekommen `{ taps: 2 }`.
 
+## Gemeinsamer Look für Grafiken (`szene.js` 3D, `stil.js` 2D)
+
+Damit Spiele und Tools nicht aus einzelnen flachen Teilen bestehen, gibt es zwei gemeinsame Stil-Dateien (wie `knopf.js` als lokale Datei eingebunden; `tools/schulspace.py` bettet sie ein):
+- **`szene.js`** (Three.js ab r128, nach `three.min.js` laden): `BuildspaceSzene.aufwerten(renderer, scene, { himmel, boden: statischeMeshes, schattenRadius })` nach dem Aufbau der Welt, pro Bild `look.update(figur.position)`. Bringt Umgebungslicht, ACES-Filmlook, weiche Schatten, Bodenverdunkelung, Vignette; `BuildspaceSzene.rundbox()`/`kapsel()` für runde Figuren. Beispiel: `schokoladenfabrik.html`.
+- **`stil.js`** (SVG, im `<head>`): `BuildspaceStil.f('schatten' | 'schatten-klein' | 'anheben')` als Filter-Attribut, `fill="url(#bs-papier) #fff"`, `BuildspaceStil.verlauf(farbe, cx, cy, r)` für Flächen, `url(#bs-glanz)` über Griffen, Klasse `bs-buehne` für den Zeichen-Container. Immer mit Rückfall schreiben (`const BS=window.BuildspaceStil||null, SF=n=>BS?BS.f(n):''`), damit die Seite ohne die Datei flach weiterläuft. Beispiel: `winkelwerkstatt.html`.
+- **Bei neuen Spielen/Tools mit Grafik** die passende Datei einbinden.
+
 ## Programme zum Herunterladen (`#/programme`)
 
 Eigener Menüpunkt „Programme“ für Programme, die auf dem Computer laufen (nicht im Browser), z. B. Heft2PDF für den Mac. Diese stehen **nicht** in `posts-data.js`, sondern in der Liste `PROGRAMS` in `app.js` (Felder siehe Heft2PDF-Eintrag, jeweils mit `…En`-Übersetzung). Dateien: ZIP und Anleitung (PDF) in `downloads/` (Kleinbuchstaben, z. B. `heft2pdf-mac.zip`), Symbol und Vorschaubild in `assets/programme/`. Bei einer neuen Programmversion ZIP/PDF ersetzen und `version` sowie die Dateigrößen in `PROGRAMS` anpassen. Zum Teilen hat jedes Programm eine eigene Seite `programme/<id>.html` mit Vorschau-Tags (og:image `assets/og/<id>.jpg`, 1200×630), die Besucher per JS nach `#/programme/<id>` weiterleitet; der „Teilen“-Knopf der Karte nutzt sie (`share` in `PROGRAMS`).
