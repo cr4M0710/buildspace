@@ -1734,7 +1734,7 @@ const posts = [
     excerpt: "Weihnachts-Escape-Room für zwei Teams am Smartboard (ca. 25–30 Min.): acht Räume mit Wortsalat, Plätzchen-Waage, Glockenmelodie, Bühnen-Auftritt, Hufspuren-Gitter, Wimmelbild und Geheimbrief – jedes Team löst seine eigene Rätsel-Hälfte, im Finale führen beide Wege zum selben Code.",
     date: "2026-12-17",
     category: "schule",
-    subcategory: "faecheruebergreifend",
+    subcategory: "weiterefaecher",
     url: "sternenglocke-escape.html",
     emoji: "🔔",
     tags: ["spiel", "raetsel", "gruppenarbeit", "klassenquiz", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
