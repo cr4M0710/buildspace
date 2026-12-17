@@ -1742,4 +1742,17 @@ const posts = [
     titleEn: "Save the Star Bell",
     excerptEn: "Christmas escape room for two teams on the interactive whiteboard (about 25–30 min): eight rooms with word scrambles, a cookie balance, a bell melody, a stage performance, a hoofprint grid, a hidden-object picture and a secret letter – each team solves its own half of every puzzle, and in the finale both paths lead to the same code."
    },
+   {
+    title: "Wichtelweg zum Nordpol",
+    excerpt: "Weihnachtliches 3D-Brettspiel für 2–4 Teams am Smartboard (ca. 20–30 Min.): würfeln, durch den Winterwald ziehen und auf jedem Feld eine kleine Aufgabe lösen – Rechnen, Rätsel, Sprache, Wissen oder Aktion. Ein zweites Team auf demselben Feld bekommt eine ähnliche, aber neue Aufgabe. Mit Ereignisfeldern, Joker, Spielzeit, Jahrgangsstufen, eigenen Aufgaben und Speichern zum Weiterspielen.",
+    date: "2026-12-17",
+    category: "schule",
+    subcategory: "weiterefaecher",
+    url: "wichtelweg.html",
+    emoji: "🎄",
+    tags: ["spiel", "raetsel", "kopfrechnen", "gruppenarbeit", "klassenquiz", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
+    related: ["sternenglocke-escape.html", "adventsquiz.html", "spielerunde.html"],
+    titleEn: "Elf Trail to the North Pole",
+    excerptEn: "Christmas 3D board game for 2–4 teams on the interactive whiteboard (about 20–30 min): roll the dice, move through the winter forest and solve a small task on every square – maths, riddles, language, knowledge or action. A second team on the same square gets a similar but different task. With event squares, a joker, a game timer, year-group levels, your own tasks and saving to continue later."
+   },
 ];
