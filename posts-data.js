@@ -1729,4 +1729,17 @@ const posts = [
     titleEn: "Board Works",
     excerptEn: "Maths helpers for projector and iPad: a digital board with crisp squared paper, lines, dots or a coordinate grid, Apple Pencil pressure, snapping straight lines and multiple pages, a unit converter with conversion factors and powers of ten, and a measurement chart with line of best fit, slope triangle and equation."
    },
+   {
+    title: "Rettet die Sternenglocke",
+    excerpt: "Weihnachts-Escape-Room für zwei Teams am Smartboard (ca. 25–30 Min.): acht Räume mit Wortsalat, Plätzchen-Waage, Glockenmelodie, Bühnen-Auftritt, Hufspuren-Gitter, Wimmelbild und Geheimbrief – jedes Team löst seine eigene Rätsel-Hälfte, im Finale führen beide Wege zum selben Code.",
+    date: "2026-12-17",
+    category: "schule",
+    subcategory: "faecheruebergreifend",
+    url: "sternenglocke-escape.html",
+    emoji: "🔔",
+    tags: ["spiel", "raetsel", "gruppenarbeit", "klassenquiz", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
+    related: ["adventsquiz.html", "hacker-escape-room.html", "spielerunde.html"],
+    titleEn: "Save the Star Bell",
+    excerptEn: "Christmas escape room for two teams on the interactive whiteboard (about 25–30 min): eight rooms with word scrambles, a cookie balance, a bell melody, a stage performance, a hoofprint grid, a hidden-object picture and a secret letter – each team solves its own half of every puzzle, and in the finale both paths lead to the same code."
+   },
 ];

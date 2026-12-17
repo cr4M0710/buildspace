@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rettet die Sternenglocke</title>
+<link rel="stylesheet" href="assets/fonts/fredoka.css">
+<link rel="stylesheet" href="assets/fonts/nunito.css">
+<script src="knopf.js"></script>
+<style>
+body{margin:0;background:#0E1A2B}
+a{color:#F2B544}a:hover{color:#FFD27A}
+button{font-family:Nunito,sans-serif;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:4px solid #F2B544;outline-offset:3px}
+.key{border:0;border-radius:12px;background:#22344F;color:#fff;font-family:Fredoka,sans-serif;font-weight:600;transition:transform .12s,background .15s}
+.key:hover{background:#2E4669}.key:active{transform:scale(.92)}
+.btn{transition:transform .15s cubic-bezier(.34,1.56,.64,1),filter .15s}.btn:hover{filter:brightness(1.08)}.btn:active{transform:scale(.95)}
+.flake{position:absolute;border-radius:50%;background:#fff;animation:fall linear infinite}
+@keyframes fall{from{transform:translate(0,-1150px)}50%{transform:translate(14px,0)}to{transform:translate(0,1150px)}}
+@keyframes shk{0%,100%{transform:translateX(0)}20%{transform:translateX(-14px)}40%{transform:translateX(12px)}60%{transform:translateX(-8px)}80%{transform:translateX(5px)}}
+.shakeA{animation:shk .45s cubic-bezier(.36,.07,.19,.97)}.shakeB{animation:shk .45s cubic-bezier(.36,.07,.19,.97) both}
+@keyframes popin{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}.pop{animation:popin .45s cubic-bezier(.34,1.56,.64,1)}
+@keyframes rise{from{transform:translateY(60px);opacity:0}to{transform:translateY(0);opacity:1}}.rise{animation:rise .45s cubic-bezier(.34,1.3,.64,1)}
+@media (prefers-reduced-motion: reduce){.flake,.shakeA,.shakeB,.pop,.rise{animation:none}.btn,.key{transition:none}}
+html,body{height:100%;overflow:hidden}
+#stage{position:fixed;left:50%;top:50%;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--s,1));transform-origin:50% 50%}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<template id="dc-tpl">
+<div style="width: 1920px; height: 1080px; position: relative; overflow: hidden; background: #0E1A2B; font-family: Nunito, sans-serif; color: #FFFFFF">
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+<defs>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z" fill="currentColor"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 7.5l8.5 6 8.5-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-cookie" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9" r="1.4" fill="currentColor"/><circle cx="15" cy="10" r="1.4" fill="currentColor"/><circle cx="10" cy="15" r="1.4" fill="currentColor"/><circle cx="15" cy="15.5" r="1.4" fill="currentColor"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M12 3c-3.3 0-5.5 2.6-5.5 6v4.5L4.5 17h15l-2-3.5V9c0-3.4-2.2-6-5.5-6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 19.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-bellfill" viewBox="0 0 24 24"><path d="M12 2.5c-3.6 0-6 2.8-6 6.6v4.6L3.8 17.6h16.4L18 13.7V9.1c0-3.8-2.4-6.6-6-6.6z" fill="currentColor"/><circle cx="12" cy="20" r="2.2" fill="currentColor"/></symbol>
+<symbol id="i-mask" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7.5 13.5c1.2 3 7.8 3 9 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="9.5" r="1.3" fill="currentColor"/><circle cx="15" cy="9.5" r="1.3" fill="currentColor"/></symbol>
+<symbol id="i-antler" viewBox="0 0 24 24"><path d="M8 3v5L5 6M8 8l3 3M16 3v5l3-2M16 8l-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="12" cy="15.5" rx="4.5" ry="5.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="19" r="1.4" fill="currentColor"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="7" width="18" height="3.5" rx="1" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v13M12 7c-1.5-3.5-5.5-3.5-4.5-.5M12 7c1.5-3.5 5.5-3.5 4.5-.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M3 5.5h6a3 3 0 0 1 3 3V20a2.5 2.5 0 0 0-2.5-2.5H3zM21 5.5h-6a3 3 0 0 0-3 3V20a2.5 2.5 0 0 1 2.5-2.5H21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="15.5" r="1.5" fill="currentColor"/></symbol>
+<symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="4.5" width="4" height="15" rx="1" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1" fill="currentColor"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+<symbol id="i-restart" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4.5H9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M9 5h11a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H9l-6.5-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M11.5 9.5l5 5M16.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5.5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-hoof" viewBox="0 0 24 24"><path d="M11 5c-3 0-5 3.5-5 8 0 3 1.5 5 3.5 5H11zM13 5c3 0 5 3.5 5 8 0 3-1.5 5-3.5 5H13z" fill="currentColor"/></symbol>
+</defs>
+</svg>
+
+<div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none">
+<sc-for list="{{flakes}}" as="f" hint-placeholder-count="40">
+<span class="flake" style="left: {{f.left}}; top: {{f.top}}; width: {{f.size}}; height: {{f.size}}; opacity: {{f.op}}; animation-duration: {{f.dur}}; animation-delay: {{f.delay}}"></span>
+</sc-for>
+</div>
+
+<svg width="1920" height="34" viewBox="0 0 1920 34" aria-hidden="true" style="position: absolute; left: 0; top: 0; pointer-events: none">
+<path d="M0 6 Q60 22 120 6 T240 6 T360 6 T480 6 T600 6 T720 6 T840 6 T960 6 T1080 6 T1200 6 T1320 6 T1440 6 T1560 6 T1680 6 T1800 6 T1920 6" fill="none" stroke="#2C3E57" stroke-width="2.5"/>
+</svg>
+<div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 1920px; height: 40px; pointer-events: none"><sc-for list="{{bulbs}}" as="u" hint-placeholder-count="32"><span style="position: absolute; left: {{u.x}}; top: {{u.y}}; width: 11px; height: 17px; margin-left: -5px; border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%; background: {{u.c}}; box-shadow: 0 0 12px {{u.c}}; border-top: 4px solid #55657C"></span></sc-for></div>
+<svg width="1920" height="150" viewBox="0 0 1920 150" aria-hidden="true" style="position: absolute; left: 0; bottom: 0; pointer-events: none">
+<path d="M0 90 Q240 40 520 86 T1040 80 T1560 70 T1920 84 V150 H0z" fill="#1A2B44"/>
+<path d="M0 118 Q320 76 700 112 T1400 104 T1920 110 V150 H0z" fill="#E9F1FA"/>
+<path d="M150 92 l26 -62 26 62z M1690 80 l30 -70 30 70z M1770 86 l20 -46 20 46z M330 100 l18 -42 18 42z" fill="#16324B"/>
+</svg>
+<header style="position: relative; height: 104px; box-sizing: border-box; padding: 18px 40px 0; display: flex; align-items: center; justify-content: space-between; gap: 24px">
+<div style="display: flex; align-items: center; gap: 16px; width: 460px">
+<svg width="52" height="52" style="color: #F2B544" aria-hidden="true"><use href="#i-bellfill"></use></svg>
+<div>
+<div style="font-family: Fredoka, sans-serif; font-size: 34px; font-weight: 700; color: #F2B544; line-height: 1">Rettet die Sternenglocke</div>
+<div style="font-size: 17px; font-weight: 700; color: #A9BBD6; margin-top: 6px">Weihnachts-Escape-Room · Team gegen Team</div>
+</div>
+</div>
+<nav aria-label="Fortschritt" style="position: relative; display: flex; align-items: center; gap: 22px">
+<div style="position: absolute; left: 24px; right: 24px; top: 50%; height: 4px; margin-top: -2px; background: #23364F; border-radius: 4px"></div>
+<sc-for list="{{stations}}" as="s" hint-placeholder-count="8">
+<div title="{{s.label}}" style="position: relative; width: 48px; height: 48px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: {{s.bg}}; color: {{s.fg}}; box-shadow: {{s.ring}}">
+<svg width="26" height="26" aria-hidden="true"><use href="{{s.icon}}"></use></svg>
+</div>
+</sc-for>
+</nav>
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; width: 600px; white-space: nowrap">
+<sc-if value="{{inRoom}}" hint-placeholder-val="{{true}}">
+<div role="timer" aria-label="Restzeit" style="display: flex; align-items: center; gap: 10px; background: #18283F; border-radius: 999px; padding: 6px 20px 6px 14px; height: 56px; box-sizing: border-box; color: {{timerColor}}">
+<svg width="30" height="30" aria-hidden="true"><use href="#i-clock"></use></svg>
+<span style="font-family: Fredoka, sans-serif; font-size: 36px; font-weight: 600; min-width: 84px; font-variant-numeric: tabular-nums">{{timerText}}</span>
+</div>
+<button class="btn" onClick="{{addMinute}}" aria-label="Eine Minute mehr" style="height: 56px; padding: 0 16px; border: 0; border-radius: 16px; background: #1C2D46; color: #fff; font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 6px"><svg width="22" height="22" aria-hidden="true"><use href="#i-plus"></use></svg>1 Min</button>
+<button class="btn" onClick="{{togglePause}}" aria-label="{{pauseLabel}}" style="width: 56px; height: 56px; border: 0; border-radius: 16px; background: #1C2D46; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" aria-hidden="true"><use href="{{pauseIcon}}"></use></svg></button>
+</sc-if>
+<button class="btn" onClick="{{toggleSound}}" aria-label="{{soundLabel}}" style="width: 56px; height: 56px; border: 0; border-radius: 16px; background: #1C2D46; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" aria-hidden="true"><use href="{{soundIcon}}"></use></svg></button>
+<sc-if value="{{notSetup}}" hint-placeholder-val="{{true}}">
+<button data-knopf="kein" onPointerDown="{{holdDown}}" onPointerUp="{{holdUp}}" onPointerLeave="{{holdUp}}" aria-label="Gedrückt halten: Neues Spiel" title="Gedrückt halten für Neustart" style="position: relative; overflow: hidden; height: 56px; padding: 0 16px; border: 0; border-radius: 16px; background: #1C2D46; color: #fff; font-size: 16px; font-weight: 800; display: flex; align-items: center; gap: 8px">
+<span aria-hidden="true" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{holdWidth}}; background: #C23A35; transition: {{holdTrans}}"></span>
+<svg width="22" height="22" style="position: relative" aria-hidden="true"><use href="#i-restart"></use></svg><span style="position: relative">Halten: Neu</span>
+</button>
+</sc-if>
+</div>
+</header>
+
+<sc-if value="{{isSetup}}" hint-placeholder-val="{{true}}">
+<div style="position: relative; display: flex; justify-content: center; padding-top: 24px">
+<div class="rise" style="width: 1240px; background: #FBF6EC; color: #1E2A3A; border-radius: 32px; padding: 52px 64px; box-sizing: border-box; display: flex; flex-direction: column; gap: 34px">
+<div style="display: flex; align-items: center; gap: 36px">
+<svg width="150" height="150" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="#0E1A2B"/><use href="#i-bellfill" x="22" y="20" width="76" height="76" style="color: #F2B544"></use><circle cx="26" cy="30" r="2.5" fill="#fff"/><circle cx="92" cy="26" r="2" fill="#fff"/><circle cx="98" cy="70" r="2.5" fill="#fff"/><circle cx="20" cy="78" r="2" fill="#fff"/></svg>
+<div>
+<h1 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 64px; font-weight: 700; color: #1B2A41; line-height: 1.05">Rettet die Sternenglocke</h1>
+<p style="margin: 12px 0 0; font-size: 24px; font-weight: 700; color: #4A5A70">Ein Weihnachts-Escape-Room für zwei Teams · 8 Räume · ca. 25–30 Minuten</p>
+</div>
+</div>
+<div id="tm-names" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px">
+<div style="background: #FBE3DF; border-radius: 20px; padding: 22px 26px; display: flex; flex-direction: column; gap: 10px">
+<label for="nameA" style="font-size: 18px; font-weight: 900; color: #9A2B27">Team 1 (rot)</label>
+<input id="nameA" value="{{nameA}}" onChange="{{onNameA}}" maxlength="22" style="height: 60px; border: 2px solid #E9B3AD; border-radius: 14px; padding: 0 18px; font-family: Fredoka, sans-serif; font-size: 28px; color: #1E2A3A; background: #fff">
+</div>
+<div style="background: #DDF1E8; border-radius: 20px; padding: 22px 26px; display: flex; flex-direction: column; gap: 10px">
+<label for="nameB" style="font-size: 18px; font-weight: 900; color: #15654A">Team 2 (grün)</label>
+<input id="nameB" value="{{nameB}}" onChange="{{onNameB}}" maxlength="22" style="height: 60px; border: 2px solid #A6D6C2; border-radius: 14px; padding: 0 18px; font-family: Fredoka, sans-serif; font-size: 28px; color: #1E2A3A; background: #fff">
+</div>
+</div>
+<div id="tm-time" style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap">
+<span style="font-size: 22px; font-weight: 900; color: #1B2A41">Zeit pro Raum:</span>
+<sc-for list="{{timeOpts}}" as="o" hint-placeholder-count="3">
+<button class="btn" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="height: 56px; padding: 0 26px; border-radius: 999px; border: 3px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font-size: 22px; font-weight: 900">{{o.label}}</button>
+</sc-for>
+</div>
+<div id="tm-room" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="font-size: 22px; font-weight: 900; color: #1B2A41; margin-right: 8px">Start in Raum:</span>
+<sc-for list="{{startOpts}}" as="o" hint-placeholder-count="8">
+<button class="btn" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" aria-label="{{o.aria}}" style="width: 50px; height: 50px; border-radius: 50%; border: 3px solid {{o.border}}; background: {{o.bg}}; color: {{o.fg}}; font-family: Fredoka, sans-serif; font-size: 22px; font-weight: 600">{{o.label}}</button>
+</sc-for>
+<span style="font-size: 17px; font-weight: 700; color: #6A7A90; margin-left: 6px">für eine Fortsetzung in der nächsten Stunde</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<sc-for list="{{roomChips}}" as="c" hint-placeholder-count="8">
+<div style="display: flex; align-items: center; gap: 10px; background: #EEF2F8; border-radius: 999px; padding: 10px 18px 10px 12px; font-size: 18px; font-weight: 800; color: #24364F">
+<span style="width: 34px; height: 34px; border-radius: 50%; background: #1B2A41; color: #F2B544; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" aria-hidden="true"><use href="{{c.icon}}"></use></svg></span>{{c.skill}}</div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: flex-end">
+<button id="tm-go" class="btn" onClick="{{toIntro}}" style="height: 76px; padding: 0 44px; border: 0; border-radius: 22px; background: #1B2A41; color: #F2B544; font-family: Fredoka, sans-serif; font-size: 32px; font-weight: 600; display: flex; align-items: center; gap: 14px">Zur Geschichte <svg width="30" height="30" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isIntro}}" hint-placeholder-val="{{false}}">
+<div style="position: relative; display: flex; justify-content: center; padding-top: 24px">
+<div class="rise" style="width: 1500px; background: #FBF6EC; color: #1E2A3A; border-radius: 32px; padding: 52px 64px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px">
+<div style="display: flex; flex-direction: column; gap: 22px">
+<div style="font-size: 20px; font-weight: 900; color: #A26A00; letter-spacing: .08em; text-transform: uppercase">Nordpol, 23. Dezember</div>
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 54px; font-weight: 700; color: #1B2A41; line-height: 1.08">Frostbart hat die Werkstatt eingefroren!</h2>
+<p style="margin: 0; font-size: 26px; line-height: 1.5; color: #2A3A50">Heute Nacht soll die <b>Sternenglocke</b> läuten – nur ihr Klang lässt den Schlitten des Weihnachtsmanns abheben. Doch der grimmige Schneekönig <b>Frostbart</b> hat die Wichtelwerkstatt vereist und die Glocke weggeschlossen.</p>
+<p style="margin: 0; font-size: 26px; line-height: 1.5; color: #2A3A50">Oberwichtelin <b>Frieda</b> ruft um Hilfe: Acht vereiste Räume trennen euch von der Sternenglocke. Welches Team taut sie schneller auf?</p>
+<button class="btn" onClick="{{begin}}" style="align-self: flex-start; margin-top: 10px; height: 80px; padding: 0 46px; border: 0; border-radius: 22px; background: #C23A35; color: #fff; font-family: Fredoka, sans-serif; font-size: 34px; font-weight: 600; display: flex; align-items: center; gap: 14px">{{beginLabel}} <svg width="32" height="32" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
+</div>
+<div style="background: #1B2A41; color: #fff; border-radius: 26px; padding: 34px 36px; display: flex; flex-direction: column; gap: 18px">
+<div style="font-family: Fredoka, sans-serif; font-size: 32px; font-weight: 600; color: #F2B544">So wird gespielt</div>
+<sc-for list="{{rules}}" as="ru" hint-placeholder-count="6">
+<div style="display: flex; gap: 16px; align-items: flex-start; font-size: 22px; line-height: 1.4; font-weight: 700">
+<span style="flex: none; width: 40px; height: 40px; border-radius: 12px; background: #2A3E5C; color: #F2B544; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" aria-hidden="true"><use href="{{ru.icon}}"></use></svg></span><span>{{ru.text}}</span></div>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{inRoom}}" hint-placeholder-val="{{false}}">
+<div style="position: relative; height: 976px; box-sizing: border-box; padding: 4px 40px 36px; display: grid; grid-template-columns: 420px minmax(0, 1fr) 420px; gap: 28px">
+
+<sc-for list="{{teams}}" as="t" hint-placeholder-count="2">
+<section aria-label="{{t.name}}" style="grid-column: {{t.col}}; grid-row: 1; background: #15243A; border-radius: 28px; display: flex; flex-direction: column; overflow: hidden; position: relative; min-height: 0">
+<div style="background: {{t.color}}; padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="font-family: Fredoka, sans-serif; font-size: 30px; font-weight: 600; color: #fff; line-height: 1.1">{{t.name}}</div>
+<div aria-label="Sterne" style="display: flex; align-items: center; gap: 6px; background: #00000038; border-radius: 999px; padding: 4px 18px 4px 10px">
+<svg width="34" height="34" style="color: #F2B544" aria-hidden="true"><use href="#i-star"></use></svg>
+<span class="{{t.popClass}}" style="font-family: Fredoka, sans-serif; font-size: 40px; font-weight: 700; color: #fff">{{t.score}}</span>
+</div>
+</div>
+<div style="padding: 16px 24px 24px; display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0">
+<div role="status" style="min-height: 56px; font-size: 20px; line-height: 1.35; font-weight: 800; color: {{t.msgColor}}">{{t.msg}}</div>
+
+<sc-if value="{{t.showInput}}" hint-placeholder-val="{{true}}">
+<div class="{{t.shakeClass}}" aria-label="Eingabe" style="height: 84px; border-radius: 16px; background: #0B1626; border: 3px solid {{t.fieldBorder}}; display: flex; align-items: center; justify-content: center; font-family: Fredoka, sans-serif; font-size: 46px; font-weight: 600; letter-spacing: 6px; color: {{t.fieldColor}}">{{t.display}}</div>
+<sc-if value="{{t.isWord}}" hint-placeholder-val="{{true}}">
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; opacity: {{t.keyOpacity}}">
+<sc-for list="{{t.letters}}" as="k" hint-placeholder-count="26">
+<button class="key" onClick="{{k.press}}" style="height: 70px; font-size: 30px">{{k.ch}}</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{t.isNum}}" hint-placeholder-val="{{false}}">
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; opacity: {{t.keyOpacity}}">
+<sc-for list="{{t.nums}}" as="k" hint-placeholder-count="10">
+<button class="key" onClick="{{k.press}}" style="height: 112px; font-size: 44px">{{k.ch}}</button>
+</sc-for>
+</div>
+</sc-if>
+<div style="display: flex; gap: 10px">
+<button class="key" onClick="{{t.back}}" aria-label="Letztes Zeichen löschen" style="width: 76px; height: 68px; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" aria-hidden="true"><use href="#i-back"></use></svg></button>
+<button class="btn" data-knopf="kein" onClick="{{t.check}}" aria-disabled="{{t.checkDisabled}}" style="flex: 1; height: 68px; border: 0; border-radius: 14px; background: {{t.checkBg}}; color: {{t.checkFg}}; font-family: Fredoka, sans-serif; font-size: 30px; font-weight: 600">Prüfen</button>
+</div>
+<button class="btn" onClick="{{t.hint}}" aria-disabled="{{t.hintDisabled}}" style="height: 52px; border: 2px solid #3A5276; border-radius: 14px; background: transparent; color: {{t.hintFg}}; font-size: 19px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px"><svg width="22" height="22" aria-hidden="true"><use href="#i-bulb"></use></svg>Tipp kaufen (−1 Stern)</button>
+<sc-if value="{{t.hintShown}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="background: #FFF1D6; color: #5E3A00; border-radius: 14px; padding: 12px 16px; font-size: 19px; line-height: 1.4; font-weight: 800">{{t.hintText}}</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{t.showJudge}}" hint-placeholder-val="{{false}}">
+<div style="font-size: 22px; font-weight: 900; color: #DCE6F3">Sterne von der Lehrkraft</div>
+<div style="font-size: 18px; font-weight: 700; color: #A9BBD6; line-height: 1.4">Für Ideen, Witz und Teamgeist. Antippen zum Auswählen.</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<sc-for list="{{t.judgeBtns}}" as="j" hint-placeholder-count="4">
+<button class="btn" onClick="{{j.pick}}" aria-pressed="{{j.pressed}}" style="height: 96px; border-radius: 18px; border: 3px solid {{j.border}}; background: {{j.bg}}; color: {{j.fg}}; font-family: Fredoka, sans-serif; font-size: 40px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">{{j.label}}<svg width="34" height="34" style="color: {{j.star}}" aria-hidden="true"><use href="#i-star"></use></svg></button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{t.showSolved}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="flex: 1; border-radius: 22px; background: #0B1626; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px">
+<div style="width: 120px; height: 120px; border-radius: 50%; background: {{t.color}}; color: #fff; display: flex; align-items: center; justify-content: center"><svg width="72" height="72" aria-hidden="true"><use href="#i-check"></use></svg></div>
+<div style="font-family: Fredoka, sans-serif; font-size: 44px; font-weight: 700; color: #fff">Gelöst!</div>
+<div style="font-size: 24px; font-weight: 800; color: #DCE6F3">{{t.placeLabel}}</div>
+<div style="font-family: Fredoka, sans-serif; font-size: 34px; font-weight: 600; color: #F2B544">+{{t.gained}} Sterne</div>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{t.frozen}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="position: absolute; inset: 0; background: #CFE8F7E8; color: #12344F; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center">
+<svg width="120" height="120" aria-hidden="true"><use href="#i-snow"></use></svg>
+<div style="font-family: Fredoka, sans-serif; font-size: 48px; font-weight: 700">Eingefroren!</div>
+<div style="font-size: 26px; font-weight: 900">noch {{t.frozenLeft}} Sekunden</div>
+</div>
+</sc-if>
+</section>
+</sc-for>
+
+<main style="grid-column: 2; grid-row: 1; background: #FBF6EC; border-radius: 28px; position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 32px 44px 26px; gap: 20px; min-height: 0; color: #1E2A3A">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="background: #1B2A41; color: #F2B544; border-radius: 999px; padding: 6px 16px; font-size: 18px; font-weight: 900">Raum {{roomNum}} von 8 · {{roomPlace}}</span>
+<span style="display: flex; align-items: center; gap: 8px; background: #FFF1D6; color: #7A4500; border-radius: 999px; padding: 6px 16px 6px 10px; font-size: 18px; font-weight: 900"><svg width="22" height="22" aria-hidden="true"><use href="{{roomIcon}}"></use></svg>{{roomSkill}}</span>
+</div>
+<h2 style="margin: -4px 0 0; font-family: Fredoka, sans-serif; font-size: 48px; font-weight: 700; color: #1B2A41; line-height: 1.05">{{roomTitle}}</h2>
+
+<sc-if value="{{isR1}}" hint-placeholder-val="{{true}}">
+<p style="margin: 0; font-size: 23px; line-height: 1.45; color: #2A3A50">Frieda führt euch zum Wichtel-Postamt. Doch die Tür ist vereist! Frostbart hat für jedes Team ein Zauberwort darauf geritzt – und die Buchstaben durcheinandergewirbelt.</p>
+<p style="margin: 0; font-size: 22px; line-height: 1.4; font-weight: 900; color: #1B2A41">Ordnet eure fünf Wörter. Ihre Anfangsbuchstaben – von 1 bis 5 gelesen – ergeben euer Zauberwort.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<sc-for list="{{r1cols}}" as="c" hint-placeholder-count="2">
+<div style="border-radius: 20px; background: {{c.soft}}; border: 3px solid {{c.color}}; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="align-self: flex-start; background: {{c.color}}; color: #fff; border-radius: 999px; padding: 4px 14px; font-size: 18px; font-weight: 900">{{c.name}}</div>
+<sc-for list="{{c.words}}" as="w" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 12px; background: #FFFFFF; border-radius: 14px; padding: 6px 14px">
+<span style="flex: none; width: 36px; height: 36px; border-radius: 50%; background: #1B2A41; color: #fff; font-family: Fredoka, sans-serif; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{w.n}}</span>
+<span style="font-family: Fredoka, sans-serif; font-size: 32px; font-weight: 600; letter-spacing: 4px; color: #12344F">{{w.word}}</span>
+<span style="margin-left: auto; font-size: 15px; font-weight: 800; color: #5A6A80; white-space: nowrap">{{w.len}} Buchst.</span>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isR2}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; font-size: 23px; line-height: 1.45; color: #2A3A50">In der Backstube stehen zwei magische Plätzchen-Waagen. Jedes Gebäck hat einen geheimen Zahlenwert – aber jede Waage hat ihre eigenen Werte!</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<sc-for list="{{r2cols}}" as="c" hint-placeholder-count="2">
+<div style="border-radius: 20px; background: {{c.soft}}; border: 3px solid {{c.color}}; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="align-self: flex-start; background: {{c.color}}; color: #fff; border-radius: 999px; padding: 4px 14px; font-size: 18px; font-weight: 900">{{c.name}}</div>
+<sc-for list="{{c.eqs}}" as="e" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px; background: {{e.bg}}; border: 2px solid {{e.border}}; border-radius: 14px; padding: 6px 14px; font-family: Fredoka, sans-serif; font-size: 34px; font-weight: 600; white-space: nowrap">
+<sc-for list="{{e.parts}}" as="q" hint-placeholder-count="5"><sc-if value="{{q.isIcon}}" hint-placeholder-val="{{true}}"><svg width="46" height="46" style="color: {{q.color}}" aria-hidden="true"><use href="{{q.icon}}"></use></svg></sc-if><sc-if value="{{q.isText}}" hint-placeholder-val="{{false}}"><span style="color: {{q.color}}">{{q.text}}</span></sc-if></sc-for>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 20px; line-height: 1.4; font-weight: 800; color: #5A4A30">Gleiche Bilder haben auf eurer Waage immer den gleichen Wert. Gebt das Ergebnis eurer dunklen Rechnung ein.</p>
+</sc-if>
+
+<sc-if value="{{isR3}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; font-size: 23px; line-height: 1.45; color: #2A3A50">Hoch oben im Glockenturm hängen fünf Glocken. Frostbart hat die Melodie der Turmuhr verstellt – und zwar für jedes Team anders.</p>
+<p style="margin: 0; font-size: 22px; line-height: 1.4; font-weight: 900; color: #1B2A41">Hört eure eigene Melodie (5 Töne) und tippt die Glocken-Nummern in der richtigen Reihenfolge ein.</p>
+<div style="display: flex; align-items: flex-end; justify-content: center; gap: 30px">
+<sc-for list="{{bells}}" as="b" hint-placeholder-count="5">
+<button class="btn" onClick="{{b.play}}" aria-label="{{b.aria}}" style="border: 0; background: {{b.bg}}; border-radius: 24px; padding: 12px 16px 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 132px">
+<svg width="{{b.size}}" height="{{b.size}}" style="color: {{b.color}}" aria-hidden="true"><use href="#i-bellfill"></use></svg>
+<span style="width: 50px; height: 50px; border-radius: 50%; background: #1B2A41; color: #fff; font-family: Fredoka, sans-serif; font-size: 30px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{b.n}}</span>
+</button>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<sc-for list="{{r3cols}}" as="c" hint-placeholder-count="2">
+<div style="border-radius: 20px; background: {{c.soft}}; border: 3px solid {{c.color}}; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="align-self: flex-start; background: {{c.color}}; color: #fff; border-radius: 999px; padding: 4px 14px; font-size: 18px; font-weight: 900">{{c.name}}</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<button class="btn" onClick="{{c.play}}" style="height: 68px; padding: 0 24px; border: 0; border-radius: 18px; background: {{c.color}}; color: #fff; font-family: Fredoka, sans-serif; font-size: 26px; font-weight: 600; display: flex; align-items: center; gap: 10px; white-space: nowrap"><svg width="28" height="28" aria-hidden="true"><use href="#i-play"></use></svg>Abspielen</button>
+<span style="font-size: 18px; font-weight: 800; color: #5A6A80">{{c.playsText}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isR4}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; font-size: 23px; line-height: 1.45; color: #2A3A50">Frostbart sitzt mürrisch in der ersten Reihe der Wichtelbühne. Er taut nur auf, wenn er lacht! Bereitet euch vor, bis die Zeit um ist – dann tritt jedes Team auf.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px">
+<div style="background: #fff; border: 3px solid #EBD9B4; border-radius: 24px; padding: 26px 28px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px; font-family: Fredoka, sans-serif; font-size: 34px; font-weight: 600; color: #1B2A41"><svg width="40" height="40" style="color: #C23A35" aria-hidden="true"><use href="#i-book"></use></svg>Weihnachts-Reim</div>
+<p style="margin: 0; font-size: 23px; line-height: 1.45; color: #2A3A50">Dichtet einen Vierzeiler, in dem <b>Socke</b>, <b>Schnee</b> und <b>Rentier</b> vorkommen. Tragt ihn gemeinsam vor.</p>
+</div>
+<div style="background: #fff; border: 3px solid #EBD9B4; border-radius: 24px; padding: 26px 28px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px; font-family: Fredoka, sans-serif; font-size: 34px; font-weight: 600; color: #1B2A41"><svg width="40" height="40" style="color: #1A7A5A" aria-hidden="true"><use href="#i-mask"></use></svg>Pantomime</div>
+<p style="margin: 0; font-size: 23px; line-height: 1.45; color: #2A3A50">Spielt 30 Sekunden ohne Worte: <b>Wichtel bei der Arbeit</b>. Das andere Team darf raten, was ihr gerade macht.</p>
+</div>
+</div>
+<div style="background: #FFF1D6; border-radius: 18px; padding: 16px 22px; font-size: 21px; line-height: 1.45; font-weight: 800; color: #6A4200">Jedes Team wählt eine Aufgabe. Die Lehrkraft vergibt danach 0–3 Sterne pro Team – in den Team-Feldern links und rechts.</div>
+</sc-if>
+
+<sc-if value="{{isR5}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; font-size: 23px; line-height: 1.45; color: #2A3A50">Im Rentierstall knurrt Kometens Magen. Folgt seinen Hufspuren – jedes Team startet auf seinem eigenen Huf.</p>
+<div style="display: flex; gap: 30px; align-items: flex-start">
+<div role="img" aria-label="Buchstabengitter 6 mal 6" style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; width: 396px; flex: none">
+<sc-for list="{{grid}}" as="g" hint-placeholder-count="36">
+<div style="height: 60px; border-radius: 12px; background: {{g.bg}}; color: {{g.fg}}; font-family: Fredoka, sans-serif; font-size: 34px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{g.ch}}<sc-if value="{{g.isStart}}" hint-placeholder-val="{{false}}"><svg width="40" height="40" aria-hidden="true"><use href="#i-hoof"></use></svg></sc-if></div>
+</sc-for>
+</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 19px; line-height: 1.35; font-weight: 900; color: #1B2A41">Pfeil mit 3 = drei Felder in Pfeilrichtung. Notiert nach jedem Schritt den Buchstaben, auf dem ihr landet.</div>
+<sc-for list="{{r5cols}}" as="c" hint-placeholder-count="2">
+<div style="border-radius: 20px; background: {{c.soft}}; border: 3px solid {{c.color}}; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="align-self: flex-start; background: {{c.color}}; color: #fff; border-radius: 999px; padding: 4px 14px; font-size: 18px; font-weight: 900">{{c.name}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{c.moves}}" as="m" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 12px; padding: 6px 12px 6px 8px">
+<span style="width: 26px; height: 26px; border-radius: 50%; background: #1B2A41; color: #fff; font-size: 15px; font-weight: 900; display: flex; align-items: center; justify-content: center">{{m.n}}</span>
+<svg width="30" height="30" style="color: {{c.color}}; transform: rotate({{m.rot}})" aria-hidden="true"><use href="#i-arrow"></use></svg>
+<span style="font-family: Fredoka, sans-serif; font-size: 28px; font-weight: 600; color: #1B2A41">{{m.k}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isR6}}" hint-placeholder-val="{{false}}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<sc-for list="{{r6cols}}" as="c" hint-placeholder-count="2">
+<div style="border-radius: 20px; background: {{c.soft}}; border: 3px solid {{c.color}}; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="align-self: flex-start; background: {{c.color}}; color: #fff; border-radius: 999px; padding: 4px 14px; font-size: 18px; font-weight: 900">{{c.name}}</div>
+<div style="font-size: 21px; line-height: 1.35; font-weight: 800; color: #1B2A41">{{c.task}}</div>
+</div>
+</sc-for>
+</div>
+<svg viewBox="0 0 860 420" width="100%" style="border-radius: 20px; display: block; max-height: 420px" role="img" aria-label="Wimmelbild der Spielzeugwerkstatt">
+<defs>
+<g id="wb-cane"><path d="M0 70V16a11 11 0 0 1 22 0v6" fill="none" stroke="#8E1B27" stroke-width="11" stroke-linecap="round"/><path d="M0 70V16a11 11 0 0 1 22 0v6" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round"/><path d="M0 70V16a11 11 0 0 1 22 0v6" fill="none" stroke="#D7263D" stroke-width="8" stroke-dasharray="6 7"/></g>
+<g id="wb-ginger"><circle cx="0" cy="-27" r="11" fill="#B8692E"/><path d="M-7-16H7L20-8l-4 7-9-5V8l8 16-7 4-8-14-8 14-7-4 8-16V-6l-9 5-4-7z" fill="#B8692E" stroke="#B8692E" stroke-width="3" stroke-linejoin="round"/><circle cx="-4" cy="-29" r="1.8" fill="#fff"/><circle cx="4" cy="-29" r="1.8" fill="#fff"/><path d="M-4.5-23q4.5 3.5 9 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="0" cy="-7" r="2.2" fill="#fff"/><circle cx="0" cy="1" r="2.2" fill="#fff"/></g>
+<g id="wb-lolli"><path d="M0 12v46" stroke="#C9B89A" stroke-width="4"/><circle r="15" fill="#fff" stroke="#D7263D" stroke-width="3"/><path d="M0 0a4 4 0 0 1 6 2 8 8 0 0 1-10 7A11 11 0 0 1-9-9" fill="none" stroke="#D7263D" stroke-width="3" stroke-linecap="round"/></g>
+</defs>
+<rect width="860" height="300" fill="#F3E6D3"/>
+<rect y="300" width="860" height="120" fill="#D9B48A"/>
+<path d="M0 300H860" stroke="#B98F62" stroke-width="4"/>
+<rect x="450" y="34" width="160" height="112" rx="8" fill="#1E3352" stroke="#8B5A3C" stroke-width="8"/>
+<path d="M530 34v112M450 90h160" stroke="#8B5A3C" stroke-width="5"/>
+<circle cx="478" cy="60" r="3" fill="#fff"/><circle cx="510" cy="118" r="2.5" fill="#fff"/><circle cx="560" cy="62" r="3" fill="#fff"/><circle cx="590" cy="120" r="2.5" fill="#fff"/>
+<g transform="translate(372 14) rotate(12) scale(.6)"><use href="#wb-cane"/></g>
+<path d="M352 36h44v44c0 14 10 18 22 18 8 0 12 6 12 12 0 8-8 14-18 14h-30c-18 0-30-12-30-30z" fill="#C23A35"/>
+<rect x="348" y="30" width="52" height="16" rx="6" fill="#FFFFFF"/>
+<rect x="30" y="150" width="310" height="14" rx="3" fill="#8B5A3C"/>
+<path d="M60 164l14 26M300 164l-14 26" stroke="#8B5A3C" stroke-width="8" stroke-linecap="round"/>
+<circle cx="82" cy="118" r="18" fill="#9C6B43"/><circle cx="82" cy="92" r="14" fill="#9C6B43"/><circle cx="71" cy="80" r="6" fill="#9C6B43"/><circle cx="93" cy="80" r="6" fill="#9C6B43"/><circle cx="82" cy="96" r="5" fill="#E8C9A6"/><circle cx="77" cy="89" r="2" fill="#2A1A10"/><circle cx="87" cy="89" r="2" fill="#2A1A10"/><circle cx="66" cy="136" r="7" fill="#9C6B43"/><circle cx="98" cy="136" r="7" fill="#9C6B43"/>
+<rect x="128" y="112" width="48" height="38" rx="3" fill="#2E6FB0"/><path d="M152 112v38M128 128h48" stroke="#F2B544" stroke-width="6"/>
+<g transform="translate(272 146) rotate(-90) scale(.75)"><use href="#wb-cane"/></g>
+<g transform="translate(212 106) scale(.55)"><use href="#wb-lolli"/></g>
+<g transform="translate(312 132) scale(.85)"><use href="#wb-ginger"/></g>
+<g transform="translate(92 220) rotate(18) scale(.7)"><use href="#wb-cane"/></g>
+<rect x="40" y="250" width="130" height="66" rx="4" fill="#A97B52" stroke="#7E5634" stroke-width="4"/>
+<path d="M40 272h130M40 294h130" stroke="#7E5634" stroke-width="3"/>
+<g transform="translate(205 356) scale(1.05)"><use href="#wb-ginger"/></g>
+<rect x="270" y="288" width="320" height="14" rx="3" fill="#7E5634"/>
+<path d="M292 302v86M568 302v86" stroke="#7E5634" stroke-width="12" stroke-linecap="round"/>
+<g transform="translate(320 270) scale(.9)"><use href="#wb-ginger"/></g>
+<g transform="translate(372 284) rotate(-78) scale(.7)"><use href="#wb-cane"/></g>
+<g transform="translate(470 240) scale(.75)"><use href="#wb-lolli"/></g>
+<rect x="512" y="250" width="54" height="38" rx="3" fill="#FFFFFF" stroke="#D7263D" stroke-width="3"/>
+<path d="M522 250v38M536 250v38M550 250v38" stroke="#D7263D" stroke-width="5"/>
+<g transform="translate(672 150) rotate(-25) scale(.75)"><use href="#wb-cane"/></g>
+<polygon points="750,60 690,160 810,160" fill="#1F7A4D"/>
+<polygon points="750,115 670,240 830,240" fill="#1F7A4D"/>
+<polygon points="750,185 650,330 850,330" fill="#1F7A4D"/>
+<rect x="736" y="330" width="28" height="44" fill="#7E5634"/>
+<g transform="translate(750 44)" style="color: #F2B544"><path d="M0-16l4.7 9.8 10.6 1.3-7.8 7.3 2 10.6L0 7.8-9.5 13l2-10.6-7.8-7.3 10.6-1.3z" fill="#F2B544"/></g>
+<circle cx="722" cy="140" r="8" fill="#D7263D"/><circle cx="772" cy="210" r="8" fill="#F2B544"/><circle cx="712" cy="270" r="9" fill="#2E6FB0"/><circle cx="800" cy="300" r="9" fill="#D7263D"/><circle cx="745" cy="250" r="7" fill="#F2B544"/>
+<g transform="translate(790 196) rotate(10) scale(.55)"><use href="#wb-cane"/></g>
+<g transform="translate(612 300) rotate(6) scale(.7)"><use href="#wb-cane"/></g>
+<rect x="592" y="338" width="74" height="54" rx="4" fill="#1F7A4D"/><path d="M629 338v54M592 362h74" stroke="#F2B544" stroke-width="7"/>
+<rect x="690" y="372" width="56" height="34" rx="4" fill="#C23A35"/><path d="M718 372v34" stroke="#FFFFFF" stroke-width="6"/>
+</svg>
+<p style="margin: 0; font-size: 19px; font-weight: 800; color: #5A4A30">Euer Code: erst die erste Anzahl, dann die zweite (zwei Ziffern).</p>
+</sc-if>
+
+<sc-if value="{{isR7}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; font-size: 23px; line-height: 1.45; color: #2A3A50">In der Eisbibliothek liegen zwei Briefe von Frostbart. Jeder Buchstabe wurde im Alphabet <b>um eine Stelle nach hinten</b> verschoben – aus A wurde B, aus B wurde C …</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<sc-for list="{{r7cols}}" as="c" hint-placeholder-count="2">
+<div style="border-radius: 20px; background: {{c.soft}}; border: 3px solid {{c.color}}; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="align-self: flex-start; background: {{c.color}}; color: #fff; border-radius: 999px; padding: 4px 14px; font-size: 18px; font-weight: 900">{{c.name}}</div>
+<div style="background: #FFFDF7; border-radius: 14px; padding: 14px 10px; font-family: Fredoka, sans-serif; font-size: 34px; font-weight: 600; letter-spacing: 5px; color: #12344F; text-align: center; line-height: 1.3; white-space: pre-line">{{c.letter}}</div>
+</div>
+</sc-for>
+</div>
+<div style="display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{alphabet}}" as="a" hint-placeholder-count="26">
+<div style="height: 42px; border-radius: 10px; background: #DCEFFA; color: #12344F; font-family: Fredoka, sans-serif; font-size: 24px; font-weight: 600; display: flex; align-items: center; justify-content: center">{{a}}</div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 20px; font-weight: 800; color: #5A4A30">Entschlüsselt euren Brief. Das letzte Wort verrät das Versteck – gebt es ein.</p>
+</sc-if>
+
+<sc-if value="{{isR8}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; font-size: 23px; line-height: 1.45; color: #2A3A50">Zusammen ergeben eure Schlüssel-Hälften den goldenen Schlüssel zum Tresorraum. Dort wartet die Sternenglocke hinter einem <b>vierstelligen Zahlenschloss</b>. Beide Teams kommen auf denselben Code – wer ist schneller? <b>5 Sterne für Platz 1, 3 für Platz 2.</b></p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+<sc-for list="{{r8cols}}" as="c" hint-placeholder-count="2">
+<div style="border-radius: 20px; background: {{c.soft}}; border: 3px solid {{c.color}}; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0">
+<div style="align-self: flex-start; background: {{c.color}}; color: #fff; border-radius: 999px; padding: 4px 14px; font-size: 18px; font-weight: 900">{{c.name}}</div>
+<sc-for list="{{c.clues}}" as="q" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 12px; padding: 7px 12px">
+<span style="flex: none; width: 34px; height: 40px; border-radius: 8px; background: #1B2A41; color: #F2B544; font-family: Fredoka, sans-serif; font-size: 20px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{q.n}}</span>
+<span style="font-size: 18px; line-height: 1.3; font-weight: 800; color: #1B2A41">{{q.text}}</span>
+</div>
+</sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{c.log}}" as="l" hint-placeholder-count="6">
+<span style="background: #1B2A41; color: #fff; border-radius: 999px; padding: 4px 10px; font-size: 14px; font-weight: 800">{{l.place}}: <b style="color: #F2B544">{{l.value}}</b></span>
+</sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<div style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 8px">
+<sc-if value="{{timeUp}}" hint-placeholder-val="{{false}}">
+<div class="pop" style="display: flex; align-items: center; gap: 10px; background: #FBE3DF; color: #9A2B27; border-radius: 14px; padding: 10px 18px; font-size: 21px; font-weight: 900"><svg width="26" height="26" aria-hidden="true"><use href="#i-clock"></use></svg>Die Zeit ist um!</div>
+</sc-if>
+<sc-if value="{{notTimeUp}}" hint-placeholder-val="{{true}}">
+<div style="font-size: 18px; font-weight: 800; color: #5A6A80">{{pointsLine}}</div>
+</sc-if>
+<sc-if value="{{notRevealed}}" hint-placeholder-val="{{true}}">
+<button class="btn" onClick="{{reveal}}" style="flex: none; height: 64px; padding: 0 30px; border: 0; border-radius: 18px; background: {{revealBg}}; color: {{revealFg}}; font-family: Fredoka, sans-serif; font-size: 26px; font-weight: 600">{{revealBtnLabel}}</button>
+</sc-if>
+</div>
+
+<sc-if value="{{revealed}}" hint-placeholder-val="{{false}}">
+<div class="rise" style="position: absolute; left: 0; right: 0; bottom: 0; background: #F2B544; color: #1B2A41; padding: 26px 40px; display: flex; align-items: center; gap: 28px">
+<div style="flex: none; text-align: center; min-width: 170px">
+<div style="font-size: 16px; font-weight: 900; letter-spacing: .1em; color: #6A4200">{{solutionLabel}}</div>
+<div style="font-family: Fredoka, sans-serif; font-size: 36px; font-weight: 700; letter-spacing: 2px; line-height: 1.15; color: #8E241F">{{solA}}</div>
+<div style="font-family: Fredoka, sans-serif; font-size: 36px; font-weight: 700; letter-spacing: 2px; line-height: 1.15; color: #135C43">{{solB}}</div>
+</div>
+<p style="margin: 0; flex: 1; font-size: 21px; line-height: 1.45; font-weight: 800">{{solvedStory}}</p>
+<button class="btn" onClick="{{next}}" style="flex: none; height: 76px; padding: 0 30px; border: 0; border-radius: 20px; background: #1B2A41; color: #fff; font-family: Fredoka, sans-serif; font-size: 26px; font-weight: 600; display: flex; align-items: center; gap: 12px">{{nextLabel}}<svg width="28" height="28" aria-hidden="true"><use href="#i-arrow"></use></svg></button>
+</div>
+</sc-if>
+</main>
+</div>
+</sc-if>
+
+<sc-if value="{{isEnd}}" hint-placeholder-val="{{false}}">
+<div style="position: relative; display: flex; justify-content: center; padding-top: 20px">
+<div class="rise" style="width: 1400px; background: #FBF6EC; color: #1E2A3A; border-radius: 32px; padding: 48px 64px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 26px; text-align: center">
+<svg width="150" height="150" style="color: #F2B544" aria-hidden="true"><use href="#i-bellfill"></use></svg>
+<h2 style="margin: 0; font-family: Fredoka, sans-serif; font-size: 66px; font-weight: 700; color: #1B2A41; line-height: 1.05">Die Sternenglocke läutet!</h2>
+<div style="font-family: Fredoka, sans-serif; font-size: 40px; font-weight: 600; color: {{winnerColor}}">{{winnerLine}}</div>
+<div style="display: flex; gap: 28px">
+<sc-for list="{{endTeams}}" as="e" hint-placeholder-count="2">
+<div style="width: 380px; border-radius: 26px; background: {{e.color}}; color: #fff; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<div style="font-family: Fredoka, sans-serif; font-size: 30px; font-weight: 600">{{e.name}}</div>
+<div style="display: flex; align-items: center; gap: 10px; font-family: Fredoka, sans-serif; font-size: 72px; font-weight: 700"><svg width="56" height="56" style="color: #F2B544" aria-hidden="true"><use href="#i-star"></use></svg>{{e.score}}</div>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; max-width: 1000px; font-size: 25px; line-height: 1.5; color: #2A3A50">Der Klang der Sternenglocke weht über den ganzen Nordpol. Die Rentiere scharren mit den Hufen, der Schlitten hebt ab – und Frostbart? Der hat heimlich mitgesummt. Frieda und alle Wichtel sagen Danke: Ihr habt Weihnachten gerettet!</p>
+<button class="btn" onClick="{{restart}}" style="height: 74px; padding: 0 40px; border: 0; border-radius: 22px; background: #1B2A41; color: #F2B544; font-family: Fredoka, sans-serif; font-size: 30px; font-weight: 600; display: flex; align-items: center; gap: 12px"><svg width="28" height="28" aria-hidden="true"><use href="#i-restart"></use></svg>Neues Spiel</button>
+</div>
+</div>
+</sc-if>
+
+</div>
+</template>
+<script>
+
+class DCLogic { constructor(p){ this.props = p || {}; this.state = {}; } setState(o){ Object.assign(this.state, typeof o === 'function' ? o(this.state) : o); DC.schedule(); } forceUpdate(){ DC.schedule(); } }
+const DC = (function(){
+  const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+  let tpl, host, comp, pending = false;
+  function get(scope, path){ path = (path || '').trim(); if (path === 'true') return true; if (path === 'false') return false; if (/^-?\d+(\.\d+)?$/.test(path)) return +path; let v = scope; for (const k of path.split('.')) { if (v == null) return undefined; v = v[k]; } return v; }
+  function whole(s){ const m = (s || '').match(/^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/); return m ? m[1] : null; }
+  function interp(s, scope){ return s.replace(HOLE, (_, p) => { const v = get(scope, p); return v == null ? '' : String(v); }); }
+  function build(node, scope, out){
+    if (node.nodeType === 3) { out.push({ t: '#text', text: interp(node.nodeValue, scope) }); return; }
+    if (node.nodeType !== 1) return;
+    const tag = node.localName;
+    if (tag === 'sc-for') { const list = get(scope, whole(node.getAttribute('list'))) || []; const as = node.getAttribute('as') || 'item'; list.forEach((it, i) => { const s = Object.create(scope); s[as] = it; s.$index = i; for (const c of node.childNodes) build(c, s, out); }); return; }
+    if (tag === 'sc-if') { if (get(scope, whole(node.getAttribute('value')))) for (const c of node.childNodes) build(c, scope, out); return; }
+    const v = { t: tag, ns: node.namespaceURI, attrs: {}, on: {}, kids: [] };
+    for (const a of node.attributes) {
+      const n = a.name;
+      if (n.indexOf('hint-') === 0) continue;
+      if (n.indexOf('on') === 0) { const w = whole(a.value); if (w) { let ev = n.slice(2).toLowerCase(); if (ev === 'change') ev = 'input'; v.on[ev] = get(scope, w); } continue; }
+      v.attrs[n] = a.value.indexOf('{{') >= 0 ? interp(a.value, scope) : a.value;
+    }
+    for (const c of node.childNodes) build(c, scope, v.kids);
+    out.push(v);
+  }
+  function create(v){
+    if (v.t === '#text') { const t = document.createTextNode(v.text); t.__dc = 1; return t; }
+    const el = document.createElementNS(v.ns, v.t); el.__dc = 1; el.__a = {}; el.__h = {}; update(el, v); return el;
+  }
+  function update(el, v){
+    for (const n in v.attrs) { const val = v.attrs[n]; if (el.__a[n] !== val) { el.__a[n] = val; if (n === 'value' && el.tagName === 'INPUT') { if (document.activeElement !== el) el.value = val; } else el.setAttribute(n, val); } }
+    for (const ev in v.on) { if (!(ev in el.__h)) el.addEventListener(ev, (e) => { const h = el.__h[ev]; if (typeof h === 'function') h(e); }); el.__h[ev] = v.on[ev]; }
+    patch(el, v.kids);
+  }
+  function same(d, v){ return v.t === '#text' ? d.nodeType === 3 : (d.nodeType === 1 && d.localName === v.t && d.namespaceURI === v.ns); }
+  function patch(parent, kids){
+    const ours = Array.prototype.filter.call(parent.childNodes, (n) => n.__dc);
+    kids.forEach((v, i) => {
+      const d = ours[i];
+      if (d && same(d, v)) { if (v.t === '#text') { if (d.nodeValue !== v.text) d.nodeValue = v.text; } else update(d, v); }
+      else { const n = create(v); if (d) parent.replaceChild(n, d); else { const last = i ? ours[i - 1] || null : null; parent.appendChild(n); } ours[i] = n; }
+    });
+    for (let i = kids.length; i < ours.length; i++) if (ours[i] && ours[i].parentNode === parent) parent.removeChild(ours[i]);
+  }
+  function render(){ pending = false; const scope = comp.renderVals(); const out = []; for (const c of tpl.childNodes) build(c, scope, out); patch(host, out); }
+  return {
+    schedule(){ if (!comp || pending) return; pending = true; Promise.resolve().then(render); },
+    mount(Cls, tplEl, hostEl){ tpl = tplEl.content; host = hostEl; comp = new Cls({}); render(); if (comp.componentDidMount) comp.componentDidMount(); }
+  };
+})();
+
+const ROOMS = [
+  { place: 'Postamt', title: 'Die vereisten Wunschzettel', skill: 'Sprache', icon: '#i-mail', kind: 'word', answers: ['STERN', 'KERZE'], hints: ['Euer erstes Wort: Damit fliegt der Weihnachtsmann durch die Nacht.', 'Euer erstes Wort: Darin lag das Christkind im Stall.'], solved: 'Rot: SCHLITTEN, TANNE, ENGEL, RENTIER, NIKOLAUS. Grün: KRIPPE, ELCH, RODEL, ZIMT, ENGEL. Die Eisschicht zerspringt – weiter in die Backstube!' },
+  { place: 'Backstube', title: 'Die Plätzchen-Waagen', skill: 'Logik & Rechnen', icon: '#i-cookie', kind: 'num', answers: ['34', '33'], hints: ['Ein Keks ist bei euch 4 wert. Und: Punkt vor Strich!', 'Ein Keks ist bei euch 7 wert. Und: Punkt vor Strich!'], solved: 'Rot: Keks 4, Stern 6, Glocke 5 – also 4 + 6 · 5 = 34. Grün: Keks 7, Stern 4, Glocke 5 – also 5 + 7 · 4 = 33. Der Ofen springt auf!' },
+  { place: 'Glockenturm', title: 'Die verstellten Melodien', skill: 'Gehör & Gedächtnis', icon: '#i-bell', kind: 'num', answers: ['31425', '25134'], hints: ['Eure Melodie beginnt mit Glocke 3.', 'Eure Melodie beginnt mit Glocke 2.'], solved: 'Rot: 3 – 1 – 4 – 2 – 5. Grün: 2 – 5 – 1 – 3 – 4. Die Turmuhr spielt wieder richtig, und eine Falltür führt hinunter zur Wichtelbühne.' },
+  { place: 'Wichtelbühne', title: 'Bringt Frostbart zum Lachen', skill: 'Kreativität & Auftreten', icon: '#i-mask', kind: 'judge', answers: ['', ''], hints: ['', ''], solved: 'Frostbart versucht ernst zu bleiben – dann prustet er los. Eine dicke Eisschicht schmilzt. Weiter in den Rentierstall!' },
+  { place: 'Rentierstall', title: 'Kometens Hufspuren', skill: 'Raumvorstellung', icon: '#i-antler', kind: 'word', answers: ['HAFER', 'MOOS'], hints: ['Nach eurem ersten Schritt landet ihr auf einem H.', 'Nach eurem ersten Schritt landet ihr auf einem M.'], solved: 'Rot: H – A – F – E – R. Grün: M – O – O – S. Komet schmatzt zufrieden und stupst mit der Nase gegen eine Kiste: „Spielzeugwerkstatt“.' },
+  { place: 'Werkstatt', title: 'Das Werkstatt-Wimmelbild', skill: 'Genau hinschauen', icon: '#i-gift', kind: 'num', answers: ['73', '45'], hints: ['Lollis zählen nicht! Schaut hinter den Baum, unter das Regal und in den Strumpf.', 'Die Holzkiste und der Strumpf sind keine Geschenke. Der Stern ist keine Kugel.'], solved: 'Rot: 7 Zuckerstangen, 3 Lebkuchenmänner. Grün: 4 Geschenke, 5 Christbaumkugeln. Hinter dem Regal knarrt eine Geheimtür zur Eisbibliothek.' },
+  { place: 'Eisbibliothek', title: 'Frostbarts Geheimbriefe', skill: 'Code knacken', icon: '#i-book', kind: 'word', answers: ['KAMIN', 'STIEFEL'], hints: ['Geht einen Schritt zurück: Aus E wird D, aus F wird E …', 'Geht einen Schritt zurück: Aus E wird D, aus F wird E …'], solved: 'Rot: „Der Schlüssel liegt im KAMIN.“ Grün: „Der Schlüssel steckt im STIEFEL.“ Zwei Hälften eines goldenen Schlüssels – sie passen zusammen!' },
+  { place: 'Tresorraum', title: 'Das Zahlenschloss', skill: 'Alles kombinieren', icon: '#i-lock', kind: 'num', answers: ['5734', '5734'], final: true, hints: ['STERN hat 5 Buchstaben. Die Quersumme von 34 ist 3 + 4.', 'KERZE hat 5 Buchstaben, STIEFEL hat 7.'], solved: '5 – 7 – 3 – 4. Klick! Der Tresor springt auf und die Sternenglocke leuchtet golden.' }
+];
+const FREQ = [523.25, 587.33, 659.25, 783.99, 880.0];
+const MELODIES = [[3, 1, 4, 2, 5], [2, 5, 1, 3, 4]];
+const GRID = ['#TMBWR', 'LOOIOU', 'HNAZSG', 'CVEYST', 'MIFOJE', '*UDKLN'];
+const COLORS = [{ c: '#C23A35', soft: '#FDEEEC' }, { c: '#1A7A5A', soft: '#E9F6F0' }];
+const ICON = { K: ['#i-cookie', '#A0612B', '#E8B47A'], S: ['#i-star', '#D99A12', '#F2B544'], G: ['#i-bellfill', '#2E6FB0', '#8FC1F0'] };
+const EQS = [
+  [['KKK', '12'], ['SK', '10'], ['GGS', '16'], ['K+S·G', '?']],
+  [['KK', '14'], ['SSK', '15'], ['GS', '9'], ['G+K·S', '?']]
+];
+function freshTeam(name, score) {
+  return { name: name, score: score || 0, input: '', solved: false, place: 0, gained: 0, hintUsed: false, frozenUntil: 0, shake: 0, judge: null, msg: '', msgKind: 'info', pop: 0 };
+}
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { screen: 'setup', roomIdx: 0, startRoom: 0, minutes: 3, timeLeft: 180, running: false, timeUp: false, revealed: false, sound: true, plays: [0, 0], holding: false, litBell: -1, now: Date.now(), teams: [freshTeam('Team Lebkuchen'), freshTeam('Team Schneeflocke')] };
+    const f = [];
+    for (let i = 0; i < 46; i++) {
+      const s = 4 + ((i * 7) % 8);
+      f.push({ left: ((i * 37) % 100) + '%', top: ((i * 53) % 100) + '%', size: s + 'px', op: (0.25 + (i % 5) * 0.12).toFixed(2), dur: (14 + (i % 7) * 3) + 's', delay: '-' + ((i * 1.7) % 20).toFixed(1) + 's' });
+    }
+    this.flakes = f;
+    const pal = ['#E5484D', '#F2B544', '#3FB68B', '#5BA7F0'];
+    this.bulbs = [];
+    for (let i = 0; i < 32; i++) { const x = 30 + i * 60; const ph = (x % 120) / 120; this.bulbs.push({ x: x + 'px', y: Math.round(6 + 32 * ph * (1 - ph)) + 'px', c: pal[i % 4] }); }
+  }
+  componentDidMount() { this.lastSec = Date.now(); this.iv = setInterval(() => this.tick(), 400); }
+  componentWillUnmount() { clearInterval(this.iv); clearTimeout(this.holdT); clearTimeout(this.litT); }
+  room() { return this.state.screen === 'room' ? ROOMS[this.state.roomIdx] : null; }
+  tick() {
+    const s = this.state, now = Date.now(), upd = { now: now };
+    if (s.screen === 'room' && s.running && !s.revealed && !s.timeUp) {
+      if (now - this.lastSec >= 1000) {
+        this.lastSec += 1000;
+        const tl = Math.max(0, s.timeLeft - 1);
+        upd.timeLeft = tl;
+        if (tl === 0) { upd.timeUp = true; upd.running = false; this.sfx('timeup'); }
+        else if (tl <= 5) this.sfx('tick');
+      }
+    } else { this.lastSec = now; }
+    this.setState(upd);
+  }
+  setTeam(ti, patch) { this.setState({ teams: this.state.teams.map((t, i) => (i === ti ? Object.assign({}, t, patch) : t)) }); }
+  blockReason(ti) {
+    const s = this.state, t = s.teams[ti];
+    if (s.revealed) return 'Die Lösung wird gerade gezeigt.';
+    if (s.timeUp) return 'Die Zeit ist abgelaufen.';
+    if (t.frozenUntil > Date.now()) return 'Noch eingefroren …';
+    if (!s.running) return 'Das Spiel ist pausiert.';
+    return '';
+  }
+  press(ti, ch) {
+    const t = this.state.teams[ti];
+    if (t.solved || this.blockReason(ti) || t.input.length >= 10) return;
+    this.setTeam(ti, { input: t.input + ch, msg: '' });
+  }
+  back(ti) { const t = this.state.teams[ti]; if (!t.solved) this.setTeam(ti, { input: t.input.slice(0, -1) }); }
+  check(ti) {
+    const s = this.state, r = this.room(), t = s.teams[ti];
+    if (!r || t.solved) return;
+    const why = this.blockReason(ti);
+    if (why) { this.setTeam(ti, { msg: why, msgKind: 'info' }); return; }
+    if (!t.input) { this.setTeam(ti, { msg: 'Erst eine Lösung eintippen.', msgKind: 'info' }); return; }
+    if (t.input.trim().toUpperCase() === r.answers[ti]) {
+      const already = s.teams.filter((x) => x.solved).length;
+      const pts = r.final ? (already ? 3 : 5) : (already ? 2 : 3);
+      const teams = s.teams.map((x, i) => (i === ti ? Object.assign({}, x, { solved: true, place: already + 1, gained: pts, score: x.score + pts, pop: x.pop + 1, msg: 'Richtig!', msgKind: 'ok' }) : x));
+      const both = teams.every((x) => x.solved);
+      this.setState({ teams: teams, revealed: both ? true : s.revealed, running: both ? false : s.running });
+      this.sfx(both ? 'reveal' : 'ok'); this.buzz(30);
+    } else {
+      this.setTeam(ti, { input: '', frozenUntil: Date.now() + 8000, shake: t.shake + 1, msg: 'Leider falsch – 8 Sekunden eingefroren!', msgKind: 'err' });
+      this.sfx('err'); this.buzz([60, 40, 60]);
+    }
+  }
+  hint(ti) {
+    const s = this.state, t = s.teams[ti];
+    if (t.solved) { this.setTeam(ti, { msg: 'Ihr habt den Raum schon gelöst.', msgKind: 'info' }); return; }
+    if (s.revealed || s.timeUp) { this.setTeam(ti, { msg: 'Jetzt gibt es keinen Tipp mehr.', msgKind: 'info' }); return; }
+    if (t.hintUsed) { this.setTeam(ti, { msg: 'Ihr habt den Tipp schon gekauft.', msgKind: 'info' }); return; }
+    this.setTeam(ti, { hintUsed: true, score: Math.max(0, t.score - 1), pop: t.pop + 1, msg: 'Tipp gekauft: −1 Stern', msgKind: 'info' });
+  }
+  reveal() {
+    const s = this.state, r = this.room();
+    if (!r || s.revealed) return;
+    let teams = s.teams;
+    if (r.kind === 'judge') teams = teams.map((t) => Object.assign({}, t, { score: t.score + (t.judge || 0), pop: t.pop + 1, msg: '+' + (t.judge || 0) + ' Sterne von Frostbart', msgKind: 'ok' }));
+    this.setState({ teams: teams, revealed: true, running: false });
+    this.sfx('reveal');
+  }
+  enterRoom(idx, teams) {
+    this.lastSec = Date.now();
+    this.setState({ screen: 'room', roomIdx: idx, timeLeft: this.state.minutes * 60, running: true, timeUp: false, revealed: false, plays: [0, 0], teams: teams.map((t) => freshTeam(t.name, t.score)) });
+  }
+  next() {
+    const s = this.state;
+    if (s.roomIdx >= ROOMS.length - 1) { this.setState({ screen: 'end', running: false }); this.sfx('win'); return; }
+    this.enterRoom(s.roomIdx + 1, s.teams);
+  }
+  restart() {
+    clearTimeout(this.holdT);
+    this.setState({ screen: 'setup', roomIdx: 0, startRoom: 0, running: false, timeUp: false, revealed: false, holding: false, teams: this.state.teams.map((t) => freshTeam(t.name, 0)) });
+  }
+  ac() {
+    try {
+      if (!this._ac) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; this._ac = new C(); }
+      if (this._ac.state === 'suspended') this._ac.resume();
+      return this._ac;
+    } catch (e) { return null; }
+  }
+  bellTone(f, when) {
+    const a = this.ac(); if (!a) return;
+    const t = a.currentTime + (when || 0) + 0.02;
+    [[1, 0.5, 2.2], [2.01, 0.16, 1.2], [3.02, 0.08, 0.7], [4.2, 0.04, 0.4]].forEach((p) => {
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = 'sine'; o.frequency.value = f * p[0];
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(p[1] * 0.5, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
+      o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + p[2] + 0.05);
+    });
+  }
+  blip(f, when, d, type, v) {
+    const a = this.ac(); if (!a) return;
+    const t = a.currentTime + when + 0.02, o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'triangle'; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v || 0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + d + 0.05);
+  }
+  sfx(kind) {
+    if (!this.state.sound) return;
+    if (kind === 'ok') [659.25, 783.99, 1046.5].forEach((f, i) => this.blip(f, i * 0.09, 0.35));
+    else if (kind === 'err') { this.blip(220, 0, 0.18, 'square', 0.06); this.blip(175, 0.16, 0.3, 'square', 0.06); }
+    else if (kind === 'reveal') [523.25, 659.25, 783.99].forEach((f, i) => this.bellTone(f, i * 0.12));
+    else if (kind === 'timeup') [392, 330, 262].forEach((f, i) => this.blip(f, i * 0.22, 0.4, 'triangle', 0.18));
+    else if (kind === 'tick') this.blip(1300, 0, 0.06, 'sine', 0.06);
+    else if (kind === 'win') [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((f, i) => this.bellTone(f, i * 0.2));
+  }
+  buzz(p) { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+  renderVals() {
+    const s = this.state, r = this.room(), now = s.now;
+    const inRoom = s.screen === 'room';
+    const idx = s.screen === 'end' ? 99 : (inRoom ? s.roomIdx : -1);
+    const stations = ROOMS.map((x, i) => {
+      const done = i < idx, cur = i === idx;
+      return { icon: x.icon, label: 'Raum ' + (i + 1) + ': ' + x.place, bg: done ? '#F2B544' : (cur ? '#FFFFFF' : '#1C2D46'), fg: done || cur ? '#1B2A41' : '#8FA3C0', ring: cur ? '0 0 0 6px #F2B54466' : 'none' };
+    });
+    const m = Math.floor(s.timeLeft / 60), sec = s.timeLeft % 60;
+    const kind = r ? r.kind : '';
+    const anySolved = s.teams.some((t) => t.solved);
+    const teams = s.teams.map((t, ti) => {
+      const frozenLeft = Math.max(0, Math.ceil((t.frozenUntil - now) / 1000));
+      const blocked = !!this.blockReason(ti) || t.solved;
+      const ready = !blocked && t.input.length > 0;
+      const len = r && r.answers[ti] ? r.answers[ti].length : 5;
+      const ph = Array(len).fill('_').join(' ');
+      return {
+        name: t.name, score: t.score, col: ti === 0 ? '1' : '3', color: COLORS[ti].c,
+        popClass: t.pop ? (t.pop % 2 ? 'pop' : 'rise') : '',
+        msg: t.msg, msgColor: t.msgKind === 'err' ? '#FF8A80' : (t.msgKind === 'ok' ? '#7FE0B5' : '#C8D6EA'),
+        showInput: kind !== 'judge' && !t.solved, showJudge: kind === 'judge', showSolved: kind !== 'judge' && t.solved,
+        isWord: kind === 'word', isNum: kind === 'num',
+        display: t.input || ph, fieldColor: t.input ? '#FFFFFF' : '#4E6383', fieldBorder: t.msgKind === 'err' && frozenLeft > 0 ? '#FF6B60' : '#2A3E5C',
+        shakeClass: t.shake ? (t.shake % 2 ? 'shakeA' : 'shakeB') : '',
+        keyOpacity: blocked ? '0.45' : '1',
+        letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((ch) => ({ ch: ch, press: () => this.press(ti, ch) })),
+        nums: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((ch) => ({ ch: ch, press: () => this.press(ti, ch) })),
+        back: () => this.back(ti), check: () => this.check(ti), hint: () => this.hint(ti),
+        checkBg: ready ? COLORS[ti].c : '#33455F', checkFg: ready ? '#FFFFFF' : '#A9BBD6', checkDisabled: ready ? 'false' : 'true',
+        hintText: r ? r.hints[ti] : '', hintDisabled: t.hintUsed ? 'true' : 'false', hintFg: t.hintUsed ? '#6F82A0' : '#DCE6F3', hintShown: t.hintUsed,
+        judgeBtns: [0, 1, 2, 3].map((n) => ({ label: String(n), pressed: t.judge === n ? 'true' : 'false', pick: () => { if (!s.revealed) this.setTeam(ti, { judge: n }); }, star: t.judge === n ? '#1B2A41' : '#F2B544', bg: t.judge === n ? '#F2B544' : '#22344F', fg: t.judge === n ? '#1B2A41' : '#FFFFFF', border: t.judge === n ? '#FFFFFF' : '#22344F' })),
+        placeLabel: t.place === 1 ? 'Als erstes Team!' : 'Als zweites Team!', gained: t.gained,
+        frozen: frozenLeft > 0 && !t.solved, frozenLeft: frozenLeft
+      };
+    });
+    const ti0 = s.teams[0].name, ti1 = s.teams[1].name;
+    const win = s.teams[0].score === s.teams[1].score ? -1 : (s.teams[0].score > s.teams[1].score ? 0 : 1);
+    const nextR = ROOMS[s.roomIdx + 1];
+    const col = (ti, extra) => Object.assign({ name: s.teams[ti].name, color: COLORS[ti].c, soft: COLORS[ti].soft }, extra);
+    return {
+      flakes: this.flakes, stations: stations, bulbs: this.bulbs,
+      isSetup: s.screen === 'setup', notSetup: s.screen !== 'setup', isIntro: s.screen === 'intro', inRoom: inRoom, isEnd: s.screen === 'end',
+      nameA: ti0, nameB: ti1,
+      onNameA: (e) => this.setTeam(0, { name: e.target.value }), onNameB: (e) => this.setTeam(1, { name: e.target.value }),
+      timeOpts: [2, 3, 4].map((n) => ({ label: n + ' Min', pressed: s.minutes === n ? 'true' : 'false', pick: () => this.setState({ minutes: n, timeLeft: n * 60 }), bg: s.minutes === n ? '#1B2A41' : '#FFFFFF', fg: s.minutes === n ? '#F2B544' : '#1B2A41', border: s.minutes === n ? '#1B2A41' : '#D5CBB8' })),
+      roomChips: ROOMS.map((x) => ({ icon: x.icon, skill: x.skill })),
+      toIntro: () => { this.ac(); this.setState({ screen: 'intro', teams: s.teams.map((t, i) => freshTeam(t.name.trim() || (i ? 'Team Schneeflocke' : 'Team Lebkuchen'), 0)) }); },
+      begin: () => { this.ac(); this.enterRoom(s.startRoom, s.teams); },
+      beginLabel: 'Raum ' + (s.startRoom + 1) + ' betreten',
+      startOpts: ROOMS.map((x, i) => ({ label: String(i + 1), aria: 'Start in Raum ' + (i + 1) + ': ' + x.place, pressed: s.startRoom === i ? 'true' : 'false', pick: () => this.setState({ startRoom: i }), bg: s.startRoom === i ? '#1B2A41' : '#FFFFFF', fg: s.startRoom === i ? '#F2B544' : '#1B2A41', border: s.startRoom === i ? '#1B2A41' : '#D5CBB8' })),
+      rules: [
+        { icon: '#i-mail', text: 'Jedes Team hat in jedem Raum seine eigene Rätsel-Hälfte in seiner Farbe – abgucken bringt nichts!' },
+        { icon: '#i-check', text: 'Lösung gefunden? Eine Person tippt sie ins eigene Team-Feld am Board.' },
+        { icon: '#i-star', text: 'Erstes Team richtig: 3 Sterne, zweites Team: 2 Sterne.' },
+        { icon: '#i-snow', text: 'Falsche Eingabe: Euer Feld friert 8 Sekunden ein.' },
+        { icon: '#i-bulb', text: 'Ein Tipp kostet 1 Stern.' },
+        { icon: '#i-restart', text: 'Wechselt euch am Board ab – jede und jeder kommt einmal dran!' }
+      ],
+      timerText: m + ':' + String(sec).padStart(2, '0'), timerColor: s.timeLeft <= 30 ? '#FF8A80' : '#FFFFFF',
+      addMinute: () => { if (!inRoom || s.revealed) return; this.lastSec = Date.now(); this.setState({ timeLeft: s.timeLeft + 60, timeUp: false, running: true }); },
+      togglePause: () => { if (!inRoom || s.revealed || s.timeUp) return; this.lastSec = Date.now(); this.setState({ running: !s.running }); },
+      pauseIcon: s.running ? '#i-pause' : '#i-play', pauseLabel: s.running ? 'Pause' : 'Weiter',
+      toggleSound: () => this.setState({ sound: !s.sound }), soundIcon: s.sound ? '#i-sound' : '#i-mute', soundLabel: s.sound ? 'Ton ausschalten' : 'Ton einschalten',
+      holdDown: () => { clearTimeout(this.holdT); this.setState({ holding: true }); this.holdT = setTimeout(() => this.restart(), 1200); },
+      holdUp: () => { clearTimeout(this.holdT); if (this.state.holding) this.setState({ holding: false }); },
+      holdWidth: s.holding ? '100%' : '0%', holdTrans: s.holding ? 'width 1.2s linear' : 'width .15s ease-out',
+      teams: teams,
+      roomNum: s.roomIdx + 1, roomPlace: r ? r.place : '', roomTitle: r ? r.title : '', roomSkill: r ? r.skill : '', roomIcon: r ? r.icon : '#i-star',
+      isR1: inRoom && s.roomIdx === 0, isR2: inRoom && s.roomIdx === 1, isR3: inRoom && s.roomIdx === 2, isR4: inRoom && s.roomIdx === 3,
+      isR5: inRoom && s.roomIdx === 4, isR6: inRoom && s.roomIdx === 5, isR7: inRoom && s.roomIdx === 6, isR8: inRoom && s.roomIdx === 7,
+      bells: FREQ.map((f, i) => ({ n: i + 1, size: String(118 - i * 12), aria: 'Glocke ' + (i + 1) + ' anhören', color: s.litBell === i ? '#F2B544' : '#C9952A', bg: s.litBell === i ? '#FFF1D6' : 'transparent', play: () => { this.bellTone(f); clearTimeout(this.litT); this.setState({ litBell: i }); this.litT = setTimeout(() => this.setState({ litBell: -1 }), 450); } })),
+      grid: GRID.join('').split('').map((ch) => { const st = ch === '*' ? 0 : (ch === '#' ? 1 : -1); return { ch: st >= 0 ? '' : ch, isStart: st >= 0, bg: st >= 0 ? COLORS[st].c : '#FFFFFF', fg: st >= 0 ? '#FFFFFF' : '#1B2A41' }; }),
+      r1cols: [0, 1].map((ti) => col(ti, { words: [['LITTSCHEN', 'NANTE', 'LENGE', 'TIERREN', 'LAUSKINO'], ['PRIPKE', 'CHLE', 'DOLER', 'MITZ', 'GLENE']][ti].map((w, i) => ({ n: i + 1, word: w, len: w.length })) })),
+      r2cols: [0, 1].map((ti) => col(ti, { eqs: EQS[ti].map((eq) => { const q = eq[1] === '?'; const parts = []; const src = eq[0]; for (let i = 0; i < src.length; i++) { const ch = src[i]; if (ICON[ch]) { if (parts.length && parts[parts.length - 1].isIcon) parts.push({ isIcon: false, isText: true, text: '+', color: q ? '#FFFFFF' : '#1B2A41' }); parts.push({ isIcon: true, isText: false, icon: ICON[ch][0], color: ICON[ch][q ? 2 : 1] }); } else parts.push({ isIcon: false, isText: true, text: ch, color: q ? '#FFFFFF' : '#1B2A41' }); } parts.push({ isIcon: false, isText: true, text: '= ' + eq[1], color: q ? '#F2B544' : '#1B2A41' }); return { parts: parts, bg: q ? '#1B2A41' : '#FFFFFF', border: q ? '#1B2A41' : '#E7DCC8' }; }) })),
+      r3cols: [0, 1].map((ti) => col(ti, { playsText: s.plays[ti] ? s.plays[ti] + '× gespielt' : 'noch nicht gespielt', play: () => { MELODIES[ti].forEach((n, i) => this.bellTone(FREQ[n - 1], i * 0.75)); const pl = this.state.plays.slice(); pl[ti]++; this.setState({ plays: pl }); } })),
+      r5cols: [0, 1].map((ti) => col(ti, { moves: [[['-90deg', 3], ['0deg', 2], ['90deg', 2], ['0deg', 3], ['-90deg', 4]], [['0deg', 2], ['90deg', 1], ['0deg', 2], ['90deg', 2]]][ti].map((m, i) => ({ n: i + 1, rot: m[0], k: String(m[1]) })) })),
+      r6cols: [0, 1].map((ti) => col(ti, { task: ['Zählt alle Zuckerstangen, dann alle Lebkuchenmänner.', 'Zählt alle Geschenke, dann alle Christbaumkugeln.'][ti] })),
+      r7cols: [0, 1].map((ti) => col(ti, { letter: ['EFS TDIMÜTTFM\nMJFHU JN\nLBNJO', 'EFS TDIMÜTTFM\nTUFDLU JN\nTUJFGFM'][ti] })),
+      r8cols: [0, 1].map((ti) => col(ti, {
+        clues: [
+          ['Buchstaben eures Postamt-Zauberworts', 'Buchstaben eures Postamt-Zauberworts'],
+          ['Quersumme eurer Backstuben-Zahl', 'Buchstaben eures Verstecks aus dem Geheimbrief'],
+          ['Die erste Glocke eurer Melodie', 'Die vierte Glocke eurer Melodie'],
+          ['Eure erste Werkstatt-Zahl minus die zweite', 'Buchstaben von Kometens Futter']
+        ].map((c, i) => ({ n: String(i + 1), text: c[ti] })),
+        log: [['STERN', '34', '31425', 'HAFER', '73', 'KAMIN'], ['KERZE', '33', '25134', 'MOOS', '45', 'STIEFEL']][ti].map((v, i) => ({ place: ['Postamt', 'Backstube', 'Glockenturm', 'Rentierstall', 'Werkstatt', 'Bibliothek'][i], value: v }))
+      })),
+      alphabet: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''),
+      timeUp: s.timeUp && !s.revealed, notTimeUp: !(s.timeUp && !s.revealed),
+      pointsLine: r && r.final ? 'Finale: 5 Sterne für das erste Team, 3 für das zweite · Falsch: 8 s eingefroren' : (kind === 'judge' ? 'Wählt die Sterne in den Team-Feldern, dann hier bestätigen.' : (anySolved ? 'Ein Team hat es schon! Für das zweite gibt es noch 2 Sterne.' : 'Erstes Team: 3 Sterne · zweites Team: 2 Sterne · Falsch: 8 s eingefroren')),
+      revealed: s.revealed, notRevealed: !s.revealed, reveal: () => this.reveal(),
+      revealBtnLabel: kind === 'judge' ? 'Sterne vergeben' : 'Lösung zeigen',
+      revealBg: kind === 'judge' || s.timeUp ? '#1B2A41' : '#E8DFCF', revealFg: kind === 'judge' || s.timeUp ? '#F2B544' : '#1B2A41',
+      solutionLabel: kind === 'judge' ? 'APPLAUS' : (r && r.final ? 'CODE' : 'LÖSUNGEN'), solA: kind === 'judge' ? 'Bravo!' : (r ? r.answers[0] : ''), solB: kind === 'judge' || (r && r.final) ? '' : (r ? r.answers[1] : ''),
+      solvedStory: r ? r.solved : '',
+      next: () => this.next(), nextLabel: nextR ? 'Weiter: ' + nextR.place : 'Zum Ende',
+      endTeams: s.teams.map((t, i) => ({ name: t.name, score: t.score, color: COLORS[i].c })),
+      winnerLine: win < 0 ? 'Unentschieden – beide Teams haben Weihnachten gerettet!' : s.teams[win].name + ' gewinnt!',
+      winnerColor: win < 0 ? '#1B2A41' : COLORS[win].c,
+      restart: () => this.restart()
+    };
+  }
+}
+(function(){
+  const st = document.getElementById('stage');
+  function fit(){ st.style.setProperty('--s', Math.min(innerWidth / 1920, innerHeight / 1080)); }
+  addEventListener('resize', fit); fit();
+  DC.mount(Component, document.getElementById('dc-tpl'), st);
+})();
+</script>
+<script>window.TOUR = { pos: "bl", steps: [
+  { title: "Willkommen", text: "<p>Ein weihnachtlicher Escape-Room für zwei Teams am Smartboard: 8 Räume, ca. 25–30 Minuten. Jedes Team löst in jedem Raum seine eigene Rätsel-Hälfte – im Finale kommen beide auf denselben Code.</p>" },
+  { sel: "#tm-names", title: "Teams benennen", text: "<p>Gebt den beiden Teams einen Namen. Rot spielt links, Grün rechts.</p>" },
+  { sel: "#tm-time", title: "Zeit pro Raum", text: "<p>Wie lange jeder Raum dauert. Während des Spiels kannst du oben pausieren oder eine Minute dazugeben.</p>" },
+  { sel: "#tm-room", title: "Weiterspielen", text: "<p>Für eine Fortsetzung in der nächsten Stunde startest du einfach in einem späteren Raum.</p>" },
+  { sel: "#tm-go", title: "Los geht's", text: "<p>Erst kommt die Geschichte mit den Regeln, dann Raum 1. Für den Glockenturm muss der Ton an sein.</p>" }
+]};</script>
+<script defer src="tour.js"></script>
+<script defer data-category="schule" src="protect.js"></script>
+</body>
+</html>
