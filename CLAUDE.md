@@ -128,6 +128,10 @@ Neue Tags, Kategorien oder Übersetzungen brauchen ggf. Änderungen in `app.js` 
 
 Schulspace nimmt nur eine einzelne HTML-Datei auf und entfernt PeerJS. `python3 tools/schulspace.py <datei.html> …` (Ziel per `OUT=…`) baut daraus eine Schulspace-Fassung: Schriften, `tour.js`, `cursor.js` und `knopf.js` eingebettet, `protect.js` entfernt, PeerJS entfernt und Online-Modi ausgeblendet (dateispezifisch in `PATCHES`). Die Dateien im Repo bleiben unverändert. Die Fassungen werden nicht ins Repo gelegt, sondern Marc als Datei gegeben.
 
+### Schulspace automatisch mitaktualisieren
+
+Marc möchte: **Ändert sich ein Tool, das schon auf Schulspace veröffentlicht ist, wird es dort ohne Nachfrage mitaktualisiert** (im bestehenden Eintrag, Link und QR-Code bleiben gleich). Welche Dateien veröffentlicht sind, steht in `tools/schulspace-ids.json` (Datei → Schulspace-ID und Adresse). Ablauf: Fassung mit `tools/schulspace.py` bauen → in Marcs Chrome `https://schulspace.de/content/edit/<id>` öffnen (Hinweisfenster „Verstanden – los geht's!“ schließen) → Datei per Upload in `#fileInput` legen, Inhalt in `#htmlCodeInput` übernehmen, `#fileInput` leeren → „Änderungen speichern“ → `…/u/mstroh/<slug>` kurz öffnen und prüfen. Schulspace ersetzt CDN-Skripte selbst durch eigene Kopien (`/static/libs/…`). Neue Tools werden **nicht** von selbst neu angelegt; nach einer Erstveröffentlichung den Eintrag in `tools/schulspace-ids.json` ergänzen (IDs stehen unter „Mein Bereich“ in den Bearbeiten-Links). Nicht zugeordnet (eigene Schulspace-Inhalte ohne buildspace-Datei): vertretungsmaterial-vorbereiten, arbeitsblatt-generator, sitzplan-erstellen.
+
 ## Vorübergehend deaktiviert
 
 - **Kolleg:innen-Bereich** (`#/kollegen`, enthält die Auswertung von Feedback und Bestenlisten): ausgeblendet über `KOLLEGEN_AKTIV = false` in `app.js` und `protect.js`. Zum Wieder-Einschalten beide auf `true` setzen.
