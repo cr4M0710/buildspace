@@ -1744,7 +1744,7 @@ const posts = [
    },
    {
     title: "Wichtelweg zum Nordpol",
-    excerpt: "Weihnachtliches 3D-Brettspiel für 2–4 Teams am Smartboard (ca. 20–30 Min.): würfeln, durch den Winterwald ziehen und auf jedem Feld eine kleine Aufgabe lösen – Rechnen, Rätsel, Sprache, Wissen oder Aktion. Ein zweites Team auf demselben Feld bekommt eine ähnliche, aber neue Aufgabe. Mit Ereignisfeldern, Joker, Spielzeit, Jahrgangsstufen, eigenen Aufgaben und Speichern zum Weiterspielen.",
+    excerpt: "Weihnachtliches 3D-Brettspiel für 2–4 Teams am Smartboard (ca. 20–30 Min.): würfeln, durch den Winterwald ziehen und auf jedem Feld eine kleine Aufgabe lösen – Rechnen, Rätsel, Sprache, Wissen oder Aktion. Ein zweites Team auf demselben Feld bekommt eine ähnliche, aber neue Aufgabe. Antworten werden direkt im Spiel eingetippt und geprüft (Bildschirmtastatur, Buchstaben-Kacheln, Zeichenfeld). Mit Ereignisfeldern, Joker, Timer, Spielzeit, Jahrgangsstufen, eigenen Aufgaben und Speichern zum Weiterspielen.",
     date: "2026-12-17",
     category: "schule",
     subcategory: "weiterefaecher",
