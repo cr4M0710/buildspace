@@ -257,6 +257,7 @@ fieldset.nofs{border:0;padding:0;margin:0;min-width:0}
 <div id="fallback" role="alert"><div id="fbText"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="szene.js"></script>
 <script>
 'use strict';
 /* ====================================================================
@@ -880,7 +881,8 @@ const ST = {};                      // Stationen: id -> {task, pos, marker, hit,
 const FENCES = [];                  // je gesperrtem Bereich ein Zaun
 const AREA_POS = [];                // Mittelpunkt, Richtung zum Startplatz, Winkel
 let scene, camera, renderer, staticMeshes = [], hitMeshes = [], markerMeshes = [], playerObj = null, particleList = [];
-let GEO = null, MATS = {};
+let GEO = null, MATS = {}, LOOK = null;
+const SZ = window.BuildspaceSzene || null;   // gemeinsamer 3D-Look (szene.js); ohne ihn läuft das Spiel im alten Look
 
 function mat(col){ return MATS[col] || (MATS[col] = new THREE.MeshLambertMaterial({ color: col })); }
 function nonIdx(g){ return g.index ? g.toNonIndexed() : g; }
@@ -1241,15 +1243,18 @@ function buildWorld(){
   });
   // Spielerfigur
   const pg = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 1.1, 8), mat(0x2563eb)); body.position.y = 0.95; pg.add(body);
-  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.36, 0), mat(0xf2c9a0)); head.position.y = 1.7; pg.add(head);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.22, 8), mat(0xe0457b)); cap.position.y = 2.02; pg.add(cap);
-  const peak = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.3), mat(0xe0457b)); peak.position.set(0, 1.95, 0.32); pg.add(peak);
+  // Figur: mit szene.js aus runden Formen (Kapsel, abgerundete Kisten, glatter Kopf), sonst wie bisher
+  const rb = (w,h,d,r) => SZ ? SZ.rundbox(w,h,d,r) : new THREE.BoxGeometry(w,h,d);
+  const body = new THREE.Mesh(SZ ? SZ.kapsel(0.42, 1.15, 16) : new THREE.CylinderGeometry(0.38, 0.46, 1.1, 8), mat(0x2563eb)); body.position.y = 0.97; pg.add(body);
+  const head = new THREE.Mesh(SZ ? new THREE.SphereGeometry(0.36, 20, 14) : new THREE.IcosahedronGeometry(0.36, 0), mat(0xf2c9a0)); head.position.y = 1.74; pg.add(head);
+  if (SZ){ [-0.13, 0.13].forEach(x => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), mat(0x1f2937)); e.position.set(x, 1.78, 0.33); pg.add(e); }); }
+  const cap = new THREE.Mesh(SZ ? new THREE.SphereGeometry(0.375, 20, 10, 0, Math.PI*2, 0, Math.PI/2) : new THREE.CylinderGeometry(0.3, 0.38, 0.22, 8), mat(0xe0457b)); cap.position.y = SZ ? 1.8 : 2.02; pg.add(cap);
+  const peak = new THREE.Mesh(rb(0.42, 0.06, 0.32, 0.03), mat(0xe0457b)); peak.position.set(0, SZ ? 1.83 : 1.95, 0.36); pg.add(peak);
   const legs = [];
-  [-0.2, 0.2].forEach(x => { const l = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.6, 0.26), mat(0x1e3a8a)); l.geometry.translate(0, -0.3, 0); l.position.set(x, 0.6, 0); pg.add(l); legs.push(l); });
+  [-0.19, 0.19].forEach(x => { const l = new THREE.Mesh(rb(0.24, 0.62, 0.28, 0.1), mat(0x1e3a8a)); l.geometry.translate(0, -0.3, 0); l.position.set(x, 0.6, 0); pg.add(l); legs.push(l); });
   const arms = [];
-  [-0.55, 0.55].forEach(x => { const a = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.7, 0.2), mat(0x2563eb)); a.geometry.translate(0, -0.3, 0); a.position.set(x, 1.4, 0); pg.add(a); arms.push(a); });
-  const shadow = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.02, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })); shadow.position.y = 0.2; pg.add(shadow);
+  [-0.55, 0.55].forEach(x => { const a = new THREE.Mesh(SZ ? SZ.kapsel(0.1, 0.72, 10) : new THREE.BoxGeometry(0.18, 0.7, 0.2), mat(0x2563eb)); a.geometry.translate(0, -0.3, 0); a.position.set(x, 1.4, 0); pg.add(a); arms.push(a); });
+  const shadow = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.02, 12), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 })); shadow.position.y = 0.2; shadow.userData.schatten = false; pg.add(shadow);
   scene.add(pg); playerObj = { group: pg, legs, arms };
   // Partikel-Pool für Freischalt-Effekt
   const pgeo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
@@ -1960,6 +1965,7 @@ function tick(dt){
   if (S) Object.keys(ST).forEach((id, i) => { const s = ST[id]; if (!s.marker.visible) return; if (s.done){ s.marker.position.y = s.ly - 0.2; s.marker.scale.set(0.4, 0.65, 0.4); } else { s.marker.position.y = s.ly + Math.sin(simTime*2.2 + i)*0.25; s.marker.rotation.y = simTime*1.3; } });
   particleList.forEach(p => { if (p.life > 0){ p.life -= dt; p.v.y -= 12*dt; p.m.position.addScaledVector(p.v, dt); p.m.rotation.x += dt*4; p.m.rotation.y += dt*3; if (p.life <= 0) p.m.visible = false; } });
   placePlayerMesh(); updateCamera(dt); updateOpenBtn(); updateHint();
+  if (LOOK && playerObj) LOOK.update(playerObj.group.position);
   if (renderer) renderer.render(scene, camera);
 }
 let lastT = 0;
@@ -1975,7 +1981,8 @@ function boot(){
   bindEvents();
   if (typeof THREE === 'undefined'){ fatal('Die 3D-Bibliothek konnte nicht geladen werden. Bitte prüfe die Internetverbindung und lade die Seite neu. Falls das Problem bleibt, frage deine Lehrkraft.'); }
   else {
-    try { initThree($('c')); buildWorld(); $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); fatal('Die 3D-Grafik wurde unterbrochen. Lade die Seite neu. Dein Spielstand bleibt erhalten.'); }); }
+    try { initThree($('c')); buildWorld();
+      if (SZ) LOOK = SZ.aufwerten(renderer, scene, { himmel: [0x6fb1ea, 0xcfeaff], grund: 0x8fbf7a, boden: staticMeshes, schattenRadius: 42 }); $('c').addEventListener('webglcontextlost', e => { e.preventDefault(); fatal('Die 3D-Grafik wurde unterbrochen. Lade die Seite neu. Dein Spielstand bleibt erhalten.'); }); }
     catch (e){ console.error(e); renderer = null; fatal('Dein Gerät oder Browser kann die 3D-Welt nicht anzeigen (WebGL fehlt). Bitte nutze einen aktuellen Browser (Safari, Chrome, Edge oder Firefox) oder ein anderes Gerät.'); return; }
   }
   S = newState(0, 'start'); S.started = false; initSession(); refreshWorld(); onResize(); initStartScreen(); setMode('start'); updateHud();
