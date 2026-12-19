@@ -1731,7 +1731,7 @@ const posts = [
    },
    {
     title: "Rettet die Sternenglocke",
-    excerpt: "Weihnachts-Escape-Room für zwei Teams am Smartboard (ca. 25–30 Min.): acht Räume mit Wortsalat, Plätzchen-Waage, Glockenmelodie, Bühnen-Auftritt, Hufspuren-Gitter, Wimmelbild und Geheimbrief – jedes Team löst seine eigene Rätsel-Hälfte, im Finale führen beide Wege zum selben Code.",
+    excerpt: "Weihnachts-Escape-Room für zwei Teams am Smartboard (ca. 30 Min.): zehn Räume mit Buchstabensalat, Plätzchen-Waage, Glocken-Melodie, Programmieren (Schleife und wenn–dann), Hufspuren-Gitter, Logikrätsel, Wimmelbild und Geheimbrief – jedes Team löst seine eigene Rätsel-Hälfte, im Finale führen beide Wege zum selben Code.",
     date: "2026-12-17",
     category: "schule",
     subcategory: "weiterefaecher",
@@ -1740,11 +1740,11 @@ const posts = [
     tags: ["spiel", "raetsel", "gruppenarbeit", "klassenquiz", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
     related: ["adventsquiz.html", "hacker-escape-room.html", "spielerunde.html"],
     titleEn: "Save the Star Bell",
-    excerptEn: "Christmas escape room for two teams on the interactive whiteboard (about 25–30 min): eight rooms with word scrambles, a cookie balance, a bell melody, a stage performance, a hoofprint grid, a hidden-object picture and a secret letter – each team solves its own half of every puzzle, and in the finale both paths lead to the same code."
+    excerptEn: "Christmas escape room for two teams on the interactive whiteboard (about 30 min): ten rooms with word scrambles, a cookie balance, a bell melody, coding (loops and if–then), a hoofprint grid, a logic puzzle, a hidden-object picture and a secret letter – each team solves its own half of every puzzle, and in the finale both paths lead to the same code."
    },
    {
     title: "Wichtelweg zum Nordpol",
-    excerpt: "Weihnachtliches 3D-Brettspiel für 2–4 Teams am Smartboard (ca. 20–30 Min.): würfeln, durch den Winterwald ziehen und auf jedem Feld eine kleine Aufgabe lösen – Rechnen, Rätsel, Sprache, Wissen oder Aktion. Ein zweites Team auf demselben Feld bekommt eine ähnliche, aber neue Aufgabe. Antworten werden direkt im Spiel eingetippt und geprüft (Bildschirmtastatur, Buchstaben-Kacheln, Zeichenfeld). Mit Ereignisfeldern, Joker, Timer, Spielzeit, Jahrgangsstufen, eigenen Aufgaben und Speichern zum Weiterspielen.",
+    excerpt: "Weihnachtliches 3D-Brettspiel für 2–4 Teams am Smartboard (ca. 20–30 Min.): würfeln, durch den Winterwald ziehen und auf jedem Feld eine kleine Aufgabe lösen – Rechnen, Rätsel, Logik, Programmieren, Sprache oder Wissen. Ein zweites Team auf demselben Feld bekommt eine ähnliche, aber neue Aufgabe. Antworten werden direkt im Spiel eingetippt und geprüft. Mit Ereignisfeldern, Joker, Timer, Spielzeit, Jahrgangsstufen, eigenen Aufgaben und Speichern zum Weiterspielen.",
     date: "2026-12-17",
     category: "schule",
     subcategory: "weiterefaecher",
@@ -1753,6 +1753,6 @@ const posts = [
     tags: ["spiel", "raetsel", "kopfrechnen", "gruppenarbeit", "klassenquiz", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
     related: ["sternenglocke-escape.html", "adventsquiz.html", "spielerunde.html"],
     titleEn: "Elf Trail to the North Pole",
-    excerptEn: "Christmas 3D board game for 2–4 teams on the interactive whiteboard (about 20–30 min): roll the dice, move through the winter forest and solve a small task on every square – maths, riddles, language, knowledge or action. A second team on the same square gets a similar but different task. With event squares, a joker, a game timer, year-group levels, your own tasks and saving to continue later."
+    excerptEn: "Christmas 3D board game for 2–4 teams on the interactive whiteboard (about 20–30 min): roll the dice, move through the winter forest and solve a small task on every square – maths, riddles, logic, coding, language or knowledge. A second team on the same square gets a similar but different task. With event squares, a joker, a timer, a game clock, year-group levels, your own tasks and saving to continue later."
    },
 ];
