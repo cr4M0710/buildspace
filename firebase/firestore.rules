@@ -344,6 +344,54 @@ service cloud.firestore {
     }
 
     // =================================================================
+    // Placemat (placemat.html)
+    // - Code der Runde (8 Zeichen) = Passwort, Listen nie
+    // - Runde schreibt nur die Lehrkraft (host = ihre anonyme Sitzung)
+    // - Felder: eigener Platz schreibt Text, andere nur Ergänzungen
+    // - Mitte: Gruppe schreibt, nur wer gerade Schreiber:in ist
+    // =================================================================
+    match /placemat/{code} {
+      function pmHost() { return get(/databases/$(database)/documents/placemat/$(code)).data.host == request.auth.uid; }
+      function pmRunde() {
+        return nurFelder(['host', 'impuls', 'gruppen', 'plaetze', 'zeiten', 'drehen', 'phase', 'rotation', 'phaseStart', 'dauer', 'pausiert', 'erstellt'])
+          && istText(neu().impuls, 600)
+          && neu().gruppen is int && neu().gruppen >= 1 && neu().gruppen <= 10
+          && neu().plaetze is int && neu().plaetze >= 3 && neu().plaetze <= 6
+          && neu().phase is int && neu().phase >= 0 && neu().phase <= 4
+          && neu().zeiten is map && neu().drehen is bool;
+      }
+      allow get: if angemeldet() && code.size() == 8;
+      allow list: if false;
+      allow create: if angemeldet() && code.size() == 8 && neu().host == request.auth.uid && pmRunde();
+      allow update: if angemeldet() && alt().host == request.auth.uid && neu().host == alt().host && pmRunde();
+      allow delete: if angemeldet() && alt().host == request.auth.uid;
+
+      match /felder/{f} {
+        allow read: if angemeldet();
+        allow create: if angemeldet()
+          && nurFelder(['g', 'p', 'name', 'uid', 'text', 'notizen', 'at'])
+          && neu().uid == request.auth.uid
+          && neu().g is int && neu().p is int && neu().g >= 0 && neu().g < 10 && neu().p >= 0 && neu().p < 6
+          && f == string(neu().g) + '_' + string(neu().p)
+          && neu().name is string && neu().name.size() >= 1 && neu().name.size() <= 20
+          && istText(neu().text, 3000) && neu().notizen is map && neu().notizen.size() == 0;
+        allow update: if angemeldet() && neu().notizen is map && neu().notizen.size() <= 6
+          && ((alt().uid == request.auth.uid && geaendert().hasOnly(['text', 'notizen', 'at']) && istText(neu().text, 3000))
+              || geaendert().hasOnly(['notizen', 'at']));
+        allow delete: if angemeldet() && (alt().uid == request.auth.uid || pmHost());
+      }
+
+      match /mitte/{g} {
+        allow read: if angemeldet();
+        allow create, update: if angemeldet()
+          && nurFelder(['g', 'text', 'at', 'von', 'schreiber'])
+          && istText(neu().text, 4000) && istText(neu().von, 20) && neu().schreiber == request.auth.uid
+          && (request.method == 'create' || alt().schreiber == request.auth.uid || neu().text == alt().text);
+        allow delete: if angemeldet() && pmHost();
+      }
+    }
+
+    // =================================================================
     // LernWerk
     // =================================================================
     match /lernwerk/{uid}/activities/{id} {

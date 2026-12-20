@@ -1755,4 +1755,17 @@ const posts = [
     titleEn: "Elf Trail to the North Pole",
     excerptEn: "Christmas 3D board game for 2–4 teams on the interactive whiteboard (about 20–30 min): roll the dice, move through the winter forest and solve a small task on every square – maths, riddles, logic, coding, language or knowledge. A second team on the same square gets a similar but different task. With event squares, a joker, a timer, a game clock, year-group levels, your own tasks and saving to continue later."
    },
+   {
+    title: "Placemat",
+    excerpt: "Die Placemat-Methode live auf den Geräten der Gruppen: erst allein denken, dann die Felder der anderen lesen und ergänzen (die Matte dreht sich reihum), dann gemeinsam das Wichtigste in die Mitte schreiben. Lernende kommen per QR-Code ohne Konto dazu; du steuerst Phasen und Timer, zeigst alles am Beamer und druckst die Ergebnisse. Mit Vorlage zum Ausdrucken für die Papier-Variante.",
+    date: "2026-12-20",
+    category: "schule",
+    subcategory: "faecheruebergreifend",
+    url: "placemat.html",
+    emoji: "🧩",
+    tags: ["tool", "organisation", "gruppenarbeit", "mehrgeraete", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
+    related: ["kanban-board.html", "sitzplan-studio.html"],
+    titleEn: "Placemat",
+    excerptEn: "The placemat method live on the groups' devices: think alone first, then read and add to the others' fields (the mat rotates), then agree together and write the key points in the middle. Students join via QR code without an account; you control the phases and timer, show everything on the projector and print the results. Includes a printable template for the paper version."
+   },
 ];
