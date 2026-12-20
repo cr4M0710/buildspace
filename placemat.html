@@ -44,7 +44,7 @@ button{cursor:pointer}
 h1,h2,h3{font-family:var(--f-head);color:var(--ink);margin:0;font-weight:600;letter-spacing:-.01em}
 
 /* Kopf */
-.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));display:flex;gap:10px;align-items:center}
+.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(132px,env(safe-area-inset-left));display:flex;gap:10px;align-items:center}
 .brand{display:flex;align-items:center;gap:10px;margin-right:auto;min-width:0}
 .logo{width:36px;height:36px;flex:none}
 .brand h1{font-size:22px;white-space:nowrap}
@@ -373,13 +373,13 @@ new ResizeObserver(() => fitMats()).observe(document.body);
    ========================================================= */
 const app = $("#app");
 let S = null, CODE = null, FE = {}, MI = {}, unsub = [], role = null, ME = null; // ME = {g,p,name}
-let skelKey = "", lastPhaseKey = "", tickInt = null;
+let skelKey = "", lastPhaseKey = "", tickInt = null, feLoaded = false;
 
 function stopListen() { unsub.forEach(u => { try { u(); } catch (e) {} }); unsub = []; }
 function listen(code, onChange) {
-  stopListen();
+  stopListen(); feLoaded = false;
   unsub.push(sRef(code).onSnapshot(d => { S = d.exists ? d.data() : null; onChange("s"); }, err => { console.warn(err); toast("Verbindung unterbrochen."); }));
-  unsub.push(sRef(code).collection("felder").onSnapshot(q => { FE = {}; q.forEach(d => FE[d.id] = d.data()); onChange("f"); }));
+  unsub.push(sRef(code).collection("felder").onSnapshot(q => { FE = {}; q.forEach(d => FE[d.id] = d.data()); feLoaded = true; onChange("f"); }));
   unsub.push(sRef(code).collection("mitte").onSnapshot(q => { MI = {}; q.forEach(d => MI[d.id] = d.data()); onChange("m"); }));
 }
 function remaining() {
@@ -713,7 +713,7 @@ async function openStudent(code) {
   app.innerHTML = `<div class="card">Verbinde …</div>`;
   try { await fb(); } catch (e) { app.innerHTML = `<div class="card stack"><h2>Keine Verbindung</h2><p>Prüfe das WLAN und lade die Seite neu.</p></div>`; return; }
   const saved = LS.get("placemat_seat_" + code, null);
-  ME = saved;
+  ME = saved ? { g: saved.g, p: saved.p, name: saved.name } : null;
   listen(code, () => renderStudent());
   startTick();
 }
@@ -726,7 +726,12 @@ function renderStudent() {
     return;
   }
   // eigener Platz noch gültig?
-  if (ME) { const f = myField(); if (!f || f.uid !== uid) { if (!f && skelKey && skelKey !== "pick") toast("Dein Platz wurde freigegeben."); ME = null; LS.del("placemat_seat_" + CODE); } }
+  if (ME) {
+    const f = myField();
+    if (f && f.uid === uid) ME.ok = true;
+    else if (f || ME.ok || (feLoaded && !ME.fresh)) { if (!f) toast("Dein Platz wurde freigegeben."); ME = null; LS.del("placemat_seat_" + CODE); }
+    else return; // Platz wird gerade angelegt – auf die Bestätigung warten
+  }
   if (!ME) return renderPick();
   $("#topSeat").textContent = `Gruppe ${ME.g + 1} · ${ME.name}`; $("#topSeat").classList.remove("hide");
   const tgt = S.phase === 2 && S.drehen ? rotTarget(ME.g, ME.p) : null;
@@ -864,7 +869,7 @@ function renderPick() {
         if (d.exists && d.data().uid !== uid) throw new Error("belegt");
         if (!d.exists) tx.set(r, { g, p, name, uid, text: "", notizen: {}, at: Date.now() });
       });
-      ME = { g, p, name }; LS.set("placemat_seat_" + CODE, ME); skelKey = ""; renderStudent();
+      ME = { g, p, name, fresh: true }; LS.set("placemat_seat_" + CODE, { g, p, name }); skelKey = ""; renderStudent();
     } catch (e) { toast(e.message === "belegt" ? "Der Platz ist schon belegt." : "Ging nicht – bist du online?"); }
   };
   $("#pick").addEventListener("click", e => { const s = e.target.closest("[data-seat]"); if (!s) return; take(+s.closest("[data-g]").dataset.g, +s.dataset.seat); });
