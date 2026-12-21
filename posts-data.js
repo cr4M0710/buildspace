@@ -1228,7 +1228,7 @@ const posts = [
    },
    {
     title: "Hacker-Escape-Room (Phishing)",
-    excerpt: "Ein Hacker hat das Büro gesperrt: In zehn Minuten Phishing-Mails, eine Betrugs-SMS und gefälschte Links entlarven und das Zahlenschloss öffnen. Jeder Fehler kostet eine Minute, ein Versuch pro Gerät, am Ende Nachbesprechung der Fehler.",
+    excerpt: "Ein Hacker hat das Büro gesperrt: Gegen die Uhr Phishing-Mails, eine Betrugs-SMS und gefälschte Links entlarven und das Zahlenschloss öffnen. Drei Niveaus, jede Person bekommt andere Fälle, jeder Fehler kostet Zeit, ein Versuch pro Gerät, am Ende Nachbesprechung der Fehler.",
     date: "2026-11-01",
     category: "schule",
     subcategory: "arbeitslehre",
