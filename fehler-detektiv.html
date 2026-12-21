@@ -9,7 +9,7 @@
 <style>
 :root{
   --bg:#f7f3ea; --grid:rgba(43,36,56,.05); --ink:#2b2438; --muted:#645d73; --line:#d9d1c0; --card:#fffdf8;
-  --red:#d6453d; --amber:#f0a30a; --teal:#12908e; --blue:#3b63c9;
+  --red:#d6453d; --amber:#f0a30a; --teal:#0b716f; --blue:#3b63c9;
   --ok:#18794e; --ok-bg:#dcf3e6; --bad:#b3261e; --bad-bg:#fbe4e1; --focus:#3b63c9;
   --head:"Trebuchet MS","Avenir Next","Segoe UI",system-ui,sans-serif;
   --body:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
@@ -93,6 +93,11 @@ header.top p{color:var(--muted);max-width:38em}
 .tip{margin-top:10px;padding:10px 14px;border:2.5px dashed var(--teal);border-radius:12px;background:var(--card)}
 .tip b{color:var(--teal)}
 .stars{font-size:46px;letter-spacing:6px}
+.rh{margin-top:18px;font-weight:700}
+.report{list-style:none;padding:0;margin:10px 0 14px;text-align:left;display:flex;flex-direction:column;gap:8px}
+.report li{padding:10px 14px;border:2.5px solid var(--line);border-radius:12px;background:var(--bg)}
+.report li div{font-size:16px;margin-top:4px}
+.card,.case,.lines{min-width:0}
 .fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;margin:0 3px;line-height:1.15;font-size:.92em}
 .fr>span:first-child{padding:0 4px;border-bottom:2px solid currentColor}
 .fr>span:last-child{padding:0 4px}
@@ -124,8 +129,8 @@ details.cat summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;
 <div class="app">
   <header class="top">
     <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
-      <rect x="4" y="4" width="56" height="56" rx="12" fill="var(--ink)"/>
-      <text x="20" y="22" font-family="Trebuchet MS,Arial,sans-serif" font-size="18" font-weight="800" fill="#ffbf3d" text-anchor="middle">2+3</text>
+      <rect x="4" y="4" width="56" height="56" rx="12" fill="#2b2438"/>
+      <text x="23" y="23" font-family="Trebuchet MS,Arial,sans-serif" font-size="15" font-weight="800" fill="#ffbf3d" text-anchor="middle">2+3</text>
       <circle cx="30" cy="40" r="12" fill="none" stroke="#fff" stroke-width="3.5"/>
       <line x1="38.5" y1="48.5" x2="52" y2="56" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
       <path d="M25 35 L35 45 M35 35 L25 45" stroke="#ff8077" stroke-width="3.5" stroke-linecap="round"/>
@@ -146,6 +151,7 @@ details.cat summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;
       <h2>Fehlerjagd</h2>
       <p class="muted" style="margin-top:6px">Du bekommst den Rechenweg einer Mitschülerin oder eines Mitschülers. Tippe auf die <b>erste fehlerhafte Zeile</b> und wähle dann den passenden Fehler. Manchmal ist die Rechnung aber auch komplett richtig. Zehn Fälle pro Runde, bis zu 20 Punkte. Dein bestes Ergebnis wird auf diesem Gerät gespeichert.</p>
       <div class="lvl" id="lvlBox"></div>
+      <div id="weakBox"></div>
     </div>
     <div class="card" id="tPlay" hidden>
       <div class="qtop"><span class="pill" id="tLvl"></span><b id="tCount"></b><span><b id="tScore">0</b> Punkte</span><button class="btn small" id="tQuit">Abbrechen</button></div>
@@ -163,6 +169,7 @@ details.cat summary{cursor:pointer;font-weight:700;min-height:48px;display:flex;
         <div class="stars" id="eStars" aria-hidden="true"></div>
         <h2 id="eTitle" style="margin-top:6px"></h2>
         <p id="eText" class="muted" style="margin-top:8px"></p>
+        <div id="eReport"></div>
         <div class="row" style="justify-content:center;margin-top:18px"><button class="btn primary" id="eAgain">Nochmal</button><button class="btn" id="eMenu">Anderes Niveau</button></div>
       </div>
     </div>
@@ -190,6 +197,7 @@ function round2(x){return Math.round(x*100)/100}
 function N(x){return String(round2(x)).replace("-","−").replace(".",",")}      /* Zahl mit deutschem Komma und Minus */
 function P(x){return x<0?"("+N(x)+")":N(x)}                                         /* Zahl, negative in Klammern */
 function eur(x){var s=(Math.round(x*100)/100).toFixed(2).replace(".",",");return s+" €"}
+function eqv(x){return (Math.abs(round2(x)-x)<1e-9?" = ":" ≈ ")+N(x)}
 function fr(a,b){return '<span class="fr"><span>'+a+'</span><span>'+b+'</span></span>'}
 function sup(b,e){return b+"<sup>"+e+"</sup>"}
 var MUL=" · ",MIN=" − ";
@@ -198,8 +206,19 @@ var MUL=" · ",MIN=" − ";
    Fehlertypen mit Merkregeln
    ============================================================ */
 var TYPES={
+  klammer_zuerst:{lv:"basis",label:"Klammer nicht zuerst gerechnet",tip:"Was in der Klammer steht, rechnest du immer zuerst aus. Erst danach kommt der Rest."},
+  stellen:{lv:"basis",label:"Nicht Komma unter Komma geschrieben",tip:"Beim Addieren und Subtrahieren steht Komma unter Komma. Fehlende Stellen füllst du mit Nullen auf: 3,5 = 3,50."},
+  mal10:{lv:"basis",label:"Beim Mal 10 einfach eine Null angehängt",tip:"Mal 10 heißt: Jede Ziffer rückt eine Stelle nach links, das Komma wandert eine Stelle nach rechts. 3,4 · 10 = 34."},
+  bruchdiv:{lv:"profi",label:"Beim Teilen durch einen Bruch den Kehrwert vergessen",tip:"Durch einen Bruch teilst du, indem du mit seinem Kehrwert malnimmst."},
+  vz_mal:{lv:"profi",label:"Vorzeichenregel beim Malnehmen falsch",tip:"Gleiche Vorzeichen ergeben Plus, verschiedene ergeben Minus. (−3) · (−4) = +12."},
+  zusammen:{lv:"profi",label:"Ungleichartige Terme zusammengefasst",tip:"Du darfst nur Gleiches zusammenfassen: x zu x, Zahl zu Zahl. 3x + 5 bleibt 3x + 5."},
+  prozent_add:{lv:"profi",label:"Prozentzahl wie einen Eurobetrag dazugerechnet",tip:"15 % sind nicht 15 €. Rechne erst den Prozentwert aus oder multipliziere mit dem Wachstumsfaktor 1,15."},
+  zeit:{lv:"profi",label:"Kommastunden als Minuten gelesen",tip:"Eine Stunde hat 60 Minuten, nicht 100. 0,4 h sind 0,4 · 60 = 24 min."},
+  wurzel_summe:{lv:"experte",label:"Wurzel aus einer Summe einzeln gezogen",tip:"√(a² + b²) ist nicht a + b. Rechne erst die Summe unter der Wurzel aus und ziehe dann die Wurzel."},
+  quadrat_neg:{lv:"experte",label:"Negative Zahl ohne Klammer quadriert",tip:"Setze negative Zahlen beim Einsetzen in Klammern: (−3)² = 9, aber −3² = −9."},
+  kreis:{lv:"experte",label:"Kreisumfang und Kreisfläche verwechselt",tip:"Umfang u = 2 · π · r ist eine Länge (cm). Fläche A = π · r² ist eine Fläche (cm²)."},
   punkt:{lv:"basis",label:"Punkt vor Strich missachtet",tip:"Punktrechnung (· und :) kommt vor Strichrechnung (+ und −). Rechne zuerst die Punktrechnung aus."},
-  komma:{lv:"basis",label:"Komma falsch gesetzt",tip:"Beim Multiplizieren von Dezimalzahlen zählst du alle Nachkommastellen der Faktoren zusammen. So viele Stellen hat das Ergebnis hinter dem Komma."},
+  komma:{lv:"basis",label:"Nachkommastellen beim Malnehmen falsch gezählt",tip:"Beim Multiplizieren von Dezimalzahlen zählst du alle Nachkommastellen der Faktoren zusammen. So viele Stellen hat das Ergebnis hinter dem Komma."},
   bruchadd:{lv:"basis",label:"Nenner einfach mitaddiert",tip:"Brüche mit verschiedenen Nennern erst gleichnamig machen (Hauptnenner), dann nur die Zähler addieren. Der Nenner bleibt gleich."},
   kuerzen:{lv:"basis",label:"Beim Kürzen subtrahiert statt dividiert",tip:"Kürzen heißt: Zähler und Nenner durch dieselbe Zahl teilen. Nie subtrahieren."},
   einheit:{lv:"basis",label:"Falscher Umrechnungsfaktor",tip:"Lerne die Faktoren: 1 m = 100 cm, 1 cm = 10 mm, 1 km = 1 000 m, 1 kg = 1 000 g, 1 l = 1 000 ml."},
@@ -229,14 +248,42 @@ var TYPES={
 /* ============================================================
    Generatoren: { aufgabe, good:[...], bad:[...], err:Index, type }
    ============================================================ */
-function gPunkt(){var a=ri(2,9),b=ri(2,9),c=ri(2,9);
+function gPunkt(){var v=ri(1,3),a=ri(2,9),b=ri(2,9),c=ri(2,9);
+  if(v===2){a=b*c+ri(2,9);return {aufgabe:a+" − "+b+MUL+c,good:["= "+a+" − "+(b*c),"= "+(a-b*c)],bad:["= "+(a-b)+MUL+c,"= "+((a-b)*c)],err:0,type:"punkt"}}
+  if(v===3){var q=ri(2,8);b=c*q;a=ri(1,9)*c;return {aufgabe:a+" + "+b+" : "+c,good:["= "+a+" + "+q,"= "+(a+q)],bad:["= "+(a+b)+" : "+c,"= "+N((a+b)/c)],err:0,type:"punkt"}}
   return {aufgabe:a+" + "+b+MUL+c,good:["= "+a+" + "+(b*c),"= "+(a+b*c)],bad:["= "+(a+b)+MUL+c,"= "+((a+b)*c)],err:0,type:"punkt"}}
+function gKlammerZuerst(){var a=ri(20,60),b=ri(5,9),c=ri(2,9),plus=Math.random()<.5;
+  if(!plus){c=ri(2,b-1);return {aufgabe:a+" − ("+b+" − "+c+")",good:["= "+a+" − "+(b-c),"= "+(a-b+c)],bad:["= "+(a-b)+" − "+c,"= "+(a-b-c)],err:0,type:"klammer_zuerst"}}
+  return {aufgabe:a+" − ("+b+" + "+c+")",good:["= "+a+" − "+(b+c),"= "+(a-b-c)],bad:["= "+(a-b)+" + "+c,"= "+(a-b+c)],err:0,type:"klammer_zuerst"}}
+function D2(x){return (x/100).toFixed(2).replace(".",",")}
+function gStellen(){var t=ri(11,89),h;if(t%10===0)t++;do{h=ri(101,899)}while(h%10===0);var one=(t/10).toFixed(1).replace(".",",");
+  return {aufgabe:one+" + "+D2(h),good:["Komma unter Komma: "+D2(t*10)+" + "+D2(h),t*10+" + "+h+" = "+(t*10+h),"Zwei Nachkommastellen: "+D2(t*10+h)],bad:["Rechtsbündig untereinander: "+t+" über "+h,t+" + "+h+" = "+(t+h),"Zwei Nachkommastellen: "+D2(t+h)],err:0,type:"stellen"}}
+function gMal10(){var x;do{x=ri(105,995)}while(x%10===0);var f=pick([10,100]);
+  return {aufgabe:D2(x)+MUL+f,good:["Komma "+(f===10?"eine Stelle":"zwei Stellen")+" nach rechts","= "+N(x*f/100)],bad:[(f===10?"Eine Null":"Zwei Nullen")+" anhängen","= "+D2(x)+(f===10?"0":"00")],err:0,type:"mal10"}}
+function kz(z,n){var x=z,y=n;while(y){var h=x%y;x=y;y=h}return x>1?" = "+fr(z/x,n/x):""}
+function gBruchDiv(){var p=pick([[2,3,4,5],[3,4,2,5],[1,2,3,4],[2,5,3,7],[5,6,2,7],[3,5,4,7]]),a=p[0],b=p[1],c=p[2],d=p[3];
+  return {aufgabe:fr(a,b)+" : "+fr(c,d),good:["Mit dem Kehrwert malnehmen: "+fr(a,b)+MUL+fr(d,c),"= "+fr(a+MUL+d,b+MUL+c),"= "+fr(a*d,b*c)+kz(a*d,b*c)],bad:["Aus : wird ·: "+fr(a,b)+MUL+fr(c,d),"= "+fr(a+MUL+c,b+MUL+d),"= "+fr(a*c,b*d)],err:0,type:"bruchdiv"}}
+function gVzMal(){var a=ri(3,9),b=ri(3,9),c=ri(2,30);
+  return {aufgabe:"(−"+a+")"+MUL+"(−"+b+") + "+c,good:["Minus mal Minus gibt Plus","= "+(a*b)+" + "+c,"= "+(a*b+c)],bad:["Minus mal Minus gibt Minus","= −"+(a*b)+" + "+c,"= "+N(c-a*b)],err:0,type:"vz_mal"}}
+function gZusammen(){var a=ri(2,8),b=ri(2,9),c=ri(2,8);
+  return {aufgabe:"Fasse zusammen: "+a+"x + "+b+" + "+c+"x",good:["= "+a+"x + "+c+"x + "+b,"= "+(a+c)+"x + "+b],bad:["= "+a+"x + "+b+"x + "+c+"x","= "+(a+b+c)+"x"],err:0,type:"zusammen"}}
+function gProzentAdd(){var G=pick([40,60,80,120,200,250]),p=pick([5,10,15,20,30]),W=G*p/100;
+  return {aufgabe:"Ein Preis von "+G+" € wird um "+p+" % erhöht. Wie hoch ist der neue Preis?",good:["alter Preis: "+G+" €","Erhöhung: "+G+MUL+p+" : 100 = "+N(W)+" €","neuer Preis: "+G+" € + "+N(W)+" € = "+N(G+W)+" €"],bad:["alter Preis: "+G+" €","Erhöhung: "+p+" % sind "+p+" €","neuer Preis: "+G+" € + "+p+" € = "+(G+p)+" €"],err:1,type:"prozent_add"}}
+function gZeit(){var h=ri(1,4),z=pick([2,3,4,6,7,8]);
+  return {aufgabe:"Eine Fahrt dauert "+h+","+z+" h. Wie viele Minuten sind das?",good:[h+" h = "+h+MUL+"60 min = "+(h*60)+" min","0,"+z+" h = 0,"+z+MUL+"60 min = "+(z*6)+" min","zusammen: "+(h*60+z*6)+" min"],bad:[h+" h = "+h+MUL+"60 min = "+(h*60)+" min","0,"+z+" h = "+(z*10)+" min","zusammen: "+(h*60+z*10)+" min"],err:1,type:"zeit"}}
+function gWurzel(){var t=pick([[3,4,5],[6,8,10],[5,12,13],[8,15,17],[9,12,15]]),a=t[0],b=t[1];
+  return {aufgabe:"Berechne √("+a+"² + "+b+"²)",good:["= √("+(a*a)+" + "+(b*b)+")","= √"+(a*a+b*b),"= "+t[2]],bad:["= √"+a+"² + √"+b+"²","= "+a+" + "+b,"= "+(a+b)],err:0,type:"wurzel_summe"}}
+function gQuadratNeg(){var a=ri(2,9),b=ri(2,20);
+  return {aufgabe:"Berechne x² + "+b+" für x = −"+a,good:["x² = (−"+a+")²","= "+(a*a)+" + "+b,"= "+(a*a+b)],bad:["x² = −"+a+"²","= −"+(a*a)+" + "+b,"= "+N(b-a*a)],err:0,type:"quadrat_neg"}}
+function gKreis(){var r=ri(3,12),u=Math.random()<.5;function v(x){return (Math.round(x*10)/10).toFixed(1).replace(".",",")}
+  var U=["u = 2"+MUL+"π"+MUL+"r","u = 2"+MUL+"π"+MUL+r+" cm","u ≈ "+v(2*Math.PI*r)+" cm"],A=["A = π"+MUL+"r²","A = π"+MUL+"("+r+" cm)²","A ≈ "+v(Math.PI*r*r)+" cm²"];
+  return {aufgabe:"Ein Kreis hat den Radius r = "+r+" cm. Berechne "+(u?"den Umfang.":"den Flächeninhalt."),good:u?U:A,bad:u?A:U,err:0,type:"kreis"}}
 function gKomma(){var a,b,p;do{a=ri(2,9);b=ri(2,9);p=a*b}while(p<10||p%10===0);
   var pre=[a+MUL+b+" = "+p,"Kommastellen: 1 + 1 = 2"];
   return {aufgabe:"0,"+a+MUL+"0,"+b,good:pre.concat(["Ergebnis: 0,"+p]),bad:pre.concat(["Ergebnis: "+Math.floor(p/10)+","+(p%10)]),err:2,type:"komma"}}
 function gBruchAdd(){var pr=pick([[2,3],[3,4],[2,5],[3,5],[4,5],[3,7]]),d1=pr[0],d2=pr[1],a=ri(1,d1-1),b=ri(1,d2-1),hn=d1*d2,z1=a*d2,z2=b*d1,s=a+b,t=d1+d2;
   return {aufgabe:fr(a,d1)+" + "+fr(b,d2),good:["Hauptnenner: "+d1+MUL+d2+" = "+hn,"= "+fr(z1,hn)+" + "+fr(z2,hn),"= "+fr(z1+z2,hn)],bad:["Zähler und Nenner addiert: "+fr(a+" + "+b,d1+" + "+d2),"= "+fr(s,t)],err:0,type:"bruchadd"}}
-function gKuerzen(){var tr=pick([[12,18,6],[8,20,4],[15,25,5],[18,24,6],[14,21,7],[16,24,8],[9,12,3]]),n=tr[0],d=tr[1],g=tr[2],L0="ggT("+n+"; "+d+") = "+g;
+function gKuerzen(){var tr=pick([[10,15,5],[20,28,4],[21,28,7],[12,20,4],[27,36,9],[30,42,6],[12,18,6],[8,20,4],[15,25,5],[18,24,6],[14,21,7],[16,24,8],[9,12,3]]),n=tr[0],d=tr[1],g=tr[2],L0="ggT("+n+"; "+d+") = "+g;
   return {aufgabe:"Kürze den Bruch "+fr(n,d),good:[L0,"Kürzen: "+fr(n+" : "+g,d+" : "+g),"= "+fr(n/g,d/g)],bad:[L0,"Kürzen: "+fr(n+" − "+g,d+" − "+g),"= "+fr(n-g,d-g)],err:1,type:"kuerzen"}}
 var UN=[{f:"m",t:"cm",k:100,w:10},{f:"km",t:"m",k:1000,w:100},{f:"kg",t:"g",k:1000,w:100},{f:"l",t:"ml",k:1000,w:100},{f:"cm",t:"mm",k:10,w:100}];
 function gEinheit(){var u=pick(UN),v=pick([2.5,3.4,1.8,4.2,0.6,7.5,5.3]);
@@ -264,9 +311,9 @@ function gGrundwert(){var G=pick([50,80,120,200,300,150]),p=pick([10,20,25,40,50
 function gRabatt(){var Pr=pick([60,80,120,150,200,240]),r=pick([10,20,25,30,15]),R=Pr*r/100,L0="gegeben: Preis "+Pr+" €, Rabatt "+r+" %",L1="Rabatt: "+Pr+MUL+r+" : 100 = "+N(R)+" €";
   return {aufgabe:"Ein Pullover kostet "+Pr+" € und wird um "+r+" % reduziert. Wie viel kostet er jetzt?",good:[L0,L1,"neuer Preis: "+Pr+" − "+N(R)+" = "+N(Pr-R)+" €"],bad:[L0,L1,"neuer Preis: "+N(R)+" €"],err:2,type:"rabatt"}}
 function gGleichung(){var a=pick([2,3,4,5]),x=ri(2,9),b=ri(3,9),c=a*x+b,L0=a+"x + "+b+" = "+c;
-  return {aufgabe:"Löse die Gleichung "+L0+".",good:[L0,"| − "+b,a+"x = "+c+" − "+b+" = "+(c-b),"x = "+(c-b)+" : "+a+" = "+x],bad:[L0,"| + "+b,a+"x = "+c+" + "+b+" = "+(c+b),"x = "+(c+b)+" : "+a+" "+((c+b)%a===0?"= ":"≈ ")+N((c+b)/a)],err:1,type:"umkehr"}}
+  return {aufgabe:"Löse die Gleichung "+L0+".",good:[L0,"| − "+b,a+"x = "+c+" − "+b+" = "+(c-b),"x = "+(c-b)+" : "+a+" = "+x],bad:[L0,"| + "+b,a+"x = "+c+" + "+b+" = "+(c+b),"x = "+(c+b)+" : "+a+" "+(Number.isInteger((c+b)*100/a)?"= ":"≈ ")+N((c+b)/a)],err:1,type:"umkehr"}}
 function gKlammer(){var a=pick([2,3,4]),x=ri(2,8),b=ri(2,6),c=a*(x+b),L0=a+MUL+"(x + "+b+") = "+c;
-  return {aufgabe:"Löse die Gleichung "+L0+".",good:[L0,a+"x + "+a+MUL+b+" = "+c,a+"x = "+c+" − "+(a*b)+" = "+(c-a*b),"x = "+(c-a*b)+" : "+a+" = "+x],bad:[L0,a+"x + "+b+" = "+c,a+"x = "+c+" − "+b+" = "+(c-b),"x = "+(c-b)+" : "+a+" "+((c-b)%a===0?"= ":"≈ ")+N((c-b)/a)],err:1,type:"klammer"}}
+  return {aufgabe:"Löse die Gleichung "+L0+".",good:[L0,a+"x + "+a+MUL+b+" = "+c,a+"x = "+c+" − "+(a*b)+" = "+(c-a*b),"x = "+(c-a*b)+" : "+a+" = "+x],bad:[L0,a+"x + "+b+" = "+c,a+"x = "+c+" − "+b+" = "+(c-b),"x = "+(c-b)+" : "+a+" "+(Number.isInteger((c-b)*100/a)?"= ":"≈ ")+N((c-b)/a)],err:1,type:"klammer"}}
 function gVorzeichen(){var a,b;do{a=ri(2,8);b=ri(2,9)}while(a===b);
   return {aufgabe:"−"+a+" − (−"+b+")",good:["= −"+a+" + "+b,"= "+N(b-a)],bad:["= −"+a+" − "+b,"= −"+(a+b)],err:0,type:"klammer_vz"}}
 function gPotenz(){var b=ri(2,5),e=ri(3,4),k=ri(2,9),val=Math.pow(b,e),prod=[],i;for(i=0;i<e;i++)prod.push(b);
@@ -283,17 +330,18 @@ function gPQ(){var s1,s2,tries=0;do{s1=ri(-4,6);s2=ri(-4,6);tries++}while((s1===
   var p=-(s1+s2),q=s1*s2,m=p/2,d=Math.abs(s1-s2)/2,c0=-m,lo=Math.min(s1,s2),hi=Math.max(s1,s2);
   var eq="x² "+(p<0?"− "+(-p):"+ "+p)+"x "+(q<0?"− "+(-q):"+ "+q)+" = 0";
   var rad="√"+(m*m-q);
-  return {aufgabe:"Löse mit der pq-Formel: "+eq,good:["p = "+N(p)+",  q = "+N(q),"x₁,₂ = −p/2 ± √((p/2)² − q)","x₁,₂ = "+N(c0)+" ± "+rad+" = "+N(c0)+" ± "+d,"x₁ = "+lo+",  x₂ = "+hi],bad:["p = "+N(p)+",  q = "+N(q),"x₁,₂ = p/2 ± √((p/2)² − q)","x₁,₂ = "+N(m)+" ± "+rad+" = "+N(m)+" ± "+d,"x₁ = "+N(m-d)+",  x₂ = "+N(m+d)],err:1,type:"pq_vz"}}
+  return {aufgabe:"Löse mit der pq-Formel: "+eq,good:["p = "+N(p)+",  q = "+N(q),"x₁,₂ = −p/2 ± √((p/2)² − q)","x₁,₂ = "+N(c0)+" ± "+rad+" = "+N(c0)+" ± "+d,"x₁ = "+N(lo)+",  x₂ = "+N(hi)],bad:["p = "+N(p)+",  q = "+N(q),"x₁,₂ = p/2 ± √((p/2)² − q)","x₁,₂ = "+N(m)+" ± "+rad+" = "+N(m)+" ± "+d,"x₁ = "+N(m-d)+",  x₂ = "+N(m+d)],err:1,type:"pq_vz"}}
 function gPotenzMul(){
   if(Math.random()<.5){var b=pick([2,3,5]),m=ri(2,4),n=ri(2,4);if(b>2){m=ri(2,3);n=ri(2,3)}
+    if(m===2&&n===2)m=3;
     return {aufgabe:sup(b,m)+MUL+sup(b,n),good:["= "+sup(b,"("+m+" + "+n+")"),"= "+sup(b,m+n)],bad:["= "+sup(b,"("+m+MUL+n+")"),"= "+sup(b,m*n)],err:0,type:"potenz_mul"}}
-  var b2=pick([2,3,5]),m2=ri(2,4),n2=ri(2,3);
+  var b2=pick([2,3,5]),m2=ri(2,4),n2=ri(2,3);if(m2===2&&n2===2)n2=3;
   return {aufgabe:"("+sup(b2,m2)+")"+"<sup>"+n2+"</sup>",good:["= "+sup(b2,"("+m2+MUL+n2+")"),"= "+sup(b2,m2*n2)],bad:["= "+sup(b2,"("+m2+" + "+n2+")"),"= "+sup(b2,m2+n2)],err:0,type:"potenz_pow"}}
 function gProzentGW(){var c=pick([[100,10],[200,20],[400,25],[300,10],[500,20]]),G=c[0],p=c[1],G1=G*(1+p/100),G2=G1*(1-p/100),L0="Erhöhung: "+G+MUL+(1+p/100).toString().replace(".",",")+" = "+N(G1)+" €";
   return {aufgabe:"Ein Preis von "+G+" € steigt um "+p+" %. Danach sinkt der neue Preis um "+p+" %. Wie hoch ist der Endpreis?",good:[L0,"Senkung vom NEUEN Preis: "+N(G1)+MUL+(1-p/100).toString().replace(".",",")+" = "+N(G2)+" €","Endpreis: "+N(G2)+" € (weniger als vorher)"],bad:[L0,"Senkung: "+N(G1)+" − "+p+" % von "+G+" = "+N(G1)+" − "+N(G*p/100)+" = "+N(G)+" €","Endpreis: "+N(G)+" € (wie vorher)"],err:1,type:"prozent_gw"}}
 function gSteigung(){var x1=ri(0,4),y1=ri(0,6),dx,dy;do{dx=ri(1,5);dy=ri(1,7)}while(dx===dy||dy%dx===0&&dx>1&&false);
   var x2=x1+dx,y2=y1+dy;
-  return {aufgabe:"Bestimme die Steigung der Geraden durch P₁("+x1+" | "+y1+") und P₂("+x2+" | "+y2+").",good:["m = Δy : Δx","m = "+fr(y2+" − "+y1,x2+" − "+x1),"m = "+fr(dy,dx)+(dx>1?" = "+N(dy/dx):"")],bad:["m = Δy : Δx","m = "+fr(x2+" − "+x1,y2+" − "+y1),"m = "+fr(dx,dy)+(dy>1?" = "+N(dx/dy):"")],err:1,type:"steigung"}}
+  return {aufgabe:"Bestimme die Steigung der Geraden durch P₁("+x1+" | "+y1+") und P₂("+x2+" | "+y2+").",good:["m = Δy : Δx","m = "+fr(y2+" − "+y1,x2+" − "+x1),"m = "+fr(dy,dx)+(dx>1?eqv(dy/dx):"")],bad:["m = Δy : Δx","m = "+fr(x2+" − "+x1,y2+" − "+y1),"m = "+fr(dx,dy)+(dy>1?eqv(dx/dy):"")],err:1,type:"steigung"}}
 function gZylinder(){var d=pick([6,8,10,12]),h=ri(3,9),r=d/2,Vg=Math.PI*r*r*h,Vb=Math.PI*d*d*h;
   function v(x){return (Math.round(x*10)/10).toString().replace(".",",")}
   return {aufgabe:"Ein Zylinder hat den Durchmesser d = "+d+" cm und die Höhe h = "+h+" cm. Berechne das Volumen.",good:["r = d : 2 = "+r+" cm","V = π"+MUL+"r²"+MUL+"h = π"+MUL+r+"²"+MUL+h,"V ≈ "+v(Vg)+" cm³"],bad:["r = d = "+d+" cm","V = π"+MUL+"r²"+MUL+"h = π"+MUL+d+"²"+MUL+h,"V ≈ "+v(Vb)+" cm³"],err:0,type:"zyl_d"}}
@@ -303,20 +351,22 @@ function gPfad(){
   return {aufgabe:"In einer Urne liegen "+r+" rote und "+b+" blaue Kugeln. Es wird zweimal mit Zurücklegen gezogen. Wie groß ist die Wahrscheinlichkeit für zweimal Rot?",good:["P(rot) = "+fr(r,t),"P = "+fr(r,t)+MUL+fr(r,t)+" = "+fr(r*r,t*t)],bad:["P(rot) = "+fr(r,t),"P = "+fr(r,t)+" + "+fr(r,t)+" = "+fr(2*r,t)],err:1,type:"pfad"}}
 
 var GENS={
-  basis:[gPunkt,gKomma,gBruchAdd,gKuerzen,gEinheit,gRunden,gFlaeche,gSubtr,gUmkehrEinfach],
-  profi:[gDreisatz,gAnteil,gGrundwert,gRabatt,gGleichung,gKlammer,gVorzeichen,gPotenz,gAntiprop],
-  experte:[gBinom,gPyth,gPQ,gPotenzMul,gProzentGW,gSteigung,gZylinder,gPfad]
+  basis:[gPunkt,gKomma,gBruchAdd,gKuerzen,gEinheit,gRunden,gFlaeche,gSubtr,gUmkehrEinfach,gKlammerZuerst,gStellen,gMal10],
+  profi:[gDreisatz,gAnteil,gGrundwert,gRabatt,gGleichung,gKlammer,gVorzeichen,gPotenz,gAntiprop,gBruchDiv,gVzMal,gZusammen,gProzentAdd,gZeit],
+  experte:[gBinom,gPyth,gPQ,gPotenzMul,gProzentGW,gSteigung,gZylinder,gPfad,gWurzel,gQuadratNeg,gKreis]
 };
 var LEVELS={
-  basis:{name:"Basis",desc:"Jg. 5/6: Rechenreihenfolge, Komma, Brüche, Einheiten, Runden, Umfang und Fläche.",emoji:"🟢"},
-  profi:{name:"Profi",desc:"Jg. 7/8: Dreisatz, Prozent, Gleichungen, Klammern, Vorzeichen, Potenzen.",emoji:"🟡"},
-  experte:{name:"Experte",desc:"Jg. 9/10: Binomische Formeln, Pythagoras, pq-Formel, Potenzgesetze, Steigung, Wahrscheinlichkeit.",emoji:"🔴"}
+  basis:{name:"Basis",desc:"Jg. 5/6: Rechenreihenfolge, Klammern, Komma, Brüche, Einheiten, Runden, Umfang und Fläche.",emoji:"🟢"},
+  profi:{name:"Profi",desc:"Jg. 7/8: Dreisatz, Prozent, Gleichungen, Terme, Vorzeichen, Zeit, Brüche teilen.",emoji:"🟡"},
+  experte:{name:"Experte",desc:"Jg. 9/10: Binomische Formeln, Pythagoras, pq-Formel, Potenzgesetze, Steigung, Kreis, Wahrscheinlichkeit.",emoji:"🔴"}
 };
 var NAMES=["Mia","Ben","Lea","Noah","Emma","Finn","Lina","Jonas","Sara","Tim","Nele","Paul"];
 
 /* ============================================================
    Runde
    ============================================================ */
+/* Typen, die man verwechseln kann: nie zusammen als Auswahl */
+var SIMILAR=[["komma","stellen","mal10"],["klammer_vz","vz_mal","quadrat_neg"],["rabatt","prozent_add","prozent_gw"],["punkt","klammer_zuerst"],["umkehr","zusammen"]];
 var TS={level:null,tasks:[],i:0,score:0,phase:"pick",sel:-1};
 function bestKey(l){return "fehler-best-"+l}
 function renderLevels(){
@@ -327,22 +377,48 @@ function renderLevels(){
     b.innerHTML='<span class="t">'+L.emoji+" "+L.name+'</span><span class="d">'+L.desc+'</span><span class="best">'+(best!=null?"Bestes Ergebnis: "+best+" / 20":"Noch nicht gespielt")+'</span>';
     b.addEventListener("click",function(){startRound(k)});box.appendChild(b);
   });
+  var w=weakList(),wb=$("#weakBox");wb.innerHTML="";
+  if(w.length){
+    wb.innerHTML='<div class="note"><b>Noch offen:</b> '+w.map(function(k){return TYPES[k].label}).join(" · ")+'<br><button class="btn" id="weakBtn" style="margin-top:10px">🎯 Meine Fehler gezielt üben</button></div>';
+    $("#weakBtn").addEventListener("click",function(){startFocus(w)});
+  }
 }
 function makeTask(gen){
   var g=gen(),hasErr=Math.random()>0.12;
   return {aufgabe:g.aufgabe,good:g.good,bad:g.bad,type:g.type,hasErr:hasErr,lines:hasErr?g.bad:g.good,err:hasErr?g.err:-1,gerr:g.err,who:pick(NAMES)};
 }
-function startRound(level){
-  var pool=[];
-  while(pool.length<10)pool=pool.concat(shuffle(GENS[level]));
-  var tasks=pool.slice(0,10).map(makeTask);
-  /* mindestens ein Fall ohne Fehler und mindestens acht mit Fehler */
-  var noErr=tasks.filter(function(t){return !t.hasErr}).length;
-  if(noErr>2){tasks.forEach(function(t){if(!t.hasErr&&noErr>2){t.hasErr=true;t.lines=t.bad;t.err=t.gerr;noErr--}})}
-  TS={level:level,tasks:tasks,i:0,score:0,phase:"pick",sel:-1};
+function buildRound(gens){
+  var seen={},tasks=[],i=0,guard=0;
+  while(tasks.length<10&&guard++<300){var t=makeTask(gens[i%gens.length]);i++;var key=t.aufgabe;if(!seen[key]){seen[key]=1;tasks.push(t)}}
+  /* genau ein oder zwei Fälle ohne Fehler */
+  tasks.forEach(function(t){t.hasErr=true;t.lines=t.bad;t.err=t.gerr});
+  shuffle(tasks).slice(0,ri(1,2)).forEach(function(t){t.hasErr=false;t.lines=t.good;t.err=-1});
+  return tasks;
+}
+function begin(level,tasks,focus){
+  TS={level:level,tasks:tasks,i:0,score:0,phase:"pick",sel:-1,focus:focus||null,log:{}};
   $("#tStart").hidden=true;$("#tEnd").hidden=true;$("#tPlay").hidden=false;
-  $("#tLvl").textContent=LEVELS[level].emoji+" "+LEVELS[level].name;
+  $("#tLvl").textContent=focus?"🎯 Gezielt üben":LEVELS[level].emoji+" "+LEVELS[level].name;
   showTask();
+}
+function startRound(level){begin(level,buildRound(shuffle(GENS[level])))}
+/* Generator, der nur diesen Fehlertyp liefert */
+function genFor(type){
+  var lv=TYPES[type].lv,list=GENS[lv].filter(function(g){for(var i=0;i<30;i++)if(g().type===type)return true;return false});
+  if(!list.length)return null;
+  return function(){var g,n=0;do{g=pick(list)()}while(g.type!==type&&n++<60);return g};
+}
+function startFocus(types){
+  var gens=types.map(genFor).filter(Boolean);
+  if(gens.length)begin(TYPES[types[0]].lv,buildRound(shuffle(gens)),types);
+}
+/* offene Fehlertypen über alle Runden merken */
+function weakLoad(){try{var o=JSON.parse(store("fehler-weak")||"{}");return o&&typeof o==="object"?o:{}}catch(e){return {}}}
+function weakList(){var o=weakLoad();return Object.keys(o).filter(function(k){return TYPES[k]&&o[k]>0}).sort(function(a,b){return o[b]-o[a]}).slice(0,5)}
+function record(type,pts){
+  var l=TS.log[type]||(TS.log[type]={n:0,miss:0,name:0});l.n++;
+  if(pts===0)l.miss++;else if(pts===1)l.name++;
+  var o=weakLoad();o[type]=Math.max(0,Math.min(3,(o[type]||0)+(pts===2?-1:1)));store("fehler-weak",JSON.stringify(o));
 }
 function showTask(){
   var t=TS.tasks[TS.i];
@@ -380,19 +456,21 @@ function pickLine(i){
   var t=TS.tasks[TS.i];TS.phase="done";lockLines();
   var last=TS.i===9;
   if(!t.hasErr){
+    TS.log.ok=(TS.log.ok||0)+1;
     $$("#lines .ln")[i].classList.add("pick");
     $("#fb").innerHTML='<div class="fb no"><h3>Hier steckt kein Fehler</h3><p>Diese Rechnung ist vollständig richtig. Gute Detektive prüfen jede Zeile und erfinden keine Fehler.</p>'+nextBtn(last)+'</div>';
     bindNext();return;
   }
   markLines(t);
   if(i!==t.err){
+    record(t.type,0);
     $$("#lines .ln")[i].classList.add("pick");
     $("#fb").innerHTML='<div class="fb no"><h3>Nicht ganz</h3><p>Der erste Fehler steckt in <b>Zeile '+(t.err+1)+'</b> (rot markiert).</p><p><b>Fehler:</b> '+TYPES[t.type].label+'.</p>'+tipHtml(t)+solutionHtml(t)+nextBtn(last)+'</div>';
     bindNext();return;
   }
   /* richtige Zeile: Fehlertyp abfragen */
   addScore(1);TS.phase="type";
-  var same=Object.keys(TYPES).filter(function(k){return TYPES[k].lv===TS.level&&k!==t.type});
+  var same=Object.keys(TYPES).filter(function(k){return TYPES[k].lv===(TS.focus?TYPES[t.type].lv:TS.level)&&k!==t.type&&!SIMILAR.some(function(g){return g.indexOf(k)>-1&&g.indexOf(t.type)>-1})});
   var opts=shuffle([t.type].concat(shuffle(same).slice(0,3)));
   var h='<div class="fb ok"><h3>Zeile '+(t.err+1)+' ist richtig!</h3><p>Was ist hier schiefgelaufen?</p><div class="opts">';
   opts.forEach(function(k){h+='<button class="opt" data-k="'+k+'">'+TYPES[k].label+'</button>'});
@@ -406,6 +484,7 @@ function pickType(k){
   var t=TS.tasks[TS.i],ok=k===t.type,last=TS.i===9;
   $$("#typeBox .opt").forEach(function(b){b.disabled=true;if(b.dataset.k===t.type)b.classList.add("right");else if(b.dataset.k===k)b.classList.add("wrong")});
   if(ok)addScore(1);
+  record(t.type,ok?2:1);
   $("#fb").innerHTML='<div class="fb '+(ok?"ok":"no")+'"><h3>'+(ok?"Fehler erkannt und benannt!":"Fehler gefunden, aber falsch benannt")+'</h3>'+(ok?"":'<p>Richtig war: <b>'+TYPES[t.type].label+'</b>.</p>')+tipHtml(t)+solutionHtml(t)+nextBtn(last)+'</div>';
   bindNext();
 }
@@ -416,6 +495,7 @@ $("#allOk").addEventListener("click",function(){
     addScore(2);
     $("#fb").innerHTML='<div class="fb ok"><h3>Genau, hier ist alles richtig!</h3><p>Sauber geprüft. Nicht jede Rechnung enthält einen Fehler.</p>'+nextBtn(last)+'</div>';
   }else{
+    record(t.type,0);
     markLines(t);
     $("#fb").innerHTML='<div class="fb no"><h3>Da steckt doch ein Fehler</h3><p>Der erste Fehler steckt in <b>Zeile '+(t.err+1)+'</b> (rot markiert).</p><p><b>Fehler:</b> '+TYPES[t.type].label+'.</p>'+tipHtml(t)+solutionHtml(t)+nextBtn(last)+'</div>';
   }
@@ -432,15 +512,29 @@ function nextTask(){
 }
 function endRound(){
   $("#tPlay").hidden=true;$("#tEnd").hidden=false;
-  var s=TS.score,prev=parseInt(store(bestKey(TS.level))||"-1",10),rec=s>prev;
+  var s=TS.score,prev=parseInt(store(bestKey(TS.level))||"-1",10),rec=!TS.focus&&s>prev;
   if(rec)store(bestKey(TS.level),String(s));
   var st=s>=18?3:s>=14?2:s>=10?1:0;
   $("#eStars").textContent="★".repeat(st)+"☆".repeat(3-st);
   $("#eTitle").textContent=s+" von 20 Punkten";
+  renderReport();
   $("#eText").textContent=(s>=18?"Meisterdetektiv! Dir entgeht kein Fehler.":s>=14?"Stark. Schau dir im Fehlerkatalog die Merkregeln zu den verpassten Fehlern an.":s>=10?"Gute Spur. Im Fehlerkatalog findest du zu jedem Fehlertyp eine Merkregel.":"Übung macht den Detektiv. Lies im Fehlerkatalog die Merkregeln und versuche es erneut.")+(rec&&s>0?" Neuer persönlicher Rekord!":"");
 }
+function renderReport(){
+  var bad=Object.keys(TS.log).filter(function(k){var l=TS.log[k];return k!=="ok"&&(l.miss||l.name)}).sort(function(a,b){return (TS.log[b].miss*2+TS.log[b].name)-(TS.log[a].miss*2+TS.log[a].name)});
+  var h="";
+  if(bad.length){
+    h='<h3 class="rh">Das solltest du üben</h3><ul class="report">';
+    bad.forEach(function(k){var l=TS.log[k],w=[];if(l.miss)w.push(l.miss+"× nicht gefunden");if(l.name)w.push(l.name+"× falsch benannt");
+      h+='<li><b>'+TYPES[k].label+'</b> <span class="muted">('+w.join(", ")+')</span><div>'+TYPES[k].tip+'</div></li>'});
+    h+='</ul><button class="btn primary" id="focusBtn">🎯 Genau diese Fehler üben</button>';
+  }else h='<p class="rh">Alle Fehlertypen dieser Runde erkannt und richtig benannt.</p>';
+  if(TS.log.ok)h+='<p class="note" style="text-align:left">'+TS.log.ok+'× hast du in einer richtigen Rechnung einen Fehler gesehen. Rechne erst nach, bevor du tippst.</p>';
+  $("#eReport").innerHTML=h;
+  var f=$("#focusBtn");if(f)f.addEventListener("click",function(){startFocus(bad.slice(0,5))});
+}
 $("#tQuit").addEventListener("click",function(){$("#tPlay").hidden=true;$("#tStart").hidden=false;renderLevels()});
-$("#eAgain").addEventListener("click",function(){startRound(TS.level)});
+$("#eAgain").addEventListener("click",function(){if(TS.focus)startFocus(TS.focus);else startRound(TS.level)});
 $("#eMenu").addEventListener("click",function(){$("#tEnd").hidden=true;$("#tStart").hidden=false;renderLevels()});
 
 /* ============================================================
@@ -479,7 +573,7 @@ function showTab(name){
 $$(".tab").forEach(function(b){b.addEventListener("click",function(){showTab(b.dataset.tab)})});
 
 renderLevels();renderCatalog();
-window.__fd={GENS:GENS,TYPES:TYPES,TS:function(){return TS},makeTask:makeTask};
+window.__fd={GENS:GENS,TYPES:TYPES,genFor:genFor,TS:function(){return TS},makeTask:makeTask};
 })();
 </script>
 <script>window.TOUR = { steps: [
