@@ -682,7 +682,11 @@
     btn.addEventListener("click", function () {
       btn.disabled = true;
       errorEl.textContent = "";
-      CmAuth.signInWithGoogle().catch((err) => {
+      cmFreshLogin = true; /* frische Google-Anmeldung zählt als entsperrt */
+      CmAuth.signInWithGoogle().then((res) => {
+        if (!res) { cmFreshLogin = false; btn.disabled = false; }
+      }).catch((err) => {
+        cmFreshLogin = false;
         errorEl.textContent = "Anmeldung fehlgeschlagen (" + ((err && err.message) || err) + ").";
         btn.disabled = false;
       });
@@ -695,6 +699,143 @@
     wrap.querySelector("#protect-home-btn").addEventListener("click", function () {
       closeOverlay();
       location.hash = "#/schule";
+    });
+  }
+
+  /* ---------------------------------------------------------
+     Face ID / Touch ID vor Classroom Management (siehe "passkey" in
+     cm-auth.js). Nach 10 Minuten ohne Eingabe wird wieder gesperrt;
+     der Stand der Seite bleibt dahinter erhalten.
+  --------------------------------------------------------- */
+  let cmFreshLogin = false;
+  let cmWatch = null;
+
+  function cmLeave() {
+    if (!isHomeApp_()) { location.href = HOME_HREF + "#/schule"; return; }
+    if (location.hash === "#/schule") { closeOverlay(); return; }
+    /* erst wechseln, dann aufdecken -- sonst blitzt der gesperrte Inhalt auf */
+    global.addEventListener("hashchange", () => setTimeout(closeOverlay, 0), { once: true });
+    location.hash = "#/schule";
+  }
+
+  function cmPasskeyGate(CmAuth, info, done) {
+    const pk = CmAuth.passkey, uid = info.user.uid;
+    if (cmFreshLogin) { cmFreshLogin = false; pk.markOpen(); }
+    const go = () => { cmStartWatch(CmAuth, info); done(); };
+    if (pk.enabled(uid)) {
+      if (pk.isOpen()) go(); else showCmPasskey(CmAuth, info, go);
+      return;
+    }
+    if (isEmbedMode() || pk.later(uid)) { go(); return; }
+    pk.supported().then((ok) => {
+      if (ok) showCmPasskeyOffer(CmAuth, info, go); else go();
+    });
+  }
+
+  function showCmPasskey(CmAuth, info, go) {
+    const pk = CmAuth.passkey;
+    const wrap = renderCmGateCard(
+      "<h2>Classroom Management</h2>" +
+        '<p class="protect-sub">Gesperrt. Angemeldet als <strong>' + escapeHtmlLocal(info.user.email || "") + "</strong>.</p>" +
+        '<button type="button" class="protect-submit" id="protect-pk-btn" data-knopf="kein">Mit ' + pk.name() + " öffnen</button>" +
+        '<div class="protect-error" id="protect-error" role="alert"></div>' +
+        '<button type="button" class="protect-alt" id="protect-pk-google">Neu mit Google anmelden</button><br>' +
+        '<button type="button" class="protect-alt" id="protect-home-btn">Zurück</button>'
+    );
+    const btn = wrap.querySelector("#protect-pk-btn");
+    const errorEl = wrap.querySelector("#protect-error");
+    const finish = () => { if (btn.isConnected) go(); };
+    btn.addEventListener("click", () => {
+      btn.disabled = true;
+      errorEl.textContent = "";
+      pk.verify().then(finish).catch(() => {
+        errorEl.textContent = "Nicht erkannt oder abgebrochen. Bitte noch einmal versuchen.";
+        btn.disabled = false;
+      });
+    });
+    wrap.querySelector("#protect-pk-google").addEventListener("click", () => {
+      errorEl.textContent = "";
+      cmFreshLogin = true;
+      CmAuth.signInWithGoogle().then((res) => {
+        if (!res) { cmFreshLogin = false; return; }
+        /* Gleiches Konto: Firebase meldet keinen Wechsel, daher hier selbst öffnen.
+           Anderes Konto: onAuthChange übernimmt (mit eigener Freischaltung). */
+        if (res.user && res.user.uid === info.user.uid) { cmFreshLogin = false; pk.markOpen(); finish(); }
+      }).catch((err) => {
+        cmFreshLogin = false;
+        errorEl.textContent = "Anmeldung fehlgeschlagen (" + ((err && err.message) || err) + ").";
+      });
+    });
+    wrap.querySelector("#protect-home-btn").addEventListener("click", cmLeave);
+    btn.focus();
+  }
+
+  function showCmPasskeyOffer(CmAuth, info, go) {
+    const pk = CmAuth.passkey;
+    const wrap = renderCmGateCard(
+      "<h2>Mit " + pk.name() + " öffnen?</h2>" +
+        '<p class="protect-sub">Classroom Management wird dann auf diesem Gerät gesperrt und öffnet sich nur mit ' + pk.name() + " oder deinem Gerätecode. Dein Gesicht oder Fingerabdruck verlässt das Gerät nicht.</p>" +
+        '<button type="button" class="protect-submit" id="protect-pk-on" data-knopf="kein">Einrichten</button>' +
+        '<div class="protect-error" id="protect-error" role="alert"></div>' +
+        '<button type="button" class="protect-alt" id="protect-pk-later">Später</button>'
+    );
+    const btn = wrap.querySelector("#protect-pk-on");
+    btn.addEventListener("click", () => {
+      btn.disabled = true;
+      wrap.querySelector("#protect-error").textContent = "";
+      pk.register(info.user).then(go).catch(() => {
+        wrap.querySelector("#protect-error").textContent = "Nicht eingerichtet. Bitte noch einmal versuchen oder „Später“ wählen.";
+        btn.disabled = false;
+      });
+    });
+    wrap.querySelector("#protect-pk-later").addEventListener("click", () => { pk.later(info.user.uid, true); go(); });
+  }
+
+  function cmStartWatch(CmAuth, info) {
+    if (cmWatch) { cmWatch.info = info; return; }
+    cmWatch = { info: info };
+    const pk = CmAuth.passkey;
+    const check = () => {
+      const onPage = !isHomeApp_() || location.hash.indexOf("#/schule/faecheruebergreifend") === 0;
+      const user = global.firebase && global.firebase.auth().currentUser;
+      if (!onPage || !user || user.uid !== cmWatch.info.user.uid || !pk.enabled(user.uid)) return true;
+      if (pk.isOpen()) return true;
+      if (!document.getElementById("protect-overlay")) {
+        showCmPasskey(CmAuth, cmWatch.info, closeOverlay);
+        document.documentElement.classList.add("protect-expired");
+      }
+      return false;
+    };
+    let last = 0;
+    const active = () => {
+      if (Date.now() - last < 5000) return;
+      if (check() && pk.isOpen()) { last = Date.now(); pk.markOpen(); }
+    };
+    ["pointerdown", "keydown"].forEach((t) => document.addEventListener(t, active, true));
+    document.addEventListener("visibilitychange", check);
+    global.addEventListener("pageshow", check);
+    setInterval(check, 15000);
+  }
+
+  /* Knopf in der Konto-Leiste (app.js): ein- oder ausschalten */
+  function initCmPasskeyButton(btn, info) {
+    const pk = global.CmAuth && global.CmAuth.passkey;
+    if (!btn || !pk || !info) return;
+    const label = () => {
+      btn.textContent = pk.name() + (pk.enabled(info.user.uid) ? " ausschalten" : " einrichten");
+    };
+    label();
+    pk.supported().then((ok) => { btn.hidden = !ok && !pk.enabled(info.user.uid); });
+    btn.addEventListener("click", () => {
+      btn.disabled = true;
+      const on = pk.enabled(info.user.uid);
+      (on ? pk.verify().then(() => { pk.remove(); pk.later(info.user.uid, true); }) : pk.register(info.user))
+        .then(label)
+        .catch(() => {
+          btn.textContent = "Nicht bestätigt – erneut versuchen";
+          setTimeout(label, 2600);
+        })
+        .then(() => { btn.disabled = false; });
     });
   }
 
@@ -748,8 +889,10 @@
                 return;
               }
               if (info.status === "approved") {
-                closeOverlay();
-                onUnlock(info);
+                cmPasskeyGate(CmAuth, info, () => {
+                  closeOverlay();
+                  onUnlock(info);
+                });
                 return;
               }
               showCmPending(CmAuth, info.user.email);
@@ -1960,7 +2103,8 @@
     HIGHSCORE_FILES: HIGHSCORE_FILES,
     ensureStyle: ensureStyle,
     closeOverlay: closeOverlay,
-    guardClassroomManagement: guardClassroomManagement
+    guardClassroomManagement: guardClassroomManagement,
+    initCmPasskeyButton: initCmPasskeyButton
   };
 
   initStandalone();

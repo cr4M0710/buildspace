@@ -764,7 +764,9 @@ function renderCmAccountBar(cmAuthInfo) {
   if (!bar) return;
   bar.innerHTML =
     `<span>Angemeldet als <strong>${cmAuthInfo.user.email}</strong></span>` +
-    `<button type="button" id="cm-logout-btn" class="cm-logout-btn">Abmelden</button>`;
+    `<span class="cm-account-actions"><button type="button" id="cm-passkey-btn" class="cm-logout-btn" hidden></button>` +
+    `<button type="button" id="cm-logout-btn" class="cm-logout-btn">Abmelden</button></span>`;
+  if (window.Protect && window.Protect.initCmPasskeyButton) window.Protect.initCmPasskeyButton(bar.querySelector("#cm-passkey-btn"), cmAuthInfo);
   bar.querySelector("#cm-logout-btn").addEventListener("click", () => {
     if (window.CmAuth) window.CmAuth.signOut().then(() => location.reload());
   });

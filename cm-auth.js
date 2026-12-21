@@ -115,7 +115,10 @@
      werden, um eine per signInWithRedirect begonnene Anmeldung abzuschließen
      (nach einem Popup ist das ein no-op, schadet aber nicht). */
   function completeRedirectSignIn() {
-    return init().then(({ auth }) => auth.getRedirectResult());
+    return init().then(({ auth }) => auth.getRedirectResult()).then((res) => {
+      if (res && res.user) passkey.markOpen(); /* frisch mit Google angemeldet */
+      return res;
+    });
   }
 
   function teacherDocRef(db, uid) {
@@ -178,6 +181,7 @@
   }
 
   function signOut() {
+    passkey.close();
     return init().then(({ auth }) => auth.signOut());
   }
 
@@ -204,7 +208,90 @@
     return init().then(({ db }) => teacherDocRef(db, uid).set({ status: "approved" }, { merge: true }));
   }
 
+  /* ---- Face ID / Touch ID (Passkey) als Gerätesperre ----
+     Firebase kann Passkeys ohne eigenen Server nicht als Anmeldung
+     annehmen. Deshalb bleibt Google die eigentliche Anmeldung (einmal je
+     Gerät), und der Passkey sperrt danach den Bereich auf diesem Gerät:
+     Wer ein entsperrtes iPad in die Hand bekommt, kommt nicht mehr
+     einfach hinein. Die Zugriffsrechte auf die Daten regeln weiterhin
+     allein Firebase Auth und firestore.rules.
+     Gespeichert wird nur lokal: Kennung des Passkeys und des Kontos.
+     Biometrische Daten sieht die Seite nie. */
+  const PK_KEY = "buildspace_cm_passkey";
+  const PK_LATER = "buildspace_cm_passkey_spaeter";
+  const PK_OPEN = "buildspace_cm_offen";
+  const PK_IDLE = 10 * 60000;
+  const rnd = (n) => global.crypto.getRandomValues(new Uint8Array(n));
+  function pkRead() {
+    try { return JSON.parse(localStorage.getItem(PK_KEY)); } catch (e) { return null; }
+  }
+  function pkName() {
+    const ua = navigator.userAgent;
+    if (/iPhone/.test(ua)) return "Face ID";
+    if (/iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)) return "Face ID / Touch ID";
+    if (/Mac/.test(ua)) return "Touch ID";
+    return "Geräte-Entsperrung";
+  }
+  /* Bit 0x04 in den Authenticator-Daten = Person wurde wirklich geprüft (UV) */
+  function pkVerified(data) {
+    return !!data && new Uint8Array(data)[32] & 4;
+  }
+  const passkey = {
+    name: pkName,
+    supported: function () {
+      try {
+        if (!global.isSecureContext || !global.PublicKeyCredential) return Promise.resolve(false);
+        return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
+      } catch (e) { return Promise.resolve(false); }
+    },
+    enabled: function (uid) {
+      const p = pkRead();
+      return !!(p && p.uid === uid && p.id);
+    },
+    register: function (user) {
+      return navigator.credentials.create({ publicKey: {
+        challenge: rnd(32),
+        rp: { name: "buildspace", id: location.hostname },
+        user: { id: rnd(16), name: user.email || "Lehrkraft", displayName: "Classroom Management" },
+        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: "platform", residentKey: "preferred", userVerification: "required" },
+        timeout: 60000
+      } }).then((cred) => {
+        const id = btoa(String.fromCharCode.apply(null, new Uint8Array(cred.rawId)));
+        localStorage.setItem(PK_KEY, JSON.stringify({ uid: user.uid, id: id }));
+        passkey.markOpen();
+      });
+    },
+    verify: function () {
+      const p = pkRead();
+      if (!p) return Promise.reject(new Error("Kein Passkey eingerichtet"));
+      return navigator.credentials.get({ publicKey: {
+        challenge: rnd(32), rpId: location.hostname, userVerification: "required", timeout: 60000,
+        allowCredentials: [{ type: "public-key", id: Uint8Array.from(atob(p.id), (c) => c.charCodeAt(0)), transports: ["internal"] }]
+      } }).then((cred) => {
+        if (!cred || !pkVerified(cred.response.authenticatorData)) throw new Error("Nicht bestätigt");
+        passkey.markOpen();
+      });
+    },
+    remove: function () { try { localStorage.removeItem(PK_KEY); } catch (e) {} },
+    isOpen: function () {
+      try {
+        const age = Date.now() - Number(sessionStorage.getItem(PK_OPEN) || 0);
+        return age >= 0 && age < PK_IDLE;
+      } catch (e) { return false; }
+    },
+    markOpen: function () { try { sessionStorage.setItem(PK_OPEN, String(Date.now())); } catch (e) {} },
+    close: function () { try { sessionStorage.removeItem(PK_OPEN); } catch (e) {} },
+    later: function (uid, set) {
+      try {
+        if (set) localStorage.setItem(PK_LATER, uid);
+        return localStorage.getItem(PK_LATER) === uid;
+      } catch (e) { return true; }
+    }
+  };
+
   global.CmAuth = {
+    passkey: passkey,
     init: init,
     signInWithGoogle: signInWithGoogle,
     completeRedirectSignIn: completeRedirectSignIn,
