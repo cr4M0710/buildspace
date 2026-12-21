@@ -325,15 +325,15 @@ const posts = [
    },
    {
     title: "Mathe-Fußball",
-    excerpt: "Zwei Teams treten in einem animierten Fußballspiel gegeneinander an und erobern das Feld, indem sie Kopfrechen-, Text- und Knobelaufgaben lösen. Schwierigkeit, Rechenart und Spielende frei einstellbar.",
+    excerpt: "Zwei Teams treten in einem animierten Fußballspiel gegeneinander an und erobern das Feld, indem sie Kopfrechen-, Text- und Knobelaufgaben lösen. Auch allein gegen den Computer oder als Elfmeterschießen, mit neun Themen in drei Niveaus.",
     date: "2026-09-20",
     category: "schule",
     subcategory: "mathematik",
     url: "mathe-fussball.html",
     emoji: "⚽",
-    tags: ["spiel", "kopfrechnen", "partnerarbeit", "vertretung", "jg5", "jg6", "jg7"],
+    tags: ["spiel", "zahlen", "bruchrechnung", "prozent", "kopfrechnen", "einzelarbeit", "partnerarbeit", "vertretung", "jg5", "jg6", "jg7"],
     titleEn: "Math Football",
-    excerptEn: "Two teams face off in an animated football match, advancing the ball by solving mental-math, word and puzzle problems. Difficulty, operation and end condition are all adjustable."
+    excerptEn: "Two teams face off in an animated football match, advancing the ball by solving mental-math, word and puzzle problems. Also playable solo against the computer or as a penalty shoot-out, with nine topics on three levels."
    },
    {
     title: "Team-Kanban",
@@ -1060,7 +1060,7 @@ const posts = [
    },
    {
     title: "Zuschnitt-Optimierer",
-    excerpt: "Teile per Drag-and-drop so auf Holzplatten legen, dass nichts überlappt und möglichst wenig Verschnitt entsteht. Mit Maserung, Verschnittrechnung und sechs Aufträgen.",
+    excerpt: "Teile per Drag-and-drop so auf Holzplatten legen, dass nichts überlappt und möglichst wenig Verschnitt entsteht. Mit Maserung, Verschnittrechnung und zwölf Aufträgen.",
     date: "2026-10-21",
     category: "schule",
     subcategory: "arbeitslehre",

@@ -691,6 +691,12 @@
       var a = el.getBoundingClientRect(), b = neg.el.getBoundingClientRect();
       nah = Math.abs((b.top + b.bottom) / 2 - (a.top + a.bottom) / 2) < 140 && b.right > a.left - 200 && b.left < a.right + 200;
     }
+    /* Gestapelte Brüche, Hochzahlen und Bilder lassen sich nicht als reiner Text zeigen
+       („3/4“ würde zu „34“): dann statt der Blase die echte Rückmeldung ins Bild holen. */
+    if (!nah && neg.el && neg.el.querySelector && neg.el.querySelector(".fr,.frac,.fraction,.bruch,.br,[class*='frac'],[class*='bruch'],sup,sub,math,svg,table")) {
+      if (sichtbar(neg.el)) neg.el.scrollIntoView({ block: "nearest", behavior: ruhig() ? "auto" : "smooth" });
+      return;
+    }
     if (!nah) hinweis(el, text.length > 110 ? text.slice(0, 107) + " …" : text, "fehler", 2800);
   }
 
@@ -992,6 +998,18 @@
   }
   if (D.readyState === "loading") D.addEventListener("DOMContentLoaded", start);
   else start();
+
+  /* iPhone/iPad: Safari zoomt beim Tippen in Felder mit kleiner Schrift die ganze
+     Seite heran. Kurz vor dem Fokus wird die Schrift dort auf 16 px gesetzt. */
+  if (W.matchMedia && W.matchMedia("(pointer:coarse)").matches) {
+    var ohneZoom = function (e) {
+      var f = e.target && e.target.closest ? e.target.closest("input,select,textarea") : null;
+      if (!f || /^(checkbox|radio|range|color|file|button|submit)$/.test(f.type)) return;
+      if (parseFloat(getComputedStyle(f).fontSize) < 16) f.style.setProperty("font-size", "16px", "important");
+    };
+    D.addEventListener("touchstart", ohneZoom, { capture: true, passive: true });
+    D.addEventListener("pointerdown", ohneZoom, true);
+  }
 
   W.BuildspaceKnopf = {
     seite: SEITE,

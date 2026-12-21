@@ -164,6 +164,72 @@
       '<button class="help" type="button" aria-label="Anleitung anzeigen" title="Anleitung">?</button>';
     root.querySelector("button").onclick = start;
     document.body.appendChild(btnHost);
+    platz(root.querySelector("button"), p[0] === "t");
+  }
+
+  /* Der „?“-Knopf soll keine Überschrift verdecken: Texte, die am Seitenanfang
+     unter ihm liegen, bekommen seitlich Platz. Beim Herunterscrollen blendet er
+     sich aus und kommt beim Hochscrollen (oder ganz oben) wieder. */
+  function platz(btn, oben) {
+    var alt = [], timer = 0, letzte = 0;
+    function frei() {
+      if (st || (window.scrollY || 0) > 4) return;
+      alt.forEach(function (x) { x[0].style.paddingRight = x[1]; x[0].style.paddingLeft = x[2]; });
+      alt = [];
+      for (var runde = 0; runde < 3; runde++) {
+        var b = btn.getBoundingClientRect(), hit = [], rng = document.createRange(), n, c = 0;
+        var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        while ((n = w.nextNode()) && c++ < 400) {
+          if (!n.data.trim()) continue;
+          var p = n.parentElement;
+          if (!p || p.closest("script,style,button,a,select,label,svg,canvas,[role=button],[role=dialog],#protect-overlay")) continue;
+          rng.selectNodeContents(n);
+          var rs = rng.getClientRects(), drin = false;
+          for (var i = 0; i < rs.length && i < 12; i++) {
+            var r = rs[i];
+            if (r.width && r.right > b.left - 4 && r.left < b.right + 4 && r.bottom > b.top - 2 && r.top < b.bottom + 2) { drin = true; break; }
+          }
+          if (!drin) continue;
+          while (p && p !== document.body && /^inline/.test(getComputedStyle(p).display)) p = p.parentElement;
+          if (!p || p === document.body || getComputedStyle(p).visibility === "hidden") continue;
+          if (hit.indexOf(p) < 0) hit.push(p);
+        }
+        /* Knöpfe einer Kopfleiste: die ganze Leiste rückt zur Seite */
+        document.querySelectorAll("button,a,select,input").forEach(function (e) {
+          var r = e.getBoundingClientRect();
+          if (!r.width || r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom || getComputedStyle(e).visibility === "hidden" || e.closest("[role=dialog],#protect-overlay")) return;
+          for (var p = e.parentElement; p && p !== document.body; p = p.parentElement) {
+            var q = p.getBoundingClientRect(), d = getComputedStyle(p);
+            if (q.height > 190) return;
+            if (/flex|grid/.test(d.display) && q.width > innerWidth * 0.45) { if (hit.indexOf(p) < 0) hit.push(p); return; }
+          }
+        });
+        if (!hit.length) break;
+        hit.forEach(function (e) {
+          var r = e.getBoundingClientRect(), cs = getComputedStyle(e), links = b.left + b.width / 2 < innerWidth / 2;
+          var seite = links ? "paddingLeft" : "paddingRight";
+          var mehr = links ? b.right - r.left + 8 : r.right - b.left + 8;
+          if (mehr <= 0 || mehr > Math.min(170, r.width * 0.5)) return;
+          alt.push([e, e.style.paddingRight, e.style.paddingLeft]);
+          e.style.boxSizing = "border-box";
+          e.style[seite] = Math.max(parseFloat(cs[seite]) || 0, mehr) + "px";
+        });
+      }
+    }
+    function spaeter() { clearTimeout(timer); timer = setTimeout(function () { try { frei(); } catch (e) {} }, 180); }
+    btn.style.transition = "opacity .25s ease";
+    window.addEventListener("resize", spaeter);
+    window.addEventListener("scroll", function () {
+      var y = window.scrollY || 0, weg = oben && y > 80 && y > letzte;
+      if (Math.abs(y - letzte) < 6) return;
+      letzte = y;
+      btn.style.opacity = weg ? "0" : "1";
+      btn.style.pointerEvents = weg ? "none" : "";
+    }, { passive: true });
+    btn.addEventListener("focus", function () { btn.style.opacity = "1"; btn.style.pointerEvents = ""; });
+    spaeter();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(spaeter);
+    window.addEventListener("load", spaeter);
   }
 
   function blocked() {
