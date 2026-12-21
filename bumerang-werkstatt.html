@@ -199,7 +199,13 @@ html.dark .detail .bad{color:#F09595} html.dark .detail .good{color:#97C459}
     <div class="card-head plank"><div class="num">4</div><h2>Die ganze Flugbahn</h2></div>
     <div class="body">
       <p>Weil die Drehachse ständig weiterschwenkt, fliegt der Bumerang einen Kreis von etwa 20 bis 30 Metern Durchmesser. Unterwegs legt er sich langsam flach, schwebt zum Schluss fast waagerecht wie ein Hubschrauber und sinkt dann neben dem Werfer herunter.</p>
+      <p>Ein Rechtshänder-Bumerang fliegt eine Linkskurve. Ein Linkshänder-Bumerang ist spiegelverkehrt gebaut, wird mit links geworfen und fliegt deshalb eine Rechtskurve.</p>
       <div class="stage" id="v4"><span class="hint">Zum Drehen ziehen</span></div>
+      <div class="controls">
+        <button id="handR" aria-pressed="true">Rechtshänder</button>
+        <button id="handL" aria-pressed="false">Linkshänder</button>
+      </div>
+      <div class="readout" id="out4" aria-live="polite" aria-atomic="true">Rechtshänder-Wurf: Der Bumerang fliegt eine Linkskurve.</div>
       <div class="controls">
         <button id="rethrow">Neu werfen</button>
         <button class="pp ghost" data-s="3">Pause</button>
@@ -378,16 +384,24 @@ addEventListener('resize',resizeAll);
   const gm=new THREE.MeshStandardMaterial({color:0x5e4a3a}); const body=new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,1.4,16),gm); body.position.set(.4,.7,.3);
   const head=new THREE.Mesh(new THREE.SphereGeometry(.28,16,12),gm); head.position.set(.4,1.65,.3); S.sc.add(body,head);
   const B=boomerang(); B.scale.setScalar(1.6); S.sc.add(B);
-  const R=8, C=V3(-R,0,0);
-  const pos=t=>{const ph=2*Math.PI*.96*t; return V3(C.x+R*Math.cos(ph),1.6+2.4*Math.sin(Math.PI*t)-.4*t,-R*Math.sin(ph))};
+  const R=8, C=V3(-R,0,0); let hand=1;
+  const pos=t=>{const ph=2*Math.PI*.96*t; return V3(hand*(-R+R*Math.cos(ph)),1.6+2.4*Math.sin(Math.PI*t)-.4*t,-R*Math.sin(ph))};
   const N=240, pts=[]; for(let i=0;i<=N;i++)pts.push(pos(i/N));
-  const lg=new THREE.BufferGeometry().setFromPoints(pts); S.sc.add(new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xD85A30})));
+  const lg=new THREE.BufferGeometry().setFromPoints(pts);
+  const out4=document.getElementById('out4'), bR=document.getElementById('handR'), bL=document.getElementById('handL');
+  function setHand(h){hand=h; C.x=-R*h; ground.position.x=grid.position.x=-8*h; body.position.x=head.position.x=.4*h; B.scale.set(1.6,1.6*h,1.6);
+    lg.setFromPoints(Array.from({length:N+1},(_,i)=>pos(i/N)));
+    S.ctl.target.set(-8*h,1.5,0); S.cam.position.set(9*h,12,13); S.ctl.update();
+    bR.setAttribute('aria-pressed',h===1); bL.setAttribute('aria-pressed',h===-1);
+    out4.textContent=h===1?'Rechtshänder-Wurf: Der Bumerang fliegt eine Linkskurve.':'Linkshänder-Wurf: Der spiegelverkehrte Bumerang fliegt eine Rechtskurve.';
+    t=0; hold=0; place(RM?.55:0); if(RM)lg.setDrawRange(0,N+1)}
+  bR.onclick=()=>setHand(1); bL.onclick=()=>setHand(-1); S.sc.add(new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xD85A30})));
   const up=V3(0,1,0), Z=V3(0,0,1), q=new THREE.Quaternion(), qs=new THREE.Quaternion(), mx=new THREE.Matrix4();
   let t=0, hold=0;
   function place(t){const p=pos(t), T=pos(Math.min(t+.002,1)).sub(pos(Math.max(t-.002,0))).normalize();
     const inw=C.clone().sub(p); inw.y=0; inw.normalize(); const be=.25+1.1*t;
     const n=inw.multiplyScalar(Math.cos(be)).add(up.clone().multiplyScalar(Math.sin(be))); n.sub(T.clone().multiplyScalar(n.dot(T))).normalize();
-    mx.makeBasis(T,n.clone().cross(T),n); q.setFromRotationMatrix(mx); qs.setFromAxisAngle(Z,-t*90);
+    mx.makeBasis(T,n.clone().cross(T),n); q.setFromRotationMatrix(mx); qs.setFromAxisAngle(Z,t*90*hand);
     B.quaternion.copy(q).multiply(qs); B.position.copy(p); lg.setDrawRange(0,Math.floor(t*N)+1)}
   document.getElementById('rethrow').onclick=()=>{t=0;hold=0;place(0)};
   if(RM){t=.55; place(t); lg.setDrawRange(0,N+1)} else place(0);
@@ -451,7 +465,7 @@ addEventListener('resize',resizeAll);
   function place(t){const c=CASES[cur], p=c.pos(t), T=c.pos(Math.min(t+.002,1)).sub(c.pos(Math.max(t-.002,0))).normalize();
     sd.crossVectors(up,T); sd.y=0; sd.normalize().multiplyScalar(c.side); const be=c.beta(t);
     const n=sd.clone().multiplyScalar(Math.cos(be)).add(up.clone().multiplyScalar(Math.sin(be))); n.sub(T.clone().multiplyScalar(n.dot(T))).normalize();
-    mx.makeBasis(T,n.clone().cross(T),n); q.setFromRotationMatrix(mx); qs.setFromAxisAngle(Z,-t*c.spin*c.side);
+    mx.makeBasis(T,n.clone().cross(T),n); q.setFromRotationMatrix(mx); qs.setFromAxisAngle(Z,t*c.spin*c.side);
     B.quaternion.copy(q).multiply(qs); B.position.copy(p); if(B.position.y<.15)B.position.y=.15;
     line.geometry.setDrawRange(0,Math.floor(t*N)+1); ring.visible=t>=1}
   const grid5=document.getElementById('errgrid'), out=document.getElementById('out5'), btns=[];
