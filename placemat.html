@@ -147,6 +147,20 @@ input[type=text]:focus,textarea:focus{border-color:var(--acc);outline:none;backg
 .qrbox canvas,.qrbox img,.qrbox svg{width:100%;max-width:240px;height:auto;background:#fff;border-radius:14px;padding:10px}
 .codebig{font:600 34px var(--f-head);letter-spacing:.14em;color:var(--ink)}
 
+/* Einteilen */
+.slots{display:grid;gap:6px}
+.slot{min-height:44px;border-radius:12px;border:1.5px dashed var(--matline);background:var(--panel2);font-weight:700;color:var(--soft);padding:6px 12px;text-align:left;display:flex;align-items:center;gap:8px}
+.slot.taken{border-style:solid;border-color:var(--line);background:var(--panel);color:var(--ink)}
+.slot .dot{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid var(--matline)}
+.slot.sel{outline:3px solid var(--acc);outline-offset:1px;background:var(--acc-soft);color:var(--acc2)}
+.slot.ziel{border-color:var(--acc);color:var(--acc2)}
+.wait{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.wait .slot{border-style:solid;background:var(--warm);color:var(--warm-ink);border-color:transparent}
+.wait .slot.sel{background:var(--acc-soft);color:var(--acc2)}
+.wahl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wahl label{cursor:pointer}
+.wahl input{accent-color:var(--acc)}
+@media (max-width:600px){.wahl{grid-template-columns:1fr}}
 /* Lernende */
 .seatpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
 .seatpick .gcard .mat{max-width:180px}
@@ -303,6 +317,7 @@ async function fb() {
 const sRef = code => db.collection(COL).doc(code);
 const fRef = (code, g, p) => sRef(code).collection("felder").doc(g + "_" + p);
 const mRef = (code, g) => sRef(code).collection("mitte").doc(String(g));
+const wRef = (code, u) => sRef(code).collection("wartend").doc(u);
 
 /* ---------- Geometrie der Matte ---------- */
 /* n Plätze um eine Mitte. „unten“ = Platz, der unten liegen soll
@@ -372,7 +387,7 @@ new ResizeObserver(() => fitMats()).observe(document.body);
    Zustand
    ========================================================= */
 const app = $("#app");
-let S = null, CODE = null, FE = {}, MI = {}, unsub = [], role = null, ME = null; // ME = {g,p,name}
+let S = null, CODE = null, FE = {}, MI = {}, WA = {}, unsub = [], role = null, ME = null; // ME = {g,p,name}
 let skelKey = "", lastPhaseKey = "", tickInt = null, feLoaded = false;
 
 function stopListen() { unsub.forEach(u => { try { u(); } catch (e) {} }); unsub = []; }
@@ -381,6 +396,7 @@ function listen(code, onChange) {
   unsub.push(sRef(code).onSnapshot(d => { S = d.exists ? d.data() : null; onChange("s"); }, err => { console.warn(err); toast("Verbindung unterbrochen."); }));
   unsub.push(sRef(code).collection("felder").onSnapshot(q => { FE = {}; q.forEach(d => FE[d.id] = d.data()); feLoaded = true; onChange("f"); }));
   unsub.push(sRef(code).collection("mitte").onSnapshot(q => { MI = {}; q.forEach(d => MI[d.id] = d.data()); onChange("m"); }));
+  unsub.push(sRef(code).collection("wartend").onSnapshot(q => { WA = {}; q.forEach(d => WA[d.id] = d.data()); onChange("w"); }));
 }
 function remaining() {
   if (!S || !S.phaseStart) return 0;
@@ -392,7 +408,7 @@ function occupied(g) { const a = []; for (let p = 0; p < S.plaetze; p++) if (FE[
 function rotTarget(g, p) { const occ = occupied(g); const i = occ.indexOf(p); if (i < 0 || occ.length < 2) return null; const k = S.rotation % occ.length; return k === 0 ? null : occ[(i + k) % occ.length]; }
 function notesFor(f) {
   const out = []; if (!f || !f.notizen) return out;
-  Object.keys(f.notizen).sort().forEach(k => { const t = f.notizen[k]; if (!t || !String(t).trim()) return; const auth = FE[f.g + "_" + k]; out.push({ von: auth ? auth.name : "Platz " + (+k + 1), text: t, p: +k }); });
+  Object.keys(f.notizen).sort().forEach(k => { const t = f.notizen[k]; if (!t || !String(t).trim()) return; const auth = Object.values(FE).find(x => x.uid === k); out.push({ von: auth ? auth.name : "jemand", text: t, uid: k }); });
   return out;
 }
 function groupMat(g, o = {}) {
@@ -457,7 +473,7 @@ function showStart() {
    Einrichten (Lehrkraft)
    ========================================================= */
 function showSetup() {
-  const last = LS.get("placemat_setup", { impuls: "", gruppen: 6, plaetze: 4, allein: 3, lesen: 90, einigen: 6, drehen: true });
+  const last = LS.get("placemat_setup", { impuls: "", gruppen: 6, plaetze: 4, allein: 3, lesen: 90, einigen: 6, drehen: true, wahl: "frei" });
   let st = Object.assign({}, last);
   app.innerHTML = `
   <div class="row" style="margin-bottom:14px"><button class="btn" id="back">← Zurück</button></div>
@@ -476,6 +492,11 @@ function showSetup() {
         <label class="f">Lesen <span class="muted small" id="lesenLbl"></span><select id="tLesen">${[45, 60, 90, 120, 180, 240].map(s => `<option value="${s}" ${st.lesen == s ? "selected" : ""}>${s < 60 ? s + " Sek." : (s / 60).toLocaleString("de") + " Min."}</option>`).join("")}</select></label>
         <label class="f">Einigen<select id="tEinigen">${[3, 4, 5, 6, 8, 10, 15].map(m => `<option value="${m}" ${st.einigen == m ? "selected" : ""}>${m} Min.</option>`).join("")}</select></label>
       </div>
+      <div class="f"><b style="color:var(--ink)">Wer bestimmt die Gruppen?</b>
+        <div class="wahl">
+          <label class="opt"><input type="radio" name="wahl" value="frei" ${st.wahl !== "lehrkraft" ? "checked" : ""}><span><b>Freie Wahl</b><br><span class="muted small">Lernende tippen selbst auf einen freien Platz. Du kannst danach noch verschieben.</span></span></label>
+          <label class="opt"><input type="radio" name="wahl" value="lehrkraft" ${st.wahl === "lehrkraft" ? "checked" : ""}><span><b>Ich teile zu</b><br><span class="muted small">Lernende melden sich nur mit Namen an und warten. Du ordnest sie den Gruppen zu – einzeln oder zufällig.</span></span></label>
+        </div></div>
       <label class="opt"><input type="checkbox" id="drehen" ${st.drehen ? "checked" : ""}><span><b>Matte drehen</b><br><span class="muted small">In Phase 2 liest jede:r reihum je ein fremdes Feld und ergänzt es – wie beim Drehen der Papiermatte. Aus: alle Felder sind gleichzeitig offen.</span></span></label>
       <button class="btn pri big" id="go" data-knopf="laden">Runde starten</button>
       <p class="small muted" style="margin:0">Die Lernenden brauchen kein Konto. Bitte nur Vornamen oder Spitznamen verwenden. Die Runde bleibt gespeichert, bis du sie löschst.</p>
@@ -507,12 +528,13 @@ function showSetup() {
     const impuls = $("#impuls").value.trim();
     if (!impuls) { shake($("#go"), "Gib zuerst einen Impuls ein."); $("#impuls").focus(); return; }
     st.impuls = impuls; st.allein = +$("#tAllein").value; st.einigen = +$("#tEinigen").value;
+    st.wahl = ($("input[name=wahl]:checked") || {}).value === "lehrkraft" ? "lehrkraft" : "frei";
     LS.set("placemat_setup", st);
     $("#go").disabled = true;
     try {
       await fb();
       const code = newCode();
-      await sRef(code).set({ host: uid, impuls, gruppen: st.gruppen, plaetze: st.plaetze, zeiten: { allein: st.allein * 60, lesen: st.lesen, einigen: st.einigen * 60 }, drehen: st.drehen, phase: 0, rotation: 0, phaseStart: 0, dauer: 0, pausiert: null, erstellt: Date.now() });
+      await sRef(code).set({ host: uid, impuls, gruppen: st.gruppen, plaetze: st.plaetze, zeiten: { allein: st.allein * 60, lesen: st.lesen, einigen: st.einigen * 60 }, drehen: st.drehen, wahl: st.wahl, phase: 0, rotation: 0, phaseStart: 0, dauer: 0, pausiert: null, erstellt: Date.now() });
       LS.set("placemat_host", { code, ts: Date.now() });
       openHost(code);
     } catch (e) { console.error(e); $("#go").disabled = false; toast("Konnte die Runde nicht anlegen. Bist du online?"); }
@@ -522,7 +544,7 @@ function showSetup() {
 /* =========================================================
    Lehrkraft-Steuerung
    ========================================================= */
-let beamerOn = false, detailG = null, resView = "matte";
+let beamerOn = false, detailG = null, resView = "matte", einteilen = null, sel = null;
 async function openHost(code) {
   role = "host"; CODE = code; skelKey = "";
   app.innerHTML = `<div class="card">Verbinde …</div>`;
@@ -558,7 +580,9 @@ function plusMin() { if (S.pausiert != null) hostUpdate({ pausiert: S.pausiert +
 function renderHost() {
   if (role !== "host") return;
   if (!S) { toast("Die Runde wurde gelöscht."); LS.del("placemat_host"); return showStart(); }
-  const key = "h|" + S.phase;
+  if (einteilen === null) einteilen = S.wahl === "lehrkraft" && S.phase === 0;
+  if (S.phase === 4) einteilen = false;
+  const key = "h|" + S.phase + "|" + einteilen;
   if (skelKey !== key) {
     skelKey = key;
     app.innerHTML = `
@@ -592,6 +616,13 @@ function renderHost() {
         </div>
         <div class="stack">
           ${phaseBar()}
+          ${S.phase < 4 ? `<div class="row" style="justify-content:space-between"><h2>${einteilen ? "Gruppen einteilen" : "Gruppen"}</h2><button class="btn ${einteilen ? "pri" : "soft"}" id="einBtn">${einteilen ? "✓ Fertig eingeteilt" : "👥 Gruppen einteilen"}</button></div>` : ""}
+          ${einteilen ? `<div class="card stack" id="einPanel">
+            <label class="opt"><input type="checkbox" class="toggle" id="wahlBtn"><span><b>Lernende dürfen ihren Platz selbst wählen</b><br><span class="muted small">Aus: Lernende melden sich nur an und warten, bis du sie zuordnest.</span></span></label>
+            <div class="row" style="justify-content:space-between"><b id="waitT"></b><div class="row"><button class="btn soft" id="randBtn" data-knopf="laden">🎲 Wartende zufällig verteilen</button></div></div>
+            <div class="wait" id="waitList"></div>
+            <p class="small muted" style="margin:0" id="einHint"></p>
+          </div>` : ""}
           ${S.phase === 4 ? `<div class="row" style="justify-content:space-between"><h2>Ergebnisse</h2><div class="row"><button class="btn ${resView === "matte" ? "soft" : ""}" data-rv="matte">Matten</button><button class="btn ${resView === "liste" ? "soft" : ""}" data-rv="liste">Nur die Mitten</button></div></div>` : ""}
           <div class="groups${S.phase === 4 && resView === "matte" ? " res" : ""}" id="groups"></div>
         </div>
@@ -610,7 +641,20 @@ function renderHost() {
     $("#endBtn").onclick = endRound;
     $("#homeBtn").onclick = () => { beamerOn = false; $("#ovRoot").innerHTML = ""; showStart(); };
     $$("[data-rv]").forEach(b => b.onclick = () => { resView = b.dataset.rv; skelKey = ""; renderHost(); });
-    $("#groups").addEventListener("click", e => { const c = e.target.closest("[data-g]"); if (c) { detailG = +c.dataset.g; renderDetail(); } });
+    $("#groups").addEventListener("click", e => {
+      if (einteilen) { const b = e.target.closest("[data-slot]"); if (b) { const [g, p] = b.dataset.slot.split("_").map(Number); tapSlot(g, p); } return; }
+      const c = e.target.closest("[data-g]"); if (c) { detailG = +c.dataset.g; renderDetail(); }
+    });
+    if ($("#einBtn")) $("#einBtn").onclick = () => { einteilen = !einteilen; sel = null; renderHost(); };
+    if (einteilen) {
+      $("#wahlBtn").onchange = e => hostUpdate({ wahl: e.target.checked ? "frei" : "lehrkraft" });
+      $("#randBtn").onclick = verteilen;
+      $("#waitList").addEventListener("click", e => {
+        const b = e.target.closest("[data-w]"); if (!b) return;
+        if (b.dataset.w === "zurueck") { if (sel && sel.k === "s") zurueckInWarte(sel.g, sel.p); return; }
+        sel = sel && sel.k === "w" && sel.uid === b.dataset.w ? null : { k: "w", uid: b.dataset.w }; renderHost();
+      });
+    }
   }
   // Dynamische Teile
   const ph = PHASES[S.phase];
@@ -621,11 +665,20 @@ function renderHost() {
   const tactive = S.phase >= 1 && S.phase <= 3;
   $("#pauseBtn").disabled = !tactive; $("#plusBtn").disabled = !tactive;
   const n = Object.keys(FE).length;
-  $("#joined").textContent = `${n} von ${S.gruppen * S.plaetze} Plätzen belegt`;
+  const nw = Object.keys(WA).filter(u => !Object.values(FE).some(f => f.uid === u)).length;
+  $("#joined").textContent = `${n} von ${S.gruppen * S.plaetze} Plätzen belegt` + (nw ? ` · ${nw} warten` : "");
+  if (einteilen) renderEinPanel();
   $("#qrCard").style.display = S.phase === 4 ? "none" : "";
   let gh = "";
   for (let g = 0; g < S.gruppen; g++) {
     const seats = seatsOf(g), mi = MI[g];
+    if (einteilen) {
+      gh += `<div class="gcard"><h3>Gruppe ${g + 1} <span class="badge ${occupied(g).length === S.plaetze ? "ok" : ""}">${occupied(g).length}/${S.plaetze}</span></h3><div class="slots">${seats.map((f, p) => {
+        const isSel = sel && sel.k === "s" && sel.g === g && sel.p === p;
+        return `<button type="button" class="slot${f ? " taken" : ""}${isSel ? " sel" : ""}${sel && !isSel ? " ziel" : ""}" data-slot="${g}_${p}" aria-label="Gruppe ${g + 1}, Platz ${p + 1}${f ? ": " + esc(f.name) : ", frei"}"><span class="dot" style="background:${seatColor(p)}"></span>${f ? esc(f.name) + (S.phase >= 1 && wc(f.text) ? ` <span class="muted small">· ${wc(f.text)} W.</span>` : "") : "frei"}</button>`;
+      }).join("")}</div></div>`;
+      continue;
+    }
     if (S.phase === 4 && resView === "liste") {
       gh += `<div class="gcard" data-g="${g}" role="button" tabindex="0"><h3>Gruppe ${g + 1}</h3><div style="white-space:pre-wrap;font-size:17px">${mi && mi.text ? esc(mi.text) : '<span class="muted">– keine Mitte –</span>'}</div><div class="muted small">${seats.filter(Boolean).map(f => esc(f.name)).join(", ")}</div></div>`;
       continue;
@@ -638,6 +691,63 @@ function renderHost() {
   fitMats($("#groups"));
   if (detailG != null) renderDetail();
   if (beamerOn) renderBeamer();
+}
+
+/* ---------- Einteilen (Lehrkraft) ---------- */
+function wartende() { const sitz = new Set(Object.values(FE).map(f => f.uid)); return Object.values(WA).filter(w => !sitz.has(w.uid)).sort((a, b) => a.at - b.at); }
+function renderEinPanel() {
+  const w = wartende();
+  $("#wahlBtn").checked = S.wahl !== "lehrkraft";
+  $("#waitT").textContent = w.length ? `Wartebereich (${w.length})` : "Wartebereich";
+  $("#randBtn").classList.toggle("hide", !w.length);
+  let h = w.map(x => `<button type="button" class="slot${sel && sel.k === "w" && sel.uid === x.uid ? " sel" : ""}" data-w="${esc(x.uid)}">${esc(x.name)}</button>`).join("");
+  if (sel && sel.k === "s") h += `<button type="button" class="slot ziel" data-w="zurueck" style="background:var(--panel)">↩ Zurück in den Wartebereich</button>`;
+  $("#waitList").innerHTML = h || `<span class="muted small">${S.wahl === "lehrkraft" ? "Noch niemand angemeldet. Die Lernenden scannen den QR-Code und geben ihren Namen ein." : "Niemand wartet – bei freier Wahl setzen sich alle selbst."}</span>`;
+  $("#einHint").textContent = sel ? (sel.k === "w" ? "Tippe jetzt auf einen freien Platz." : "Tippe auf einen anderen Platz: frei = verschieben, belegt = tauschen.") : "Tippe auf eine Person und dann auf den Platz, an den sie soll. Der Text der Person zieht mit.";
+}
+const plain = f => ({ g: f.g, p: f.p, name: f.name, uid: f.uid, text: f.text || "", notizen: f.notizen || {}, at: Date.now() });
+async function tapSlot(g, p) {
+  const f = FE[g + "_" + p];
+  if (!sel) { if (f) { sel = { k: "s", g, p }; renderHost(); } else toast("Tippe zuerst auf eine Person."); return; }
+  if (sel.k === "s" && sel.g === g && sel.p === p) { sel = null; renderHost(); return; }
+  const s0 = sel; sel = null;
+  try {
+    const b = db.batch();
+    if (s0.k === "w") {
+      const w = WA[s0.uid]; if (!w) return renderHost();
+      if (f) { toast("Der Platz ist belegt. Wähle einen freien Platz."); sel = s0; return renderHost(); }
+      b.set(fRef(CODE, g, p), { g, p, name: w.name, uid: w.uid, text: "", notizen: {}, at: Date.now() });
+      b.delete(wRef(CODE, w.uid));
+    } else {
+      const a = FE[s0.g + "_" + s0.p]; if (!a) return renderHost();
+      b.set(fRef(CODE, g, p), Object.assign(plain(a), { g, p }));
+      if (f) b.set(fRef(CODE, s0.g, s0.p), Object.assign(plain(f), { g: s0.g, p: s0.p }));
+      else b.delete(fRef(CODE, s0.g, s0.p));
+    }
+    renderHost();
+    await b.commit();
+  } catch (e) { console.error(e); toast("Verschieben ging nicht."); }
+}
+async function zurueckInWarte(g, p) {
+  const f = FE[g + "_" + p]; sel = null; if (!f) return renderHost();
+  if (f.text && f.text.trim()) { toast("Hat schon geschrieben – verschiebe die Person lieber auf einen anderen Platz."); return renderHost(); }
+  try { const b = db.batch(); b.delete(fRef(CODE, g, p)); b.set(wRef(CODE, f.uid), { name: f.name, uid: f.uid, at: Date.now() }); renderHost(); await b.commit(); }
+  catch (e) { toast("Ging nicht."); }
+}
+async function verteilen() {
+  const w = wartende(); if (!w.length) return;
+  for (let i = w.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [w[i], w[j]] = [w[j], w[i]]; }
+  const belegt = new Set(Object.keys(FE)), anz = []; for (let g = 0; g < S.gruppen; g++) anz.push(occupied(g).length);
+  const b = db.batch(); let n = 0;
+  for (const x of w) {
+    let best = -1; for (let g = 0; g < S.gruppen; g++) if (anz[g] < S.plaetze && (best < 0 || anz[g] < anz[best])) best = g;
+    if (best < 0) break;
+    let p = 0; while (belegt.has(best + "_" + p)) p++;
+    belegt.add(best + "_" + p); anz[best]++; n++;
+    b.set(fRef(CODE, best, p), { g: best, p, name: x.name, uid: x.uid, text: "", notizen: {}, at: Date.now() });
+    b.delete(wRef(CODE, x.uid));
+  }
+  try { await b.commit(); toast(n < w.length ? `${n} verteilt – für ${w.length - n} ist kein Platz mehr frei.` : `${n} Lernende verteilt.`); } catch (e) { console.error(e); toast("Verteilen ging nicht."); }
 }
 
 function renderDetail() {
@@ -696,6 +806,7 @@ async function endRound() {
     const batch = db.batch();
     Object.keys(FE).forEach(id => batch.delete(sRef(CODE).collection("felder").doc(id)));
     Object.keys(MI).forEach(id => batch.delete(sRef(CODE).collection("mitte").doc(id)));
+    Object.keys(WA).forEach(id => batch.delete(wRef(CODE, id)));
     await batch.commit();
     stopListen();
     await sRef(CODE).delete();
@@ -726,14 +837,20 @@ function renderStudent() {
     return;
   }
   // eigener Platz noch gültig?
-  if (ME) {
-    const f = myField();
-    if (f && f.uid === uid) ME.ok = true;
-    else if (f || ME.ok || (feLoaded && !ME.fresh)) { if (!f) toast("Dein Platz wurde freigegeben."); ME = null; LS.del("placemat_seat_" + CODE); }
+  // Wo sitze ich? Die Lehrkraft kann mich jederzeit verschieben oder zuordnen.
+  const mine = feLoaded ? Object.values(FE).find(f => f.uid === uid) : null;
+  if (mine) {
+    if (!ME || ME.g !== mine.g || ME.p !== mine.p) {
+      if (ME && ME.ok) toast(`Deine Lehrkraft hat dich verschoben: Gruppe ${mine.g + 1}.`);
+      else if (!ME && skelKey.startsWith("warte")) toast(`Du bist jetzt in Gruppe ${mine.g + 1}.`);
+      ME = { g: mine.g, p: mine.p, name: mine.name, ok: true }; skelKey = "";
+      LS.set("placemat_seat_" + CODE, { g: mine.g, p: mine.p, name: mine.name });
+    } else ME.ok = true;
+  } else if (ME) {
+    if (ME.ok || (feLoaded && !ME.fresh)) { toast(WA[uid] ? "Du bist wieder im Wartebereich." : "Dein Platz wurde freigegeben."); ME = null; LS.del("placemat_seat_" + CODE); }
     else return; // Platz wird gerade angelegt – auf die Bestätigung warten
   }
-  if (!ME && feLoaded) { const mine = Object.values(FE).find(f => f.uid === uid); if (mine) { ME = { g: mine.g, p: mine.p, name: mine.name, ok: true }; LS.set("placemat_seat_" + CODE, { g: mine.g, p: mine.p, name: mine.name }); } }
-  if (!ME) return renderPick();
+  if (!ME) return S.wahl === "lehrkraft" || WA[uid] ? renderWarte() : renderPick();
   $("#topSeat").textContent = `Gruppe ${ME.g + 1} · ${ME.name}`; $("#topSeat").classList.remove("hide");
   const tgt = S.phase === 2 && S.drehen ? rotTarget(ME.g, ME.p) : null;
   const key = "s|" + S.phase + "|" + (S.phase === 2 ? S.rotation + "|" + tgt : "");
@@ -770,8 +887,8 @@ function bindStudent(tgt) {
   }
   const noteT = $("#note");
   if (noteT && tgt != null) {
-    const tf = FE[me.g + "_" + tgt]; noteT.value = tf && tf.notizen ? tf.notizen[me.p] || "" : "";
-    const save = debounce(async () => { try { await fRef(CODE, me.g, tgt).update({ ["notizen." + me.p]: noteT.value.slice(0, 500), at: Date.now() }); setSave("#noteSave", true); } catch (e) { setSave("#noteSave", false); } }, 600);
+    const tf = FE[me.g + "_" + tgt]; noteT.value = tf && tf.notizen ? tf.notizen[uid] || "" : "";
+    const save = debounce(async () => { try { await fRef(CODE, me.g, tgt).update({ ["notizen." + uid]: noteT.value.slice(0, 500), at: Date.now() }); setSave("#noteSave", true); } catch (e) { setSave("#noteSave", false); } }, 600);
     noteT.addEventListener("input", () => { $("#noteSave").textContent = "…"; $("#noteSave").className = "save"; save(); });
   }
   const all = $("#allNotes");
@@ -779,9 +896,9 @@ function bindStudent(tgt) {
     const occ = occupied(me.g).filter(p => p !== me.p);
     all.innerHTML = occ.length ? occ.map(p => `<div class="split"><div class="readcard stack"><h3 data-nm="${p}"></h3><div class="readtext" data-tx="${p}"></div><div class="notes" data-nn="${p}"></div></div><div class="card stack"><b>➕ Deine Ergänzung</b><textarea data-note="${p}" maxlength="500" style="min-height:100px" placeholder="Was fällt dir dazu ein?"></textarea><div class="save" data-ns="${p}"></div></div></div>`).join("") : `<div class="card">Noch niemand sonst in deiner Gruppe.</div>`;
     $$("textarea[data-note]", all).forEach(t => {
-      const p = +t.dataset.note, f = FE[me.g + "_" + p]; t.value = f && f.notizen ? f.notizen[me.p] || "" : "";
+      const p = +t.dataset.note, f = FE[me.g + "_" + p]; t.value = f && f.notizen ? f.notizen[uid] || "" : "";
       const st = $(`[data-ns="${p}"]`, all);
-      const save = debounce(async () => { try { await fRef(CODE, me.g, p).update({ ["notizen." + me.p]: t.value.slice(0, 500), at: Date.now() }); st.textContent = "gespeichert ✓"; st.className = "save ok"; } catch (e) { st.textContent = "nicht gespeichert – bist du online?"; st.className = "save"; } }, 600);
+      const save = debounce(async () => { try { await fRef(CODE, me.g, p).update({ ["notizen." + uid]: t.value.slice(0, 500), at: Date.now() }); st.textContent = "gespeichert ✓"; st.className = "save ok"; } catch (e) { st.textContent = "nicht gespeichert – bist du online?"; st.className = "save"; } }, 600);
       t.addEventListener("input", () => { st.textContent = "…"; st.className = "save"; save(); });
     });
   }
@@ -804,7 +921,7 @@ function updateStudent(tgt) {
     const tf = FE[g + "_" + tgt] || {};
     $("#tName").textContent = tf.name || "Platz " + (tgt + 1);
     $("#tText").innerHTML = tf.text ? esc(tf.text) : '<span class="muted">Hier steht noch nichts.</span>';
-    $("#tNotes").innerHTML = notesFor(tf).filter(n => n.p !== me.p).map(n => `<div class="note">+ <b>${esc(n.von)}:</b> ${esc(n.text)}</div>`).join("");
+    $("#tNotes").innerHTML = notesFor(tf).filter(n => n.uid !== uid).map(n => `<div class="note">+ <b>${esc(n.von)}:</b> ${esc(n.text)}</div>`).join("");
   }
   if ($("#ownRead")) {
     const f = myField() || {};
@@ -816,7 +933,7 @@ function updateStudent(tgt) {
     const f = FE[g + "_" + p] || {}, nm = $(`[data-nm="${p}"]`, all); if (!nm) return;
     nm.textContent = "Feld von " + (f.name || "Platz " + (p + 1));
     $(`[data-tx="${p}"]`, all).innerHTML = f.text ? esc(f.text) : '<span class="muted">Hier steht noch nichts.</span>';
-    $(`[data-nn="${p}"]`, all).innerHTML = notesFor(f).filter(n => n.p !== me.p).map(n => `<div class="note">+ <b>${esc(n.von)}:</b> ${esc(n.text)}</div>`).join("");
+    $(`[data-nn="${p}"]`, all).innerHTML = notesFor(f).filter(n => n.uid !== uid).map(n => `<div class="note">+ <b>${esc(n.von)}:</b> ${esc(n.text)}</div>`).join("");
   });
   const mx = $("#mitteBox");
   if (mx) {
@@ -842,6 +959,39 @@ function updateStudent(tgt) {
     }
   }
   const em = $("#endMitte"); if (em) { const mi = MI[g] || {}; em.textContent = mi.text || "– keine Mitte –"; }
+}
+
+/* Anmelden ohne Platzwahl: die Lehrkraft teilt zu */
+function renderWarte() {
+  $("#topSeat").classList.add("hide");
+  const w = WA[uid];
+  if (w && S.wahl !== "lehrkraft") {
+    // freie Wahl wurde wieder erlaubt: Platz selbst aussuchen (Name übernehmen)
+    LS.set("placemat_name", w.name);
+    return renderPick();
+  }
+  const k = "warte|" + (w ? "da|" + w.name : "neu");
+  if (skelKey === k) return;
+  skelKey = k;
+  if (w) {
+    app.innerHTML = `<div class="stack"><div class="impuls"><small>Impuls</small>${esc(S.impuls)}</div>
+      <div class="card stack" style="text-align:center"><div style="font-size:46px">⏳</div><h2>Hallo ${esc(w.name)}!</h2><p class="muted" style="margin:0">Du bist angemeldet. Deine Lehrkraft teilt dich gleich einer Gruppe zu – du musst nichts tun.</p><p class="muted small" style="margin:0">Tipp: Denk schon mal über den Impuls nach.</p><button class="btn" id="wName" style="justify-self:center">Namen ändern</button></div></div>`;
+    $("#wName").onclick = async () => { try { await wRef(CODE, uid).delete(); } catch (e) {} };
+    return;
+  }
+  app.innerHTML = `<div class="stack"><div class="impuls"><small>Impuls</small>${esc(S.impuls)}</div>
+    <div class="card stack"><h2>Wie heißt du?</h2><p class="muted" style="margin:0">Deine Lehrkraft teilt die Gruppen ein. Gib nur deinen Namen ein.</p>
+    <input type="text" id="wInput" maxlength="20" placeholder="Vorname oder Spitzname" autocomplete="off" style="font-size:20px">
+    <button class="btn pri big" id="wGo" data-knopf="laden">Anmelden</button></div></div>`;
+  $("#wInput").value = LS.get("placemat_name", "");
+  const go = async () => {
+    const name = $("#wInput").value.trim().slice(0, 20);
+    if (!name) { shake($("#wGo"), "Schreib zuerst deinen Namen."); return; }
+    LS.set("placemat_name", name);
+    try { await wRef(CODE, uid).set({ name, uid, at: Date.now() }); } catch (e) { toast("Ging nicht – bist du online?"); }
+  };
+  $("#wGo").onclick = go;
+  $("#wInput").addEventListener("keydown", e => { if (e.key === "Enter") go(); });
 }
 
 function renderPick() {
@@ -870,6 +1020,7 @@ function renderPick() {
         if (d.exists && d.data().uid !== uid) throw new Error("belegt");
         if (!d.exists) tx.set(r, { g, p, name, uid, text: "", notizen: {}, at: Date.now() });
       });
+      if (WA[uid]) wRef(CODE, uid).delete().catch(() => {});
       ME = { g, p, name, fresh: true }; LS.set("placemat_seat_" + CODE, { g, p, name }); skelKey = ""; renderStudent();
     } catch (e) { toast(e.message === "belegt" ? "Der Platz ist schon belegt." : "Ging nicht – bist du online?"); }
   };

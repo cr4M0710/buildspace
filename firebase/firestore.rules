@@ -353,7 +353,7 @@ service cloud.firestore {
     match /placemat/{code} {
       function pmHost() { return get(/databases/$(database)/documents/placemat/$(code)).data.host == request.auth.uid; }
       function pmRunde() {
-        return nurFelder(['host', 'impuls', 'gruppen', 'plaetze', 'zeiten', 'drehen', 'phase', 'rotation', 'phaseStart', 'dauer', 'pausiert', 'erstellt'])
+        return nurFelder(['host', 'impuls', 'gruppen', 'plaetze', 'zeiten', 'drehen', 'wahl', 'phase', 'rotation', 'phaseStart', 'dauer', 'pausiert', 'erstellt'])
           && istText(neu().impuls, 600)
           && neu().gruppen is int && neu().gruppen >= 1 && neu().gruppen <= 10
           && neu().plaetze is int && neu().plaetze >= 3 && neu().plaetze <= 6
@@ -367,18 +367,31 @@ service cloud.firestore {
       allow delete: if angemeldet() && alt().host == request.auth.uid;
 
       match /felder/{f} {
+        function pmFeld() {
+          return nurFelder(['g', 'p', 'name', 'uid', 'text', 'notizen', 'at'])
+            && neu().g is int && neu().p is int && neu().g >= 0 && neu().g < 10 && neu().p >= 0 && neu().p < 6
+            && f == string(neu().g) + '_' + string(neu().p)
+            && neu().name is string && neu().name.size() >= 1 && neu().name.size() <= 20
+            && neu().uid is string && istText(neu().text, 3000)
+            && neu().notizen is map && neu().notizen.size() <= 6;
+        }
         allow read: if angemeldet();
-        allow create: if angemeldet()
-          && nurFelder(['g', 'p', 'name', 'uid', 'text', 'notizen', 'at'])
-          && neu().uid == request.auth.uid
-          && neu().g is int && neu().p is int && neu().g >= 0 && neu().g < 10 && neu().p >= 0 && neu().p < 6
-          && f == string(neu().g) + '_' + string(neu().p)
-          && neu().name is string && neu().name.size() >= 1 && neu().name.size() <= 20
-          && istText(neu().text, 3000) && neu().notizen is map && neu().notizen.size() == 0;
+        // Lernende setzen sich selbst – die Lehrkraft darf zuordnen und verschieben
+        allow create: if angemeldet() && pmFeld()
+          && ((neu().uid == request.auth.uid && neu().notizen.size() == 0) || pmHost());
         allow update: if angemeldet() && neu().notizen is map && neu().notizen.size() <= 6
           && ((alt().uid == request.auth.uid && geaendert().hasOnly(['text', 'notizen', 'at']) && istText(neu().text, 3000))
-              || geaendert().hasOnly(['notizen', 'at']));
+              || geaendert().hasOnly(['notizen', 'at'])
+              || (pmHost() && pmFeld()));
         allow delete: if angemeldet() && (alt().uid == request.auth.uid || pmHost());
+      }
+
+      match /wartend/{u} {
+        allow read: if angemeldet();
+        allow create, update: if angemeldet() && (u == request.auth.uid || pmHost())
+          && nurFelder(['name', 'uid', 'at']) && neu().uid == u
+          && neu().name is string && neu().name.size() >= 1 && neu().name.size() <= 20;
+        allow delete: if angemeldet() && (u == request.auth.uid || pmHost());
       }
 
       match /mitte/{g} {
