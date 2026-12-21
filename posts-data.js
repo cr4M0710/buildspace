@@ -1768,4 +1768,16 @@ const posts = [
     titleEn: "Placemat",
     excerptEn: "The placemat method live on the groups' devices: think alone first, then read and add to the others' fields (the mat rotates), then agree together and write the key points in the middle. Students join via QR code without an account; you control the phases and timer, show everything on the projector and print the results. Includes a printable template for the paper version."
    },
+   {
+    title: "Bumerang-Werkstatt",
+    excerpt: "Warum kommt ein Bumerang zurück? Vier drehbare 3D-Modelle zeigen Schritt für Schritt Flügelprofil, Auftrieb, Kreiseleffekt und die ganze Flugbahn – dazu typische Wurffehler mit der jeweiligen Flugbahn und Tipps zum richtigen Werfen. In Holzoptik, hell und dunkel.",
+    date: "2026-12-21",
+    category: "schule",
+    subcategory: "arbeitslehre",
+    url: "bumerang-werkstatt.html",
+    emoji: "🪃",
+    tags: ["tool", "werkstatt", "einzelarbeit", "jg7", "jg8", "jg9", "jg10"],
+    titleEn: "Boomerang Workshop",
+    excerptEn: "Why does a boomerang come back? Four rotatable 3D models show step by step the wing profile, lift, the gyroscopic effect and the whole flight path – plus typical throwing mistakes with the resulting flight path and tips for throwing correctly. In a wood look, light and dark."
+   },
 ];
