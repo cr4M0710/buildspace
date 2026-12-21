@@ -52,7 +52,7 @@ def convert(name, patch):
     # 4) protect.js (Login/Freigabe von buildspace) entfällt
     s = re.sub(r'[ \t]*<script[^>]*src="protect\.js"[^>]*>\s*</script>[ \t]*\n?', '', s)
     # 5) tour.js / cursor.js / knopf.js einbetten
-    for js in ('tour.js', 'cursor.js', 'knopf.js', 'szene.js', 'stil.js'):
+    for js in ('tour.js', 'cursor.js', 'knopf.js', 'szene.js', 'stil.js', 'qrcode-generator.js'):
         code = re.sub(r'^/\*.*?\*/\s*', '', read(js), count=1, flags=re.S).replace('</script', '<\\/script')
         s = re.sub(r'<script[^>]*src="' + re.escape(js) + r'"[^>]*>\s*</script>', lambda m: '<script>\n' + code + '\n</script>', s)
     # 6) relative Links auf buildspace
