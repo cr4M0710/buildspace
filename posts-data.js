@@ -1793,4 +1793,17 @@ const posts = [
     titleEn: "Wood Science Workshop",
     excerptEn: "Interactive wood science for the woodworking shop: 15 trees with leaf, fruit, grain picture and profile, a cutting lab where the grain changes as you move the saw cut, trunk structure, growth rings and drying, wood-based panels and a finder for the right wood. Plus exercises on three levels and printable worksheets with solutions."
    },
+   {
+    title: "Holzwerkstatt",
+    excerpt: "Werkzeuge der Holzwerkstatt selbst ausprobieren: Schieblehre, Laubsäge, Dekupiersäge, Gehrungssäge mit Sägelade, Raspel und Feile, Schleifpapier (Körnung und Abrieb), Ständerbohrmaschine und Bandschleifmaschine. Acht bewegliche Simulationen zeigen die richtige Bedienung und was bei typischen Fehlern passiert, dazu Schritte, Sicherheitsregeln und ein Quiz in drei Niveaus.",
+    date: "2026-12-22",
+    category: "schule",
+    subcategory: "arbeitslehre",
+    url: "holzwerkstatt.html",
+    emoji: "🪚",
+    tags: ["tool", "werkstatt", "einzelarbeit", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
+    related: ["werkstatt-check.html", "zuschnitt-optimierer.html"],
+    titleEn: "Wood Workshop",
+    excerptEn: "Try out the tools of the wood workshop: caliper, fretsaw, scroll saw, mitre saw with mitre box, rasp and file, sandpaper (grit and wear), pillar drill and belt sander. Eight interactive simulations show correct use and what typical mistakes cause, plus steps, safety rules and a quiz at three levels."
+   },
 ];
