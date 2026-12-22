@@ -1808,7 +1808,7 @@ const posts = [
    },
    {
     title: "Stundenblick",
-    excerpt: "Stundenreflexion digital und analog: 19 anpassbare Abfragen von Lernampel über Zielscheibe bis Exit-Ticket, live per QR-Code auf den Geräten der Klasse, am Board, reihum auf einem iPad oder ganz ohne Geräte mit Anleitung und Timer. Dazu Reflexionszettel zum Ausschneiden (1 bis 12 pro A4-Seite), Aushänge, Auswertung mit Verlauf pro Klasse und ein eigener Stundenrückblick für die Lehrkraft.",
+    excerpt: "Stundenreflexion digital und analog: 20 anpassbare Abfragen von Lernampel über Zielscheibe bis Exit-Ticket, live per QR-Code auf den Geräten der Klasse, am Board, reihum auf einem iPad oder ganz ohne Geräte mit Anleitung und Timer. Dazu Reflexionszettel zum Ausschneiden (1 bis 12 pro A4-Seite), Aushänge, Auswertung mit Verlauf pro Klasse und ein eigener Stundenrückblick für die Lehrkraft.",
     date: "2026-12-22",
     category: "schule",
     subcategory: "faecheruebergreifend",
@@ -1817,6 +1817,6 @@ const posts = [
     tags: ["tool", "organisation", "mehrgeraete", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
     related: ["druck-werk.html", "mitmach-werk.html", "placemat.html"],
     titleEn: "Lesson Lens",
-    excerptEn: "Lesson reflection, digital or on paper: 19 customisable feedback activities from learning traffic lights to a target board and exit tickets – live via QR code on students' devices, on the board, passed around on one iPad or without devices, with instructions and a timer. Plus cut-out reflection slips (1 to 12 per A4 page), posters, results with trends per class and a teacher's own lesson review."
+    excerptEn: "Lesson reflection, digital or on paper: 20 customisable feedback activities from learning traffic lights to a target board and exit tickets – live via QR code on students' devices, on the board, passed around on one iPad or without devices, with instructions and a timer. Plus cut-out reflection slips (1 to 12 per A4 page), posters, results with trends per class and a teacher's own lesson review."
    },
 ];
