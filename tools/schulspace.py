@@ -95,6 +95,13 @@ PATCHES = {
    'replace': [('Online mit Raumcode oder zusammen an einem Gerät, zum Beispiel am iPad mit Beamer.', 'Alle spielen zusammen an einem Gerät, zum Beispiel am iPad mit Beamer.')],
    'js': note('#cardLocal', HINT),
  },
+ 'stundenblick.html': {   # Live per QR-Code braucht Firebase -> ausblenden, alles andere läuft ohne Netz
+   'css': '[data-m="live"],[data-a="join"]{display:none!important}header.top{padding-left:14px!important}',
+   'replace': [
+     ("<p>Einzige Ausnahme ist „Live per QR-Code“: Die Antworten laufen über Firebase (Google) und sind nur für dein Gerät lesbar. Sobald du die Abfrage beendest, werden sie dort gelöscht und bleiben nur hier.</p>", "<p>Live-Abstimmung per QR-Code auf mehreren Geräten gibt es auf buildspaceos.de.</p>"),
+     ("live per QR-Code, Gerät herumgeben, am Board, ohne Geräte oder drucken", "Gerät herumgeben, am Board, ohne Geräte oder drucken"),
+   ],
+ },
  'gleichungs-waage.html': {
    'css': '#modes .pick[data-mode="net"],#netTabs{display:none!important}#modes{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}',
    'replace': [('Allein, zu zweit an einem Gerät oder zu zweit an zwei Geräten mit Code.', 'Allein oder zu zweit abwechselnd an einem Gerät.')],
