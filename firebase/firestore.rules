@@ -405,6 +405,36 @@ service cloud.firestore {
     }
 
     // =================================================================
+    // Stundenblick (stundenblick.html) – Live-Abfragen
+    // - Code der Abfrage (8 Zeichen) = Passwort, Listen nie
+    // - Abfrage schreibt nur die Lehrkraft (host = ihre anonyme Sitzung)
+    // - Eine Antwort pro Gerät, nur solange die Abfrage offen ist
+    // - Antworten liest nur die Lehrkraft (und jedes Gerät die eigene)
+    // =================================================================
+    match /stundenblick/{code} {
+      function sbRunde() { return get(/databases/$(database)/documents/stundenblick/$(code)).data; }
+      allow get: if angemeldet() && code.size() == 8;
+      allow list: if false;
+      allow create: if angemeldet() && code.size() == 8 && neu().host == request.auth.uid
+        && nurFelder(['host', 'titel', 'fragen', 'offen', 'erstellt'])
+        && istText(neu().titel, 80) && istText(neu().fragen, 12000)
+        && neu().offen is bool && neu().erstellt is number;
+      allow update: if angemeldet() && alt().host == request.auth.uid
+        && geaendert().hasOnly(['offen']) && neu().offen is bool;
+      allow delete: if angemeldet() && alt().host == request.auth.uid;
+
+      match /antworten/{u} {
+        allow get: if angemeldet() && (u == request.auth.uid || sbRunde().host == request.auth.uid);
+        allow list: if angemeldet() && sbRunde().host == request.auth.uid;
+        allow create: if angemeldet() && u == request.auth.uid
+          && nurFelder(['a', 'at']) && istText(neu().a, 12000) && neu().at is number
+          && sbRunde().offen == true;
+        allow update: if false;
+        allow delete: if angemeldet() && sbRunde().host == request.auth.uid;
+      }
+    }
+
+    // =================================================================
     // LernWerk
     // =================================================================
     match /lernwerk/{uid}/activities/{id} {
