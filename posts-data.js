@@ -1780,4 +1780,17 @@ const posts = [
     titleEn: "Boomerang Workshop",
     excerptEn: "Why does a boomerang come back? Four rotatable 3D models show step by step the wing profile, lift, the gyroscopic effect and the whole flight path – plus typical throwing mistakes with the resulting flight path and tips for throwing correctly. In a wood look, light and dark."
    },
+   {
+    title: "Holzkunde-Werkstatt",
+    excerpt: "Interaktive Holzkunde für die Holzwerkstatt: 15 Bäume mit Blatt, Frucht, Holzbild und Steckbrief, ein Schnitt-Labor, in dem beim Verschieben des Sägeschnitts die Maserung entsteht, Stammaufbau, Jahrringe und Holztrocknung, Holzwerkstoffe und ein Finder für das passende Holz. Dazu Übungen in Basis, Profi und Experte und druckbare Arbeitsblätter mit Lösungen und Holz-Steckbrief.",
+    date: "2026-12-22",
+    category: "schule",
+    subcategory: "arbeitslehre",
+    url: "holzkunde-werkstatt.html",
+    emoji: "🌳",
+    tags: ["tool", "werkstatt", "einzelarbeit", "partnerarbeit", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
+    related: ["werkstatt-check.html", "zuschnitt-optimierer.html", "bumerang-werkstatt.html"],
+    titleEn: "Wood Science Workshop",
+    excerptEn: "Interactive wood science for the woodworking shop: 15 trees with leaf, fruit, grain picture and profile, a cutting lab where the grain changes as you move the saw cut, trunk structure, growth rings and drying, wood-based panels and a finder for the right wood. Plus exercises on three levels and printable worksheets with solutions."
+   },
 ];

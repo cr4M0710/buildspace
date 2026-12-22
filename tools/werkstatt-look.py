@@ -29,6 +29,7 @@ CFG = {
  'dezimal-werkstatt.html': (A, A_EXTRA),
  'dreieck-werkstatt.html': (A, A_EXTRA),
  'geometrie-werkstatt.html': (A, A_EXTRA),
+ 'holzkunde-werkstatt.html': (A, A_EXTRA),
  'potenz-werkstatt.html': (A, A_EXTRA),
  'prozent-werkstatt.html': (A, A_EXTRA),
  'stellenwert-werkstatt.html': (A, A_EXTRA),
