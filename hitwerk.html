@@ -109,6 +109,7 @@ details.panel{padding:6px 16px}details.panel[open]{padding-bottom:16px}
 .platte .mitte .ui{width:52%;height:52%}
 .platte .mitte:active .ui{transform:scale(.85)}
 .platte .mitte.laedt .ui{opacity:0}.platte .mitte.laedt:after{content:"";position:absolute;width:42%;height:42%;border-radius:50%;border:4px solid #111;border-right-color:transparent;animation:dreh .7s linear infinite}
+.platte.bitte .mitte{animation:bitte 1.1s ease-in-out infinite alternate}@keyframes bitte{from{box-shadow:0 0 0 0 rgba(255,255,255,.75)}to{box-shadow:0 0 0 14px rgba(255,255,255,0);transform:scale(1.07)}}
 @keyframes dreh{to{transform:rotate(360deg)}}
 .cardsvg{width:100%;height:auto;display:block;border-radius:6%;box-shadow:0 5px 16px var(--shade)}
 /* Decks */
@@ -2588,44 +2589,55 @@ var qrcode = function() {
 ;
 /* Hitwerk – eigene Genre-Symbole (24×24, Linienstil). Werden im Bildschirm als SVG und im PDF als Vektorpfad gezeichnet. */
 (function (root) {
+  // Aufbau je Symbol: d = Linien, f = zarte Flächenfüllung, s = kräftige Flächen. Alles Vektorpfade (Bildschirm und PDF).
+  const C = (x, y, r) => 'M' + (x - r) + ' ' + y + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 ' + -2 * r + ' 0z ';
+  const B = (x, y, w, h, r) => 'M' + (x + r) + ' ' + y + 'h' + (w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + (h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + r + 'h' + -(w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + -r + 'v' + -(h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + -r + 'z ';
+  const E = (x, y, a, b) => 'M' + (x - a) + ' ' + y + 'a' + a + ' ' + b + ' -20 1 0 ' + 2 * a + ' 0a' + a + ' ' + b + ' -20 1 0 ' + -2 * a + ' 0z ';
+  const bluete = (n, ri, r) => { let s = ''; for (let i = 0; i <= n; i++) { const w = (i / n * 360 - 90 - 180 / n) * Math.PI / 180, p = (12 + ri * Math.cos(w)).toFixed(2) + ' ' + (12 + ri * Math.sin(w)).toFixed(2); s += i ? 'A' + r + ' ' + r + ' 0 1 1 ' + p : 'M' + p; } return s + 'z '; };
+  const beide = (p) => ({ d: p, f: p });
+  const plus = (p, o) => ({ d: p + (o.d || ''), f: p + (o.f || ''), s: o.s });
   const I = {
-    note:      { n: 'Musiknote', d: 'M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0' },
-    notes:     { n: 'Achtelnote', d: 'M8 18V4l8 3 M8 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M16 7v4l4 1.5' },
-    vinyl:     { n: 'Schallplatte', d: 'M22 12a10 10 0 1 1-20 0a10 10 0 1 1 20 0 M14 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0 M12 5.5a6.5 6.5 0 0 1 6.5 6.5 M12 18.5A6.5 6.5 0 0 1 5.5 12' },
-    mic:       { n: 'Mikrofon', d: 'M9 3h6v10a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4 M8 22h8' },
-    guitar:    { n: 'E-Gitarre', d: 'M13.5 10.5L21 3 M19 2l3 3 M12 9a3.5 3.5 0 0 0-5 1L4.5 12a4 4 0 0 0 7.5 7.5l2-2.5a3.5 3.5 0 0 0 1-5z M8.5 15.5l1 1' },
-    headphones:{ n: 'Kopfhörer', d: 'M3 18v-6a9 9 0 0 1 18 0v6 M21 19a2 2 0 0 1-2 2h-1v-6h3z M3 19a2 2 0 0 0 2 2h1v-6H3z' },
-    speaker:   { n: 'Lautsprecher', d: 'M6 2h12v20H6z M15 15a3 3 0 1 1-6 0a3 3 0 1 1 6 0 M13 6.5a1 1 0 1 1-2 0a1 1 0 1 1 2 0' },
-    cassette:  { n: 'Kassette', d: 'M2 5h20v14H2z M10 10a1.6 1.6 0 1 1-3.2 0a1.6 1.6 0 1 1 3.2 0 M17.2 10a1.6 1.6 0 1 1-3.2 0a1.6 1.6 0 1 1 3.2 0 M8.4 10h7.2 M6 19l1.5-4h9l1.5 4' },
-    radio:     { n: 'Radio', d: 'M3 8h18v12H3z M7 8l10-5 M10 14a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0 M13 12h5 M13 16h5' },
-    star:      { n: 'Stern', d: 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6-4.9-4.6 6.6-.8z' },
-    sparkles:  { n: 'Funkeln', d: 'M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8z M18 14l.9 2.1L21 17l-2.1.9L18 20l-.9-2.1L15 17l2.1-.9z' },
-    heart:     { n: 'Herz', d: 'M12 20.5S3 15 3 8.8A4.8 4.8 0 0 1 12 6a4.8 4.8 0 0 1 9 2.8C21 15 12 20.5 12 20.5z' },
-    bolt:      { n: 'Blitz', d: 'M13 2L4 14h7l-1 8 9-12h-7z' },
-    fire:      { n: 'Flamme', d: 'M12 22a7 7 0 0 0 7-7c0-4-3-6.5-4-10-2 2-3 4-3 6-1.2-.8-2-2-2.2-3.5C7.5 9.5 5 12 5 15a7 7 0 0 0 7 7z' },
-    crown:     { n: 'Krone', d: 'M3 7l4.5 4L12 4l4.5 7L21 7l-2 11H5z M5 21h14' },
-    disco:     { n: 'Discokugel', d: 'M12 1v4 M19 12a7 7 0 1 1-14 0a7 7 0 1 1 14 0 M5 12h14 M12 5v14 M7 7.2c3 1.6 7 1.6 10 0 M7 16.8c3-1.6 7-1.6 10 0' },
-    palm:      { n: 'Palme', d: 'M12 22c0-5 .5-9 2-13 M14 9c-2-3-6-4-9-2 M14 9c1-3 4-5 7-4 M14 9c3 0 6 2 7 5 M14 9c-3 1-5 4-5 7' },
-    sun:       { n: 'Sonne', d: 'M16.5 12a4.5 4.5 0 1 1-9 0a4.5 4.5 0 1 1 9 0 M12 2v2.5 M12 19.5V22 M2 12h2.5 M19.5 12H22 M4.9 4.9l1.8 1.8 M17.3 17.3l1.8 1.8 M4.9 19.1l1.8-1.8 M17.3 6.7l1.8-1.8' },
-    moon:      { n: 'Mond', d: 'M20 14.5A8.5 8.5 0 1 1 9.5 4 7 7 0 0 0 20 14.5z' },
-    snowflake: { n: 'Schneeflocke', d: 'M12 2v20 M3.3 7l17.4 10 M3.3 17l17.4-10 M9.5 3.5L12 6l2.5-2.5 M9.5 20.5L12 18l2.5 2.5 M3 10.5l3.3-.9-.9-3.3 M21 13.5l-3.3.9.9 3.3 M3 13.5l3.3.9-.9 3.3 M21 10.5l-3.3-.9.9-3.3' },
-    tree:      { n: 'Tannenbaum', d: 'M12 2l5 7h-3l5 7H5l5-7H7z M12 16v5 M9 21h6' },
-    gift:      { n: 'Geschenk', d: 'M3 8h18v4H3z M5 12h14v9H5z M12 8v13 M12 8c-1-3-5-5-6-2.5S9.5 8 12 8z M12 8c1-3 5-5 6-2.5S14.5 8 12 8z' },
-    glass:     { n: 'Sektglas', d: 'M8 2h8l-1 7a3 3 0 0 1-6 0z M12 12v8 M8.5 21h7 M8.6 6h6.8' },
-    beer:      { n: 'Bierkrug', d: 'M5 6h11v15H5z M16 9h2.5a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H16 M5 6a2.5 2.5 0 0 1 3-2.5A3 3 0 0 1 13.5 3 2.5 2.5 0 0 1 16 6 M8.5 10v8 M12.5 10v8' },
-    drum:      { n: 'Trommel', d: 'M3 8.5C3 6.6 7 5 12 5s9 1.6 9 3.5-4 3.5-9 3.5S3 10.4 3 8.5z M3 8.5v8C3 18.4 7 20 12 20s9-1.6 9-3.5v-8 M7 11.6v7.8 M12 12v8 M17 11.6v7.8 M2 2l7 5 M22 2l-7 5' },
-    piano:     { n: 'Klaviatur', d: 'M2 5h20v14H2z M7 19v-5 M12 19v-5 M17 19v-5 M5.5 5v9h3V5 M15.5 5v9h3V5 M10.5 5v9' },
-    wave:      { n: 'Schallwelle', d: 'M2 12h2 M6 8v8 M10 4v16 M14 7v10 M18 10v4 M22 12h-2' },
-    rocket:    { n: 'Rakete', d: 'M12 2c3 2.5 4.5 6 4.5 10.5L14.5 17h-5l-2-4.5C7.5 8 9 4.5 12 2z M13.5 10a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0 M7.5 13L4 17l4 .5 M16.5 13l3.5 4-4 .5 M10.5 20.5L12 22l1.5-1.5' },
-    peace:     { n: 'Peace', d: 'M21.5 12a9.5 9.5 0 1 1-19 0a9.5 9.5 0 1 1 19 0 M12 2.5v19 M12 12l-6.7 6.7 M12 12l6.7 6.7' },
-    flower:    { n: 'Blume', d: 'M14.5 12a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0 M12 9.5C10 7 10 3 12 3s2 4 0 6.5z M12 14.5c2 2.5 2 6.5 0 6.5s-2-4 0-6.5z M9.5 12C7 14 3 14 3 12s4-2 6.5 0z M14.5 12c2.5-2 6.5-2 6.5 0s-4 2-6.5 0z' },
-    balloon:   { n: 'Luftballon', d: 'M18 9.5c0 4-3 7.5-6 7.5s-6-3.5-6-7.5a6 6 0 0 1 12 0z M11 17l1 1.5 1-1.5 M12 18.5c-1 1.5 1 2-0 3.5' },
-    hat:       { n: 'Cowboyhut', d: 'M2 15c3 2.5 17 2.5 20 0 M5 15.8c.5-3 1-7 3-8.5 1.3-1 2.8.6 4 .6s2.7-1.6 4-.6c2 1.5 2.5 5.5 3 8.5 M6.2 12.5c3.5 1 8.1 1 11.6 0' },
-    skull:     { n: 'Totenkopf', d: 'M12 2.5a8 8 0 0 0-8 8c0 2.8 1.4 4.6 3 5.5V20h10v-4c1.6-.9 3-2.7 3-5.5a8 8 0 0 0-8-8z M10.5 11a1.8 1.8 0 1 1-3.6 0a1.8 1.8 0 1 1 3.6 0 M17.1 11a1.8 1.8 0 1 1-3.6 0a1.8 1.8 0 1 1 3.6 0 M10 20v-2.5 M14 20v-2.5' },
-    hand:      { n: 'Rock-Hand', d: 'M8 13V4.5a1.5 1.5 0 0 1 3 0V11 M11 11V9.5a1.5 1.5 0 0 1 3 0V11 M14 11v-.5a1.5 1.5 0 0 1 3 0V5a1.5 1.5 0 0 1 3 0v9c0 4.5-3 8-7.5 8S6 19.5 5 16l-1.5-4a1.5 1.5 0 0 1 2.7-1.3L8 13' },
-    gamepad:   { n: 'Controller', d: 'M6 7h12a4 4 0 0 1 4 4v3a3.5 3.5 0 0 1-6.2 2.2L14.5 15h-5l-1.3 1.2A3.5 3.5 0 0 1 2 14v-3a4 4 0 0 1 4-4z M7 10v4 M5 12h4 M15.5 11h.01 M17.5 13h.01' },
-    film:      { n: 'Filmklappe', d: 'M3 10h18v10H3z M3 10l1.8-5.4 17.1 1.6L21 10 M8.7 5.1L7 10 M14.4 5.6L12.6 10' },
-    car:       { n: 'Auto', d: 'M3 16v-3.5L5.5 7h13l2.5 5.5V16z M3 12.5h18 M8 16a2 2 0 1 1-4 0 M20 16a2 2 0 1 1-4 0 M8 16h8' }
+    note: { n: 'Musiknote', d: 'M9 17.5V6L20 3.200V15.500', s: 'M9 5.400L20 2.600V7.400L9 10.200z ' + E(6.100, 17.900, 3.100, 2.500) + E(17.100, 15.900, 3.100, 2.500) },
+    notes: { n: 'Achtelnote', d: 'M11.600 17.500V2.800C12.200 6.800 18 7.200 18 12.200C18 13.600 17.500 14.800 16.800 15.800', s: E(8.300, 17.900, 3.500, 2.800) },
+    vinyl: Object.assign({ n: 'Schallplatte' }, plus(C(12, 12, 10), { d: 'M12 5.600A6.400 6.400 0 0 1 18.400 12 M12 18.400A6.400 6.400 0 0 1 5.600 12', s: C(12, 12, 2.700) })),
+    turntable: Object.assign({ n: 'Plattenspieler' }, plus(B(2, 4, 20, 16, 3), { d: C(9.500, 12, 4.800) + 'M18.300 7.500V12.800L15.800 16', s: C(9.500, 12, 1.500) + C(18.300, 7.300, 1.500) })),
+    mic: { n: 'Mikrofon', d: B(8.300, 2, 7.400, 12.400, 3.700) + 'M5 11.200A7 7 0 0 0 19 11.200 M12 18.200V21.800 M8.300 21.800H15.700 M8.300 6.400H11 M8.300 9.600H11', f: B(8.300, 2, 7.400, 12.400, 3.700) },
+    guitar: Object.assign({ n: 'E-Gitarre' }, plus('M13.400 10.600C12.300 9 10.100 8.500 8.600 9.700C7.800 10.300 7.600 11.300 6.900 11.900C6.200 12.500 5 12.500 4.100 13.200C2 14.800 1.700 17.900 3.300 19.900C5 21.900 8.100 22.200 10.100 20.500C11.100 19.700 11.200 18.500 11.800 17.700C12.300 17 13.300 16.900 14 16.100C15.300 14.600 14.900 12.300 13.400 10.600z ', { d: 'M12 12L20 4 M18.200 2.200L21.800 5.800', s: C(7.600, 16.400, 1.700) })),
+    headphones: { n: 'Kopfhörer', d: 'M4.200 14V11.800A7.800 7.800 0 0 1 19.800 11.800V14 ' + B(2.300, 13.600, 5, 7.600, 2.200) + B(16.700, 13.600, 5, 7.600, 2.200), f: B(2.300, 13.600, 5, 7.600, 2.200) + B(16.700, 13.600, 5, 7.600, 2.200) },
+    speaker: Object.assign({ n: 'Lautsprecher' }, plus(B(5, 2, 14, 20, 3), { d: C(12, 14.800, 3.900), s: C(12, 14.800, 1.400) + C(12, 6.700, 1.700) })),
+    cassette: Object.assign({ n: 'Kassette' }, plus(B(2, 4.500, 20, 15, 2.800), { d: B(5.800, 8, 12.400, 5, 2.500) + 'M6.800 19.500L8 16.300H16L17.200 19.500', s: C(8.600, 10.500, 1.200) + C(15.400, 10.500, 1.200) })),
+    radio: Object.assign({ n: 'Radio' }, plus(B(2.300, 8, 19.400, 13, 2.800), { d: 'M6 8L17.500 2.800 ' + C(8.200, 14.500, 3) + 'M14.500 12.600H18.300 M14.500 16.400H18.300', s: C(8.200, 14.500, 1) })),
+    piano: { n: 'Klaviatur', d: B(2, 4.500, 20, 15, 2.500) + 'M7 15V19.500 M12 15V19.500 M17 15V19.500', f: B(2, 4.500, 20, 15, 2.500), s: B(5.500, 4.500, 3, 9.500, .7) + B(10.500, 4.500, 3, 9.500, .7) + B(15.500, 4.500, 3, 9.500, .7) },
+    drum: { n: 'Trommel', d: 'M3 9.800V17C3 19.100 7 20.800 12 20.800S21 19.100 21 17V9.800 M21 9.800C21 11.800 17 13.500 12 13.500S3 11.800 3 9.800S7 6.100 12 6.100S21 7.800 21 9.800z M3.300 17.500L7.800 13.200L12 20.600L16.200 13.200L20.700 17.500 M3 2.800L9.800 8.600 M21 2.800L14.200 8.600', f: 'M3 9.800C3 7.800 7 6.100 12 6.100S21 7.800 21 9.800V17C21 19.100 17 20.800 12 20.800S3 19.100 3 17z', s: C(3, 2.800, 1.300) + C(21, 2.800, 1.300) },
+    wave: { n: 'Schallwelle', d: 'M2.800 10.500V13.500 M6.500 7.500V16.500 M10.200 3.500V20.500 M13.800 8V16 M17.500 5V19 M21.200 10V14' },
+    mixer: { n: 'Mischpult', d: 'M5 2.500V21.500 M12 2.500V21.500 M19 2.500V21.500', s: B(2.400, 13, 5.200, 4.400, 1.300) + B(9.400, 5.500, 5.200, 4.400, 1.300) + B(16.400, 10, 5.200, 4.400, 1.300) },
+    star: Object.assign({ n: 'Stern' }, beide('M12 2.300L14.900 8.400L21.600 9.300L16.700 13.900L17.900 20.600L12 17.400L6.100 20.600L7.300 13.900L2.400 9.300L9.100 8.400z')),
+    sparkles: { n: 'Funkeln', d: 'M10 2.800C10.800 7.300 12.700 9.200 17.200 10C12.700 10.800 10.800 12.700 10 17.200C9.200 12.700 7.300 10.800 2.800 10C7.300 9.200 9.200 7.300 10 2.800z', f: 'M10 2.800C10.800 7.300 12.700 9.200 17.200 10C12.700 10.800 10.800 12.700 10 17.200C9.200 12.700 7.300 10.800 2.800 10C7.300 9.200 9.200 7.300 10 2.800z', s: 'M18.300 14C18.800 16.700 19.700 17.700 22.400 18.200C19.700 18.700 18.800 19.700 18.300 22.400C17.800 19.700 16.900 18.700 14.200 18.200C16.900 17.700 17.800 16.700 18.300 14z ' + C(19.500, 4, 1.300) },
+    heart: Object.assign({ n: 'Herz' }, plus('M12 20.700C6.200 16.800 2.500 13.200 2.500 8.900A5 5 0 0 1 12 6.700A5 5 0 0 1 21.500 8.900C21.500 13.200 17.800 16.800 12 20.700z ', { d: 'M6 9A1.900 1.900 0 0 1 7.700 7.100' })),
+    bolt: Object.assign({ n: 'Blitz' }, beide('M13.500 1.800L4 13.700H11L10 22.200L20 9.800H12.700z')),
+    fire: Object.assign({ n: 'Flamme' }, plus('M12 22C16.200 22 19.300 19.200 19.300 15.100C19.300 11.700 17.200 9.800 15.800 7.700C14.700 6 14.100 4.300 14.300 1.800C10.800 3.400 9 6.200 8.900 9.800C8 9.300 7.400 8.400 7.100 7.200C5.500 9.300 4.700 11.900 4.700 15.100C4.700 19.200 7.800 22 12 22z ', { s: 'M12 19.800C13.800 19.800 15.100 18.500 15.100 16.800C15.100 14.900 13.500 14 12.700 12.100C10.700 13.500 8.900 14.900 8.900 16.800C8.900 18.500 10.200 19.800 12 19.800z' })),
+    crown: Object.assign({ n: 'Krone' }, plus('M4.200 17.200L2.700 7.300L7.800 11L12 4.200L16.200 11L21.300 7.300L19.800 17.200z ', { d: 'M4.500 21H19.500', s: C(12, 13.700, 1.500) + C(2.700, 6, 1.200) + C(21.300, 6, 1.200) + C(12, 2.800, 1.200) })),
+    disco: Object.assign({ n: 'Discokugel' }, plus(C(12, 13.500, 8), { d: 'M12 1.500V5.500 M4 13.500H20 M12 5.500C7.300 9.500 7.300 17.500 12 21.500 M12 5.500C16.700 9.500 16.700 17.500 12 21.500', s: 'M19.500 1.300C19.900 3.400 20.600 4.100 22.700 4.500C20.600 4.900 19.900 5.600 19.500 7.700C19.100 5.600 18.400 4.900 16.300 4.500C18.400 4.100 19.100 3.400 19.500 1.300z' })),
+    palm: { n: 'Palme', d: 'M10.500 21.500C10.700 16.500 11.500 13 13.500 9.500 M6 21.500H16 M13.500 9.500C11.500 5.800 6.800 4.800 3.500 8C6.800 7.600 10 8 13.500 9.500z M13.500 9.500C13.800 5.300 17.500 2.500 21.500 3.800C18.300 4.800 15.800 6.600 13.500 9.500z M13.500 9.500C17.500 8.500 20.800 10.700 21.300 14.800C19.200 12.100 17 10.500 13.500 9.500z M13.500 9.500C9.300 9.700 6.700 12.500 7 16.300C8.500 13.300 10.400 11.100 13.500 9.500z', f: 'M13.500 9.500C11.500 5.800 6.800 4.800 3.500 8C6.800 7.600 10 8 13.500 9.500z M13.500 9.500C13.800 5.300 17.500 2.500 21.500 3.800C18.300 4.800 15.800 6.600 13.500 9.500z M13.500 9.500C17.500 8.500 20.800 10.700 21.300 14.800C19.200 12.100 17 10.500 13.500 9.500z M13.500 9.500C9.300 9.700 6.700 12.500 7 16.300C8.500 13.300 10.400 11.100 13.500 9.500z' },
+    sun: Object.assign({ n: 'Sonne' }, plus(C(12, 12, 4.700), { d: 'M12 1.800V4 M12 20V22.200 M1.800 12H4 M20 12H22.200 M4.800 4.800L6.300 6.300 M17.700 17.700L19.200 19.200 M4.800 19.200L6.300 17.700 M17.700 6.300L19.200 4.800' })),
+    moon: Object.assign({ n: 'Mond' }, plus('M20.500 14.700A9 9 0 1 1 9.300 3.500A7.200 7.200 0 0 0 20.500 14.700z ', { s: 'M17.500 2.500C18 5 18.900 5.900 21.400 6.400C18.900 6.900 18 7.800 17.500 10.300C17 7.800 16.100 6.900 13.600 6.400C16.100 5.900 17 5 17.500 2.500z' })),
+    snowflake: { n: 'Schneeflocke', d: 'M12 2V22 M3.300 7L20.700 17 M3.300 17L20.700 7 M9.300 3.700L12 6.300L14.700 3.700 M9.300 20.300L12 17.700L14.700 20.300 M3.500 10.700L7.100 9.200L6.700 5.300 M20.500 13.300L16.900 14.800L17.300 18.700 M3.500 13.300L7.100 14.800L6.700 18.700 M20.500 10.700L16.900 9.200L17.300 5.300', s: C(12, 12, 1.900) },
+    tree: Object.assign({ n: 'Tannenbaum' }, plus('M12 2.500L16.300 8H14.300L18.300 13.300H15.800L20.500 18.700H3.500L8.200 13.300H5.700L9.700 8H7.700z ', { d: 'M12 18.700V22', s: C(11, 10.300, 1) + C(13.800, 14.500, 1) + C(9, 16, 1) })),
+    gift: { n: 'Geschenk', d: B(2.500, 7.800, 19, 4.400, 1.200) + 'M4.500 12.200V19.500A2 2 0 0 0 6.500 21.500H17.500A2 2 0 0 0 19.500 19.500V12.200 M12 7.800V21.500 M12 7.800C10.800 3.500 7.600 1.700 6.200 3.700S7.300 7.800 12 7.800z M12 7.800C13.200 3.500 16.400 1.700 17.800 3.700S16.700 7.800 12 7.800z', f: B(2.500, 7.800, 19, 4.400, 1.200) + 'M4.500 12.200V19.500A2 2 0 0 0 6.500 21.500H17.500A2 2 0 0 0 19.500 19.500V12.200z' },
+    glass: { n: 'Sektglas', d: 'M7.500 2.300H15.500L14.700 10.200A3.200 3.200 0 0 1 8.300 10.200z M11.500 13V21 M8 21.500H15', f: 'M7.900 6H15.100L14.700 10.200A3.200 3.200 0 0 1 8.300 10.200z', s: C(19, 7.500, 1.300) + C(18.500, 3.300, .9) + C(11.500, 8.800, .9) },
+    beer: { n: 'Bierkrug', d: 'M4.500 9V19.500A2 2 0 0 0 6.500 21.500H14.500A2 2 0 0 0 16.500 19.500V9 M16.500 11H18A2.700 2.700 0 0 1 20.700 13.700V16A2.700 2.700 0 0 1 18 18.700H16.500 M8.500 13V17.500 M12.500 13V17.500', f: 'M4.500 9V19.500A2 2 0 0 0 6.500 21.500H14.500A2 2 0 0 0 16.500 19.500V9z', s: 'M5.500 10A3.100 3.100 0 0 1 5.300 3.800A3.700 3.700 0 0 1 11.500 2.900A3.300 3.300 0 0 1 16.500 5.400A2.500 2.500 0 0 1 15.700 10z' },
+    rocket: Object.assign({ n: 'Rakete' }, plus('M12 1.800C15.300 4.500 16.700 8 16.700 12.500L14.800 17.300H9.200L7.300 12.500C7.300 8 8.700 4.500 12 1.800z ', { d: 'M7.300 11.800L3.700 16.300L4 19.500L8.500 16 M16.700 11.800L20.300 16.300L20 19.500L15.500 16', f: 'M7.300 11.800L3.700 16.300L4 19.500L8.500 16z M16.700 11.800L20.300 16.300L20 19.500L15.500 16z', s: C(12, 9.300, 2.100) + 'M9.900 18.900H14.100C14 20.700 13.200 21.800 12 23.200C10.800 21.800 10 20.700 9.900 18.900z' })),
+    peace: Object.assign({ n: 'Peace' }, plus(C(12, 12, 9.700), { d: 'M12 2.300V21.700 M12 12L5.100 18.900 M12 12L18.900 18.900' })),
+    flower: Object.assign({ n: 'Blume' }, plus(bluete(6, 5.200, 3.300), { s: C(12, 12, 2.700) })),
+    balloon: Object.assign({ n: 'Luftballon' }, plus('M18.700 9C18.700 13.200 15.500 16.800 12 16.800S5.300 13.200 5.300 9A6.700 6.700 0 0 1 18.700 9z ', { d: 'M12 18.500C10.500 20 13.500 20.800 12 22.500 M8.500 8.800A3.300 3.300 0 0 1 11 5.600', s: 'M12 16.300L14 19H10z' })),
+    hat: { n: 'Cowboyhut', d: 'M1.800 13.700C3.500 19.700 20.500 19.700 22.200 13.700C20.500 15 19 15.300 17.800 15.300C17.500 11.500 17 7.500 15 6C13.700 5.100 12.800 6.700 12 6.700S10.300 5.100 9 6C7 7.500 6.500 11.500 6.200 15.300C5 15.300 3.500 15 1.800 13.700z', f: 'M6.200 15.300C6.500 11.500 7 7.500 9 6C10.300 5.100 11.200 6.700 12 6.700S13.700 5.100 15 6C17 7.500 17.500 11.500 17.800 15.300z', s: 'M6.500 12.300C10 13.800 14 13.800 17.500 12.300L17.800 15.300C14 16.900 10 16.900 6.200 15.300z' },
+    skull: Object.assign({ n: 'Totenkopf' }, plus('M12 2.200A8.500 8.500 0 0 0 3.500 10.700C3.500 13.500 4.900 15.400 7 16.400V19.200A2 2 0 0 0 9 21.200H15A2 2 0 0 0 17 19.200V16.400C19.100 15.400 20.500 13.500 20.500 10.700A8.500 8.500 0 0 0 12 2.200z ', { d: 'M10.300 18.500V21 M13.700 18.500V21', s: C(8.600, 11, 2.100) + C(15.400, 11, 2.100) + 'M12 13.300L13.300 15.600H10.700z' })),
+    hand: Object.assign({ n: 'Rock-Hand' }, plus('M8 12.500V3.800A1.600 1.600 0 0 1 11.200 3.800V9.500A1.500 1.500 0 0 1 14 9.500A1.500 1.500 0 0 1 16.900 9.700V4.800A1.600 1.600 0 0 1 20.100 4.800V14.500C20.100 19 17.200 22.200 12.800 22.200S6.200 19.700 5.200 16.500L3.500 12.300A1.600 1.600 0 0 1 6.400 11L8 13.800z ', { d: 'M11.200 9.500V12.500 M14 9.500V12.500' })),
+    gamepad: Object.assign({ n: 'Controller' }, plus('M7 6.500H17A5 5 0 0 1 21.800 10.200L22.300 14.500A3.300 3.300 0 0 1 16.600 17L14.900 15H9.100L7.400 17A3.300 3.300 0 0 1 1.700 14.500L2.200 10.200A5 5 0 0 1 7 6.500z ', { d: 'M7.500 9V12.800 M5.600 10.900H9.400', s: C(15, 11.900, 1.200) + C(17.700, 9.700, 1.200) })),
+    film: { n: 'Filmklappe', d: B(3, 10, 18, 11, 2) + 'M3.300 10L2.800 6.600L20 3.300L20.700 6.700L3.300 10', f: B(3, 10, 18, 11, 2), s: 'M6.700 5.900L9.900 5.300L11.700 8.400L8.500 9z M13.300 4.600L16.500 4L18.300 7.200L15.100 7.800z M10 13L15 15.500L10 18z' },
+    ticket: Object.assign({ n: 'Konzertkarte' }, plus('M4 5.500H20A2 2 0 0 1 22 7.500V9.600A2.500 2.500 0 0 0 22 14.400V16.500A2 2 0 0 1 20 18.500H4A2 2 0 0 1 2 16.500V14.400A2.500 2.500 0 0 0 2 9.600V7.500A2 2 0 0 1 4 5.500z ', { d: 'M16 8.500V9.500 M16 11.500V12.500 M16 14.500V15.500', s: 'M9.500 8.300L10.600 10.700L13.200 11L11.300 12.800L11.800 15.400L9.500 14.100L7.200 15.400L7.700 12.800L5.800 11L8.400 10.700z' })),
+    globe: Object.assign({ n: 'Weltkugel' }, plus(C(12, 12, 9.700), { d: 'M2.300 12H21.700 M12 2.300C7 7.500 7 16.500 12 21.700 M12 2.300C17 7.500 17 16.500 12 21.700' })),
+    car: Object.assign({ n: 'Auto' }, plus('M2 16.500V13.300A2 2 0 0 1 3.600 11.300L6.300 10.700L8.700 7.200A2.500 2.500 0 0 1 10.800 6.100H14.500A3 3 0 0 1 17 7.400L19.200 10.700L20.800 11.300A2 2 0 0 1 22 13.200V16.500A1 1 0 0 1 21 17.500H3A1 1 0 0 1 2 16.500z ', { d: 'M6.300 10.700H19.200 M12.700 6.100V10.700', s: C(7, 17.500, 2.500) + C(17, 17.500, 2.500) }))
   };
   const GENRES = {
     party:     { n: 'Party-Mix', pal: ['#ff2d95', '#00e5ff', '#ffe600', '#7cff4f', '#ff8a00', '#b26bff'], icons: ['note', 'star', 'sparkles'], front: 'rings' },
@@ -3016,11 +3028,12 @@ var qrcode = function() {
     // Symbole in den Ecken
     const icons = (deck.icons || []).filter(k => ICONS[k]);
     if (icons.length && deck.frontIcons !== false) {
-      const pos = [[4, 4], [85, 4], [4, 85], [85, 85]];
+      const pos = [[3.5, 3.5], [84.500, 3.5], [3.5, 84.500], [84.500, 84.500]];
       pos.forEach((p, i) => {
         const key = icons[i % icons.length];
         const col = style === 'clean' ? (lum(bg) > 0.45 ? '#111216' : '#ffffff') : pal[(i + 1) % pal.length];
-        P.push({ t: 'icon', key, x: p[0], y: p[1], s: 11, stroke: col, sw: 1.9 });
+        if (style !== 'clean') P.push({ t: 'circle', cx: p[0] + 6, cy: p[1] + 6, r: 9, fill: bg });
+        P.push({ t: 'icon', key, x: p[0], y: p[1], s: 12, stroke: col, sw: 1.7 });
       });
     }
     // QR-Feld
@@ -3044,7 +3057,7 @@ var qrcode = function() {
     if (icons.length && mode === 'watermark') {
       P.push({ t: 'icon', key: icons[hash(card.id) % icons.length], x: 22, y: 22, s: 56, stroke: fg, sw: 1.3, op: 0.12 });
     } else if (icons.length && mode === 'corners') {
-      [[3.5, 3.5], [88.5, 3.5], [3.5, 88.5], [88.5, 88.5]].forEach((p, i) => P.push({ t: 'icon', key: icons[i % icons.length], x: p[0], y: p[1], s: 8, stroke: fg, sw: 2, op: 0.45 }));
+      [[4, 4], [86, 4], [4, 86], [86, 86]].forEach((p, i) => P.push({ t: 'icon', key: icons[i % icons.length], x: p[0], y: p[1], s: 10, stroke: fg, sw: 1.8, op: 0.62 }));
     }
     const maxW = 74;
     // Interpret oben
@@ -3067,6 +3080,12 @@ var qrcode = function() {
 
   // ---------- SVG ----------
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  // Symbol: zarte Fläche + Linien + kräftige Flächen
+  const ZART = 0.3;
+  function iconPaths(key, col, sw) {
+    const i = ICONS[key];
+    return (i.f ? '<path d="' + i.f + '" fill="' + col + '" stroke="none" opacity="' + ZART + '"/>' : '') + '<path d="' + i.d + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round"/>' + (i.s ? '<path d="' + i.s + '" fill="' + col + '" stroke="none"/>' : '');
+  }
   function toSVG(P, cls) {
     let o = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="' + (cls || '') + '" preserveAspectRatio="xMidYMid meet">';
     for (const p of P) {
@@ -3075,7 +3094,7 @@ var qrcode = function() {
       else if (p.t === 'circle') o += '<circle cx="' + p.cx + '" cy="' + p.cy + '" r="' + p.r + '" fill="' + (p.fill || 'none') + '"' + (p.stroke ? ' stroke="' + p.stroke + '" stroke-width="' + p.sw + '"' : '') + op + '/>';
       else if (p.t === 'icon') {
         const sc = p.s / 24;
-        o += '<path transform="translate(' + p.x + ' ' + p.y + ') scale(' + sc + ')" d="' + ICONS[p.key].d + '" fill="none" stroke="' + p.stroke + '" stroke-width="' + p.sw + '" stroke-linecap="round" stroke-linejoin="round"' + op + '/>';
+        o += '<g transform="translate(' + p.x + ' ' + p.y + ') scale(' + sc + ')"' + op + '>' + iconPaths(p.key, p.stroke, p.sw) + '</g>';
       } else if (p.t === 'text') {
         o += '<text x="' + p.x + '" y="' + p.y.toFixed(2) + '" text-anchor="middle" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-weight="700"' + (p.font === 'obl' ? ' font-style="italic"' : '') + ' font-size="' + p.size + '" fill="' + p.fill + '"' + op + '>' + esc(p.str) + '</text>';
       } else if (p.t === 'qr') {
@@ -3195,16 +3214,11 @@ var qrcode = function() {
         if (p.stroke) o += rgb(p.stroke) + ' RG ' + f2(p.sw) + ' w ' + circlePath(p.cx, p.cy, p.r) + 'S ';
         o += 'Q ';
       } else if (p.t === 'icon') {
-        const segs = pathCache[p.key] || (pathCache[p.key] = parsePath(ICONS[p.key].d));
-        const sc = p.s / 24;
-        o += 'q ' + gs + [sc, 0, 0, sc, p.x, p.y].map(f2).join(' ') + ' cm ' + rgb(p.stroke) + ' RG ' + f2(p.sw) + ' w 1 J 1 j ';
-        for (const s of segs) {
-          if (s[0] === 'M') o += f2(s[1]) + ' ' + f2(s[2]) + ' m ';
-          else if (s[0] === 'L') o += f2(s[1]) + ' ' + f2(s[2]) + ' l ';
-          else if (s[0] === 'C') o += s.slice(1).map(f2).join(' ') + ' c ';
-          else o += 'h ';
-        }
-        o += 'S Q ';
+        const i = ICONS[p.key], sc = p.s / 24;
+        const pfad = (d) => (pathCache[d] || (pathCache[d] = parsePath(d))).map(s => s[0] === 'M' ? f2(s[1]) + ' ' + f2(s[2]) + ' m ' : s[0] === 'L' ? f2(s[1]) + ' ' + f2(s[2]) + ' l ' : s[0] === 'C' ? s.slice(1).map(f2).join(' ') + ' c ' : 'h ').join('');
+        o += 'q ' + gs + [sc, 0, 0, sc, p.x, p.y].map(f2).join(' ') + ' cm ' + rgb(p.stroke) + ' RG ' + rgb(p.stroke) + ' rg ' + f2(p.sw) + ' w 1 J 1 j ';
+        if (i.f) o += 'q /' + ctx.gs((p.op != null ? p.op : 1) * ZART) + ' gs ' + pfad(i.f) + 'f Q ';
+        o += pfad(i.d) + 'S ' + (i.s ? pfad(i.s) + 'f ' : '') + 'Q ';
       } else if (p.t === 'text') {
         const w = textWidth(p.str, p.font, p.size);
         const fname = p.font === 'obl' ? '/F2' : p.font === 'reg' ? '/F3' : '/F1';
@@ -3222,7 +3236,7 @@ var qrcode = function() {
     return o + 'Q\n';
   }
 
-  const api = { front, back, toSVG, toPDF, fit, textWidth, cardColor, cardLink, qrMatrix, parsePath, hash, lum, normText };
+  const api = { front, back, toSVG, toPDF, fit, textWidth, cardColor, cardLink, qrMatrix, parsePath, iconPaths, hash, lum, normText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HWRender = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -3398,11 +3412,15 @@ var qrcode = function() {
     const old = token() || {};
     LS.setItem(K.tok, JSON.stringify({ access: j.access_token, refresh: j.refresh_token || old.refresh, exp: Date.now() + (j.expires_in - 60) * 1000 }));
   }
-  async function refresh() {
+  // Immer nur eine Erneuerung gleichzeitig: Spotify entwertet den alten Schlüssel, eine zweite Anfrage würde sonst abmelden
+  let erneuert = null;
+  function refresh() { return erneuert || (erneuert = refresh1().finally(() => { erneuert = null; })); }
+  async function refresh1() {
     const t = token(); if (!t || !t.refresh) throw authErr();
     const body = new URLSearchParams({ client_id: clientId(), grant_type: 'refresh_token', refresh_token: t.refresh });
     const r = await fetchFn('https://accounts.spotify.com/api/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
-    if (!r.ok) { logout(); throw authErr(); }
+    if (r.status === 400 || r.status === 401) { const n = token(); if (n && n.refresh !== t.refresh) return; logout(); throw authErr(); }
+    if (!r.ok) { const e = new Error('Spotify ist gerade nicht erreichbar (Fehler ' + r.status + ').'); e.status = r.status; throw e; }
     saveTok(await r.json());
   }
   function authErr() { const e = new Error('Spotify-Anmeldung abgelaufen – bitte neu verbinden.'); e.auth = true; return e; }
@@ -3412,7 +3430,7 @@ var qrcode = function() {
     if (Date.now() > t.exp) { await refresh(); t = token(); }
     const r = await fetchFn(path.startsWith('http') ? path : 'https://api.spotify.com/v1' + path, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + t.access }, opts.body ? { 'Content-Type': 'application/json' } : {}, opts.headers || {}) }));
     if (r.status === 401 && retry) { await refresh(); return api(path, opts, false); }
-    if (r.status === 429 && retry) { const s = +(r.headers.get('Retry-After') || 2); await sleep(s * 1000); return api(path, opts, false); }
+    if (r.status === 429 && retry) { const s = +(r.headers.get('Retry-After') || 2); if (s > 8) { const e = new Error('Spotify bremst gerade zu viele Anfragen aus. Bitte in ein paar Minuten nochmal.'); e.status = 429; throw e; } await sleep(s * 1000); return api(path, opts, false); }
     if (r.status === 204 || r.status === 202) return null;
     const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) { }
     if (!r.ok) {
@@ -3508,7 +3526,14 @@ var qrcode = function() {
   async function devices() { const j = await api('/me/player/devices'); return (j && j.devices) || []; }
   // Spielt einen Song über Spotify Connect. iOS legt die Spotify-App im Hintergrund oft schlafen –
   // Spotify antwortet dann mit 502/503/404. Deshalb: Gerät neu suchen, Wiedergabe dorthin holen, erneut versuchen.
-  async function play(sid, positionMs, deviceId) {
+  // Befehle nacheinander schicken, sonst kann ein altes „Pause“ den neuen Song stoppen
+  let kette = Promise.resolve();
+  const nacheinander = (f) => { const p = kette.then(f, f); kette = p.catch(() => { }); return p; };
+  const play = (...a) => nacheinander(() => play1(...a));
+  const pause = () => nacheinander(pause1);
+  // Läuft wirklich etwas? true/false, null = unbekannt
+  async function laeuft() { try { const j = await api('/me/player'); return j ? !!j.is_playing : false; } catch (e) { return null; } }
+  async function play1(sid, positionMs, deviceId) {
     const body = JSON.stringify({ uris: ['spotify:track:' + sid], position_ms: positionMs || 0 });
     let last = null;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -3533,7 +3558,7 @@ var qrcode = function() {
     const e = new Error('Die Spotify-App antwortet gerade nicht (sie schläft meist im Hintergrund). Tippe „In Spotify öffnen“ – der Song startet dann direkt in Spotify. Oder Spotify kurz öffnen, zurückkommen und „Nochmal abspielen“.');
     e.unreachable = true; e.status = last && last.status; throw e;
   }
-  async function pause() { try { await api('/me/player/pause', { method: 'PUT' }); } catch (e) { if (e.status !== 403 && e.status !== 404) throw e; } }
+  async function pause1() { try { await api('/me/player/pause', { method: 'PUT' }); } catch (e) { if (e.status !== 403 && e.status !== 404) throw e; } }
 
   // ---- Originaljahr über MusicBrainz (frei, ohne Anmeldung, max. 1 Anfrage/s) ----
   let lastMB = 0;
@@ -3573,7 +3598,7 @@ var qrcode = function() {
     return y;
   }
 
-  const api_ = { redirectUri, clientId, setClientId, token, loggedIn, logout, login, handleRedirect, api, parseLink, cleanTitle, trackToCard, importLink, search, devices, play, pause, originalYear };
+  const api_ = { redirectUri, clientId, setClientId, token, loggedIn, logout, login, handleRedirect, api, parseLink, cleanTitle, trackToCard, importLink, search, devices, play, pause, laeuft, originalYear };
   if (typeof module !== 'undefined' && module.exports) module.exports = api_; else root.HWSpotify = api_;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -3669,6 +3694,40 @@ var qrcode = function() {
 /* Hitwerk – fertige Decks (Interpret|Titel|Jahr der ersten Veröffentlichung) */
 (function (root) {
   const T = {
+    seventies: ['70er & Disco', 'disco', `The Jackson 5|ABC|1970
+Simon & Garfunkel|Bridge Over Troubled Water|1970
+Elton John|Your Song|1970
+John Lennon|Imagine|1971
+Bill Withers|Ain't No Sunshine|1971
+Don McLean|American Pie|1971
+T. Rex|Get It On|1971
+Stevie Wonder|Superstition|1972
+Elton John|Rocket Man|1972
+Carly Simon|You're So Vain|1972
+Sweet|The Ballroom Blitz|1973
+Suzi Quatro|Can the Can|1973
+ABBA|Waterloo|1974
+Carl Douglas|Kung Fu Fighting|1974
+Bob Marley & The Wailers|No Woman, No Cry|1974
+Boney M.|Daddy Cool|1976
+Smokie|Living Next Door to Alice|1976
+Queen|We Will Rock You|1977
+Fleetwood Mac|Dreams|1977
+Donna Summer|I Feel Love|1977
+Electric Light Orchestra|Mr. Blue Sky|1977
+Baccara|Yes Sir, I Can Boogie|1977
+Bonnie Tyler|It's a Heartache|1977
+Boney M.|Rasputin|1978
+Bob Marley & The Wailers|Is This Love|1978
+Chic|Le Freak|1978
+Blondie|Heart of Glass|1978
+Rod Stewart|Da Ya Think I'm Sexy?|1978
+Sister Sledge|We Are Family|1979
+Donna Summer|Hot Stuff|1979
+Michael Jackson|Don't Stop 'Til You Get Enough|1979
+KISS|I Was Made for Lovin' You|1979
+ABBA|Gimme! Gimme! Gimme! (A Man After Midnight)|1979
+Dschinghis Khan|Dschinghis Khan|1979`],
     eighties: ['80er Kult', 'eighties', `Blondie|Call Me|1980
 ABBA|The Winner Takes It All|1980
 Queen|Another One Bites the Dust|1980
@@ -3891,6 +3950,38 @@ Queens of the Stone Age|No One Knows|2002
 Franz Ferdinand|Take Me Out|2004
 Muse|Supermassive Black Hole|2006
 Arctic Monkeys|Do I Wanna Know?|2013`],
+    film: ['Film & Kino', 'film', `Andy Williams|Moon River|1962
+Roy Orbison|Oh, Pretty Woman|1964
+Shirley Bassey|Goldfinger|1964
+The Righteous Brothers|Unchained Melody|1965
+B.J. Thomas|Raindrops Keep Fallin' on My Head|1969
+Stealers Wheel|Stuck in the Middle with You|1972
+Wings|Live and Let Die|1973
+John Travolta|You're the One That I Want|1978
+John Travolta|Summer Nights|1978
+Ray Parker Jr.|Ghostbusters|1984
+Kenny Loggins|Footloose|1984
+Prince|Purple Rain|1984
+Huey Lewis & The News|The Power of Love|1985
+Duran Duran|A View to a Kill|1985
+Kenny Loggins|Danger Zone|1986
+Berlin|Take My Breath Away|1986
+Bill Medley|(I've Had) The Time of My Life|1987
+Bryan Adams|(Everything I Do) I Do It for You|1991
+Whitney Houston|I Will Always Love You|1992
+Elton John|Can You Feel the Love Tonight|1994
+Seal|Kiss from a Rose|1994
+Bruce Springsteen|Streets of Philadelphia|1994
+Tina Turner|GoldenEye|1995
+Will Smith|Men in Black|1997
+Aerosmith|I Don't Want to Miss a Thing|1998
+Goo Goo Dolls|Iris|1998
+Faith Hill|There You'll Be|2001
+Adele|Skyfall|2012
+Idina Menzel|Let It Go|2013
+Wiz Khalifa|See You Again (feat. Charlie Puth)|2015
+Sam Smith|Writing's on the Wall|2015
+Auli'i Cravalho|How Far I'll Go|2016`],
     xmas: ['Weihnachten', 'xmas', `Bing Crosby|White Christmas|1942
 Gene Autry|Rudolph the Red-Nosed Reindeer|1949
 Eartha Kitt|Santa Baby|1953
@@ -3966,50 +4057,121 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts'); f.style.display = 'none'; f.setAttribute('aria-hidden', 'true');
       const end = (fn, v) => { clearTimeout(t); removeEventListener('message', on); f.remove(); fn(v); };
       const on = (e) => { if (e.source !== f.contentWindow) return; if (e.data && e.data.hw === 'ok') end(res, e.data.d); else end(rej, new Error('nicht erreichbar')); };
-      const t = setTimeout(() => end(rej, new Error('Zeitüberschreitung')), 8000);
+      const t = setTimeout(() => end(rej, new Error('Zeitüberschreitung')), 6000);
       addEventListener('message', on);
       f.srcdoc = '<script>function hwcb(d){parent.postMessage({hw:"ok",d:d},"*")}<\/script><script src="' + url.replace(/&/g, '&amp;').replace(/"/g, '%22') + '" onerror="parent.postMessage({hw:0},\'*\')"><\/script>';
       document.body.appendChild(f);
     });
   }
-  let direkt = true;
+  // Suchanfragen von genau nach großzügig; die nächste nur, wenn nichts gepasst hat
+  function anfragen(card) {
+    const a = erster(card.artist), t = String(card.title || '').replace(/[’‘`]/g, "'");
+    return [...new Set([a + ' ' + kern(t), card.artist + ' ' + t.replace(/[()[\]"„“!?]/g, ' ').replace(/\s+/g, ' ').trim(), kern(t)])];
+  }
+  // Apple erlaubt nur rund 20 Suchen pro Minute. Danach (oder bei Ausfall) kurz pausieren, statt jede Karte warten zu lassen.
+  let appleAus = 0, direkt = true;
   async function apple(card) {
-    const u = 'https://itunes.apple.com/search?country=DE&media=music&entity=song&limit=15&term=' + encodeURIComponent(erster(card.artist) + ' ' + kern(card.title));
-    let j = null;
-    if (direkt) { try { const c = new AbortController(); const t = setTimeout(() => c.abort(), 6000); const r = await fetch(u, { signal: c.signal, credentials: 'omit' }); clearTimeout(t); if (r.ok) j = await r.json(); } catch (e) { direkt = false; } }
-    if (!j) j = await jsonp(u + '&callback=hwcb');
-    return waehle((j.results || []).map(x => ({ url: x.previewUrl, title: x.trackName || '', artist: x.artistName || '', album: x.collectionName || '', link: x.trackViewUrl, src: 'Apple Music' })), card);
+    if (Date.now() < appleAus) throw new Error('pausiert');
+    for (const q of anfragen(card).slice(0, 2)) {
+      const u = 'https://itunes.apple.com/search?country=DE&media=music&entity=song&limit=25&term=' + encodeURIComponent(q);
+      let j = null;
+      try {
+        if (direkt) {
+          const c = new AbortController(); const t = setTimeout(() => c.abort(), 5000);
+          try { const r = await fetch(u, { signal: c.signal, credentials: 'omit' }); if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { http: 1 }); j = await r.json(); direkt = 1; }
+          catch (e) { if (e.http || e.name === 'AbortError' || direkt === 1) throw e; }
+          finally { clearTimeout(t); }
+        }
+        if (!j) { j = await jsonp(u + '&callback=hwcb'); direkt = false; }
+      } catch (e) { appleAus = Date.now() + 40000; throw e; }
+      const w = waehle((j.results || []).map(x => ({ url: x.previewUrl, title: x.trackName || '', artist: x.artistName || '', album: x.collectionName || '', link: x.trackViewUrl, src: 'Apple Music' })), card);
+      if (w) return w;
+    }
+    return null;
   }
   async function deezer(card) {
-    const j = await jsonp('https://api.deezer.com/search?limit=15&output=jsonp&callback=hwcb&q=' + encodeURIComponent(erster(card.artist) + ' ' + kern(card.title)));
-    return waehle((j.data || []).map(x => ({ url: x.preview, title: x.title || '', artist: (x.artist || {}).name || '', album: (x.album || {}).title || '', link: x.link, src: 'Deezer' })), card);
-  }
-  /* → {url, link, src} · null = es gibt keine Hörprobe · Fehler = kein Dienst erreichbar */
-  function find(card) {
-    const k = norm(card.artist) + '|' + norm(card.title);
-    if (!mem.has(k)) {
-      const p = (async () => {
-        let err = 0;
-        for (const f of [apple, deezer]) { try { const r = await f(card); if (r) return r; } catch (e) { err++; } }
-        if (err === 2) { const e = new Error('Die Hörproben sind gerade nicht erreichbar. Prüfe deine Internetverbindung.'); e.netz = true; throw e; }
-        return null;
-      })();
-      mem.set(k, p); p.catch(() => mem.delete(k));
+    let j = null;
+    for (const q of anfragen(card)) {
+      for (let v = 0; v < 3; v++) {
+        j = await jsonp('https://api.deezer.com/search?limit=25&output=jsonp&callback=hwcb&q=' + encodeURIComponent(q));
+        if (!j.error) break;
+        if (v === 2) throw new Error('Deezer: ' + (j.error.message || 'Fehler'));
+        await new Promise(r => setTimeout(r, 1500));      // Kontingent: kurz warten, nochmal
+      }
+      const w = waehle((j.data || []).map(x => ({ url: x.preview, title: x.title || '', artist: (x.artist || {}).name || '', album: (x.album || {}).title || '', link: x.link, src: 'Deezer' })), card);
+      if (w) return w;
     }
-    return mem.get(k);
+    return null;
   }
+  const DIENST = { apple, deezer };
+  // Ergebnis je Dienst merken. Deezer-Adressen laufen nach einigen Minuten ab, deshalb nur kurz.
+  function frag(name, card) {
+    const k = name + '|' + norm(card.artist) + '|' + norm(card.title), alt = mem.get(k);
+    if (alt && Date.now() < alt.bis) return alt.p;
+    const e = { bis: Date.now() + (name === 'deezer' ? 240000 : 3600000), p: DIENST[name](card) };
+    mem.set(k, e); e.p.catch(() => { if (mem.get(k) === e) mem.delete(k); });
+    return e.p;
+  }
+  /* → {url, link, src} · null = es gibt keine Hörprobe · Fehler = kein Dienst erreichbar.
+     Beide Dienste laufen um die Wette: Deezer startet, sobald Apple zögert oder nichts hat. */
+  function find(card) {
+    return new Promise((res, rej) => {
+      let offen = 2, fehler = 0, fertig = false, gestartet = false;
+      const aus = (r) => { if (fertig) return; if (r) { fertig = true; return res(r); } zweiter(); if (--offen === 0) { fertig = true; if (fehler) { const e = new Error('Die Hörproben sind gerade nicht erreichbar.'); e.netz = true; rej(e); } else res(null); } };
+      const zweiter = () => { if (gestartet) return; gestartet = true; clearTimeout(t); frag('deezer', card).then(aus, () => { fehler++; aus(null); }); };
+      const t = setTimeout(zweiter, 700);
+      frag('apple', card).then(aus, () => aus(null));   // zählt nicht als Ausfall: dann entscheidet Deezer allein
+    });
+  }
+
   // ---- Abspielen: ein einziges Audio-Element, beim ersten Tippen freigeschaltet (iOS) ----
-  const au = new Audio(); au.preload = 'auto';
-  let frei = false;
-  const STILL = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-  function unlock() { if (frei) return; frei = true; if (!au.src) { au.src = STILL; const p = au.play(); if (p) p.catch(() => { }); } }
-  async function play(card) {
-    const r = await find(card); if (!r) return null;
-    if (au.src !== r.url) au.src = r.url; else if (au.ended) au.currentTime = 0;
-    if ('mediaSession' in navigator && root.MediaMetadata) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Geheimer Song', artist: 'Hitwerk' }); } catch (e) { } }
-    await au.play(); return r;
+  const au = new Audio(); au.preload = 'auto'; au.setAttribute && au.setAttribute('playsinline', '');
+  let frei = false, lauf = 0;
+  const STILL = (() => { const n = 800, b = new Uint8Array(44 + n).fill(128); const w = (o, s) => { for (let i = 0; i < s.length; i++) b[o + i] = s.charCodeAt(i); }; const d = new DataView(b.buffer); w(0, 'RIFF'); d.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true); d.setUint32(24, 8000, true); d.setUint32(28, 8000, true); d.setUint16(32, 1, true); d.setUint16(34, 8, true); w(36, 'data'); d.setUint32(40, n, true); let s = ''; b.forEach(x => { s += String.fromCharCode(x); }); return 'data:audio/wav;base64,' + btoa(s); })();
+  function unlock() { if (frei || !au.paused) return; au.src = STILL; const p = au.play(); if (p) p.then(() => { frei = true; }, () => { }); }
+  const abbruch = () => Object.assign(new Error('abgelöst'), { name: 'AbortError' });
+  function starte(url, my) {
+    return new Promise((res, rej) => {
+      const ende = (f, v) => { clearTimeout(t); au.removeEventListener('error', err); f(v); };
+      const err = () => { if (my === lauf) ende(rej, new Error('Tondatei nicht ladbar')); };
+      const t = setTimeout(() => ende(rej, new Error('Tondatei lädt zu lange')), 7000);
+      au.src = url; au.addEventListener('error', err);
+      const p = au.play(); (p || Promise.resolve()).then(() => { if (my !== lauf) return ende(rej, abbruch()); frei = true; ende(res); }, e => ende(rej, my !== lauf ? abbruch() : e));
+    });
   }
-  root.HWPreview = { find, play, unlock, au, waehle, pause() { au.pause(); } };
+  /* Spielt die Hörprobe. Klemmt eine Tondatei, kommt automatisch der andere Dienst dran.
+     → Fundstelle · null = kein Ton vorhanden · AbortError = inzwischen anderer Song */
+  async function play(card, nochAktuell) {
+    const my = ++lauf; const ok = () => { if (my !== lauf || (nochAktuell && !nochAktuell())) throw abbruch(); };
+    let r = await find(card); ok(); if (!r) return null;
+    const versucht = [];
+    for (let i = 0; i < 3 && r; i++) {
+      try {
+        if ('mediaSession' in navigator && root.MediaMetadata) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: 'Geheimer Song', artist: 'Hitwerk' }); } catch (e) { } }
+        await starte(r.url, my); return r;
+      } catch (e) {
+        if (e.name === 'NotAllowedError') { e.fund = r; throw e; }
+        ok(); if (e.name === 'AbortError' && my !== lauf) throw e;
+        versucht.push(r.url); r = null;
+        for (const n of ['deezer', 'apple']) { let x = null; try { x = await frag(n, card); } catch (e2) { } ok(); if (x && !versucht.includes(x.url)) { r = x; break; } }
+        if (!r && i === 0) { [...mem.keys()].filter(k => k.endsWith('|' + norm(card.artist) + '|' + norm(card.title))).forEach(k => mem.delete(k)); try { const x = await find(card); ok(); if (x && !versucht.includes(x.url)) r = x; } catch (e3) { if (e3.name === 'AbortError') throw e3; } }
+      }
+    }
+    return null;
+  }
+  // false, solange Apple gebremst ist: „nichts gefunden“ ist dann nicht endgültig
+  const sicher = () => Date.now() >= appleAus;
+  // Prüft, ob es Ton gibt und die Datei wirklich lädt (Deck-Prüfung)
+  async function test(card) {
+    let r = await find(card);
+    if (!r && !sicher()) { await new Promise(z => setTimeout(z, appleAus - Date.now() + 200)); r = await find(card); }   // Apple war gebremst: abwarten statt falsch aussortieren
+    if (!r) return null;
+    const lädt = (u) => new Promise(res => { const a = new Audio(); const e = (v) => { clearTimeout(t); a.removeAttribute('src'); res(v); }; const t = setTimeout(() => e(false), 8000); a.preload = 'metadata'; a.onloadedmetadata = () => e(a.duration > 5); a.onerror = () => e(false); a.src = u; });
+    if (await lädt(r.url)) return r;
+    for (const n of ['deezer', 'apple']) { try { const x = await frag(n, card); if (x && x.url !== r.url && await lädt(x.url)) return x; } catch (e) { } }
+    return null;
+  }
+  root.HWPreview = { find, play, test, sicher, unlock, au, waehle, pause() { lauf++; au.pause(); }, weiter() { return au.play(); } };
 })(window);
 
 ;
@@ -4075,7 +4237,13 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     phone: '<rect x="6.500" y="2.500" width="11" height="19" rx="2.800"/><path d="M11 18.500h2"/>', print: '<path d="M7 9V3.500h10V9M7 17H5a1.500 1.500 0 0 1-1.500-1.500v-5A1.500 1.500 0 0 1 5 9h14a1.500 1.500 0 0 1 1.500 1.500v5A1.500 1.500 0 0 1 19 17h-2M7 14h10v6.500H7z"/>',
     edit: '<path d="M4 20l1-4.500L16 4.500a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z"/>', share: '<path d="M12 15V3.500M8 7l4-3.500L16 7M6 11H5v9.500h14V11h-1"/>', music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 16.700v.1"/>'
   };
-  const ic = (k) => '<svg class="ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + U[k] + '</svg>';
+  const UF = {
+    cards: '<rect x="8" y="3" width="12" height="15" rx="2.500"/>', phone: '<rect x="6.500" y="2.500" width="11" height="19" rx="2.800"/>', scan: '<rect x="7" y="7" width="10" height="10" rx="1.500"/>', print: '<rect x="3.500" y="9" width="17" height="8" rx="1.500"/>',
+    help: '<circle cx="12" cy="12" r="9"/>', gear: '<circle cx="16" cy="7" r="2.700"/><circle cx="8" cy="17" r="2.700"/>', sun: '<circle cx="12" cy="12" r="4.200"/>', moon: '<path d="M20 14.500A8.500 8.500 0 1 1 9.500 4 7 7 0 0 0 20 14.500z"/>', edit: '<path d="M4 20l1-4.500L16 4.500a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.500 19z"/>', stumm: '<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4z"/>'
+  };
+  U.stumm = '<path d="M4 9.500h3.500L12 5.500v13l-4.500-4H4zM16 9.500l5 5M21 9.500l-5 5"/>';
+  U.music = '<path d="M9 17.500V6L20 3.200V15.500"/><path d="M9 5.400L20 2.600V7.400L9 10.200z" fill="currentColor" stroke="none"/><ellipse cx="6.200" cy="17.800" rx="3.200" ry="2.600" transform="rotate(-20 6.200 17.800)" fill="currentColor" stroke="none"/><ellipse cx="17.200" cy="15.800" rx="3.200" ry="2.600" transform="rotate(-20 17.200 15.800)" fill="currentColor" stroke="none"/>';
+  const ic = (k) => '<svg class="ui" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (UF[k] ? '<g fill="currentColor" stroke="none" opacity=".26">' + UF[k] + '</g>' : '') + U[k] + '</svg>';
   const LOGO = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#08070b"/><g fill="none" stroke-width="7" stroke-linecap="round"><circle cx="50" cy="50" r="41" stroke="#ff2d95" stroke-dasharray="215 60"/><circle cx="50" cy="50" r="29" stroke="#22dcf5" stroke-dasharray="140 60" transform="rotate(120 50 50)"/></g><circle cx="50" cy="50" r="16" fill="#ffe03a"/></svg>';
 
   // Schallplatte in den Farben des Decks. o: {act, label, link, icon, greif}
@@ -4114,7 +4282,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     });
   }
   function closeModal() { if (typeof camStop === 'function') { const f = camStop; camStop = null; f(); } const m = $('.modal'); if (m) m.remove(); }
-  function iconSVG(key, col) { return '<svg viewBox="0 0 24 24" fill="none" stroke="' + (col || 'currentColor') + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[key].d + '"/></svg>'; }
+  function iconSVG(key) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + R.iconPaths(key, 'currentColor', 1.7) + '</svg>'; }
   const svgCache = new Map();
   function cardSVG(card, deck, side) {
     const k = side + JSON.stringify([card.id, card.sid, card.title, card.artist, card.year, card.color, deck.palette, deck.icons, deck.front, deck.backIcons, deck.showName, deck.name, deck.frontBg]);
@@ -4131,7 +4299,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   function coverSVG(d) {
     const P = R.front(d.cards[0] || { id: 'x', title: '', artist: '' }, Object.assign({}, d, { showName: false, frontIcons: false })).filter(p => p.t !== 'qr' && !(p.t === 'rect' && p.w === 48));
     const pal = d.palette.length ? d.palette : ['#ffe03a']; const k = (d.icons || []).find(i => ICONS[i]) || 'note';
-    P.push({ t: 'circle', cx: 50, cy: 50, r: 25, fill: helle(pal) }, { t: 'icon', key: k, x: 34, y: 34, s: 32, stroke: '#111216', sw: 1.900 });
+    P.push({ t: 'circle', cx: 50, cy: 50, r: 25, fill: helle(pal) }, { t: 'icon', key: k, x: 34, y: 34, s: 32, stroke: '#111216', sw: 1.700 });
     return R.toSVG(P, 'cardsvg');
   }
   const spanne = (cards) => { const y = cards.map(c => +c.year).filter(Boolean); return y.length ? Math.min(...y) + '–' + Math.max(...y) : ''; };
@@ -4182,14 +4350,14 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     const el = e.target.closest('[data-act]'); if (!el) return;
     if (dragEnde && Date.now() - dragEnde < 350) { e.preventDefault(); return; }
     const fn = ACT[el.dataset.act]; if (!fn) return;
-    if (braucht(el.dataset.act)) V.unlock();
+    if (!el.disabled && braucht(el.dataset.act)) V.unlock();
     e.preventDefault();
     Promise.resolve().then(() => fn(el, e)).catch(err => { if (!err.game) console.error(err); toast(err.message || String(err), true); });
   });
   // Ton nur dort freischalten, wo Hörproben laufen – sonst würde Spotify auf dem Gerät unterbrochen
   function braucht(act) {
     const v = route().v;
-    return act === 'hear' || (v === 'scan' && !S.loggedIn()) || ((v === 'play' || v === 'home') && (setup.playback === 'preview' || act === 'quickSolo')) || (v === 'game' && pbMode() === 'preview' && net.role !== 'guest');
+    return act === 'hear' || (v === 'scan' && !S.loggedIn()) || ((v === 'play' || v === 'home') && (setup.playback === 'preview' || act === 'quickSolo')) || (v === 'game' && act !== 'playToggle' && net.role !== 'guest' && (pbMode() === 'preview' || (pbMode() === 'connect' && Date.now() < play.spotifyAus)));
   }
   ACT.theme = () => {
     const l = !hell(); document.documentElement.dataset.theme = l ? 'light' : 'dark'; store.set('hw.theme', l ? 'light' : 'dark');
@@ -4276,7 +4444,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         (flagged ? '<div class="row b" style="margin:8px 0"><span class="small warn">Bei ' + n1(flagged, 'Karte', 'Karten') + ' hat Hitwerk das Jahr korrigiert. Kurz prüfen:</span><span class="row"><button class="btn sm' + (ed.f === 'jahr' ? ' on' : '') + '" data-act="edF" data-v="jahr">Nur diese zeigen</button><button class="btn sm ghost" data-act="yearAllOk">Alle bestätigen</button></span></div>' : '') +
         '<input type="search" placeholder="Titel, Interpret oder Jahr suchen" aria-label="Karten durchsuchen" id="card-q" value="' + esc(ed.q) + '" style="margin:10px 0">' +
         '<div class="list" id="card-list">' + cardRows(d) + '</div>' +
-        '<div class="row" style="margin-top:16px">' + (d.cards.length ? '<button class="btn sm ghost" data-act="checkYears" data-id="' + d.id + '">Originaljahre prüfen</button>' : '') +
+        '<div class="row" style="margin-top:16px">' + (d.cards.length ? '<button class="btn sm ghost" data-act="tonCheck" data-id="' + d.id + '">' + (tp.id === d.id ? 'Prüfe Hörproben … ' + tp.n + ' von ' + tp.von : 'Hörproben prüfen') + '</button><button class="btn sm ghost" data-act="checkYears" data-id="' + d.id + '">Originaljahre prüfen</button>' : '') +
         (missing ? '<button class="btn sm ghost" data-act="fillLinks" data-id="' + d.id + '">Spotify-Links ergänzen (' + missing + ')</button>' : '') + '<button class="btn sm ghost" data-act="sortDeck" data-id="' + d.id + '">Nach Jahr sortieren</button></div>' +
         (missing && d.cards.length ? '<p class="small mut">Karten ohne Spotify-Link sind spielbar. Auf gedruckten Karten öffnet ihr QR-Code dann die Spotify-Suche statt den Song.</p>' : '') + '</div>' +
         '<details class="panel" id="gestalt"><summary>Gestaltung<span class="swatches" style="display:flex;gap:4px">' + d.palette.slice(0, 6).map(p => '<i style="width:14px;height:14px;border-radius:50%;background:' + p + '"></i>').join('') + '</span><span class="chev">' + ic('chev') + '</span></summary><div class="col" style="gap:18px">' +
@@ -4318,9 +4486,23 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     if (ed.f === 'jahr' && !d.cards.some(prf)) ed.f = 'alle';
     const list = d.cards.map((c, i) => [c, i]).filter(([c]) => (ed.f !== 'jahr' || prf(c)) && (ed.dek == null || dek(c.year) === ed.dek) && (!q || (c.title + ' ' + c.artist + ' ' + c.year).toLowerCase().includes(q)));
     if (!list.length) return '<p class="mut small">' + (d.cards.length ? 'Keine Karte passt dazu.' : 'Noch keine Karten. Füge oben einen Spotify-Link oder eine Liste ein.') + '</p>';
-    return list.map(([c, i]) => { const col = R.cardColor(c, d); const an = hoer.id === c.id; return '<div class="trow"><div class="yr" style="background:' + col + ';color:' + (R.lum(col) > 0.33 ? '#111' : '#fff') + '">' + esc(c.year || '?') + '</div><div class="tt" data-act="editCard" data-i="' + i + '"><b>' + esc(c.title) + '</b><span>' + esc(c.artist) + '</span></div><button class="icb" data-act="hear" data-i="' + i + '" data-c="' + esc(c.id) + '" aria-label="' + (an ? 'Hörprobe stoppen' : 'Reinhören') + '">' + (an ? '<span class="eq"><i></i><i></i><i></i></span>' : ic('play')) + '</button><button class="icb" data-act="editCard" data-i="' + i + '" aria-label="Karte bearbeiten">' + ic('edit') + '</button>' +
+    return list.map(([c, i]) => { const col = R.cardColor(c, d); const an = hoer.id === c.id; return '<div class="trow"><div class="yr" style="background:' + col + ';color:' + (R.lum(col) > 0.33 ? '#111' : '#fff') + '">' + esc(c.year || '?') + '</div><div class="tt" data-act="editCard" data-i="' + i + '"><b>' + esc(c.title) + '</b><span>' + esc(c.artist) + '</span></div><button class="icb" data-act="hear" data-i="' + i + '" data-c="' + esc(c.id) + '" aria-label="' + (an ? 'Hörprobe stoppen' : c.ton === false ? 'Keine Hörprobe, nochmal versuchen' : 'Reinhören') + '">' + (an ? '<span class="eq"><i></i><i></i><i></i></span>' : ic(c.ton === false ? 'stumm' : 'play')) + '</button><button class="icb" data-act="editCard" data-i="' + i + '" aria-label="Karte bearbeiten">' + ic('edit') + '</button>' +
       (prf(c) ? '<div class="fix"><span class="mut">Spotify sagt ' + esc(c.spYear) + '</span><button class="btn sm" data-act="yearOk" data-i="' + i + '">' + esc(c.year) + ' stimmt</button><button class="btn sm ghost" data-act="yearSp" data-i="' + i + '">' + esc(c.spYear) + ' nehmen</button></div>' : '') + '</div>'; }).join('');
   }
+  // Alle Karten eines Decks darauf prüfen, ob die Hörprobe wirklich lädt
+  const tp = { id: null, n: 0, von: 0 };
+  ACT.tonCheck = async (el) => {
+    if (tp.id) { tp.id = null; el.textContent = 'Hörproben prüfen'; return; }
+    const d = deckById(el.dataset.id), liste = d.cards.slice(); Object.assign(tp, { id: d.id, n: 0, von: liste.length }); let ohne = [], aus = false, i = 0;
+    const zeig = () => { const b = $('[data-act=tonCheck]'); if (b && b.dataset.id === d.id) b.textContent = tp.id ? 'Prüfe Hörproben … ' + tp.n + ' von ' + tp.von : 'Hörproben prüfen'; }; zeig();
+    const arbeit = async () => { while (i < liste.length && tp.id === d.id && !aus) { const c = liste[i++]; try { const r = await V.test(c); if (r) delete c.ton; else { c.ton = false; ohne.push(c); } } catch (e) { aus = true; } tp.n++; zeig(); } };
+    await Promise.all([arbeit(), arbeit(), arbeit()]);
+    const ab = tp.id !== d.id; tp.id = null; saveDecks(); if (ab) return;
+    if (route().v === 'deck' && curDeck() === d && !$('.modal')) { const q = $('#card-list'); if (q) q.innerHTML = cardRows(d); zeig(); }
+    if (aus) return toast('Die Hörproben sind gerade nicht erreichbar. Versuch es später nochmal.', true);
+    if (!ohne.length) return toast('Alle ' + liste.length + ' Songs haben eine Hörprobe');
+    modal('<h2>' + n1(ohne.length, 'Song', 'Songs') + ' ohne Hörprobe</h2><p class="mut">Beim Spielen mit Hörproben lässt Hitwerk diese Karten aus. Mit Spotify und im Druck bleiben sie dabei.</p><ul class="steps">' + ohne.map(c => '<li>' + esc(c.artist) + ' – ' + esc(c.title) + '</li>').join('') + '</ul><button class="btn pri" ' + CLOSE + '>Alles klar</button>');
+  };
   const curDeck = () => deckById(route().args[0]);
   ACT.yearOk = (el) => { const d = curDeck(); d.cards[+el.dataset.i].yearOk = true; saveDecks(); rerender(); };
   ACT.yearSp = (el) => { const d = curDeck(), c = d.cards[+el.dataset.i]; c.year = c.spYear; c.yearChanged = false; c.yearOk = true; saveDecks(); rerender(); };
@@ -4332,7 +4514,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.hear = async (el) => {
     const c = curDeck().cards[+el.dataset.i]; if (!c) return; if (hoer.id === c.id) return hoerStopp();
     hoer.id = c.id; V.pause(); hoerZeigen();
-    try { const r = await V.find(c); if (hoer.id !== c.id) return; if (!r) { hoerStopp(); return toast('Zu diesem Song gibt es keine Hörprobe. Schreibweise prüfen?', true); } await V.play(c); } catch (e) { hoerStopp(); if (e.name !== 'AbortError') throw e; }
+    try { const r = await V.play(c, () => hoer.id === c.id); if (r) { if (c.ton === false) { delete c.ton; saveDecks(); } return; } c.ton = false; saveDecks(); hoerStopp(); return toast('Zu diesem Song gibt es keine Hörprobe. Stimmt die Schreibweise?', true); } catch (e) { hoerStopp(); if (e.name !== 'AbortError') throw e; }
   };
   ACT.deckSet = (el) => { const d = curDeck(); d[el.dataset.k] = el.dataset.v; saveDecks(); rerender(); };
   ACT.toggleIcon = (el) => { const d = curDeck(); const k = el.dataset.k; d.icons = d.icons.includes(k) ? d.icons.filter(x => x !== k) : d.icons.concat(k); saveDecks(); rerender(); };
@@ -4784,7 +4966,9 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   // ================= SPIELSTART =================
   ACT.startGame = async () => {
     const scanMode = setup.source === 'scan', solo = setup.mode === 'solo';
-    const pool = scanMode ? [] : poolCards().map(([c, d]) => Object.assign({}, c, { id: d.id + '|' + c.id, deckId: d.id, ds: deckStyle(d) }));
+    const gesehen = new Set(); let karten = poolCards().filter(([c]) => { const k = (c.artist + '|' + c.title).toLowerCase().replace(/[^a-z0-9äöüß|]/g, ''); if (gesehen.has(k)) return false; gesehen.add(k); return true; });
+    if (setup.playback === 'preview') { const mit = karten.filter(([c]) => c.ton !== false); if (mit.length >= 10) karten = mit; }
+    const pool = scanMode ? [] : karten.map(([c, d]) => Object.assign({}, c, { id: d.id + '|' + c.id, deckId: d.id, ds: deckStyle(d) }));
     if (!pool.length && !scanMode) return toast('Bitte mindestens ein Deck mit Karten wählen.', true);
     const players = (solo ? setup.players.slice(0, 1).concat(setup.players.length ? [] : [{ name: 'Du' }]) : setup.players).filter(p => solo || p.name.trim()).map((p, i) => ({ id: 'p' + i, name: solo && /^(Spieler \d+)?$/.test(p.name.trim()) ? 'Du' : p.name.trim(), color: PCOLORS[i % 8], device: 'host' }));
     if (!solo && setup.devices === 'multi') {
@@ -4796,16 +4980,16 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     const g = E.newGame({ cards: pool, players, recent: store.get('hw.recent', []), settings: { mode: setup.mode, target: solo ? 0 : setup.target, tokens: setup.mode !== 'classic' ? true : setup.tokens, timer: setup.timer, source: scanMode ? 'scan' : 'digital' } });
     gemerkt(g.players.flatMap(p => p.timeline.map(c => c.id)));
     net.game = g; net.pb = setup.playback; if (net.role !== 'host') net.role = 'local';
-    Object.assign(ui, { hold: false, view: null, challenger: null, deadline: null, stage: null });
+    Object.assign(play, { spotifyAus: 0, id: null, info: null, bitte: false }); Object.assign(ui, { hold: false, view: null, challenger: null, deadline: null, stage: null });
     vorladen(g); persistGame(); sendState(); go('#/game');
   };
   // Zuletzt gespielte Songs kommen im nächsten Spiel nach hinten in den Stapel
   function gemerkt(ids) { const s = new Set(ids); store.set('hw.recent', store.get('hw.recent', []).filter(x => !s.has(x)).concat(ids).slice(-400)); }
-  function vorladen(g) { if (net.pb === 'preview' && net.role !== 'guest' && g.pile.length) V.find(g.pile[g.pile.length - 1]).catch(() => { }); }
+  function vorladen(g) { if ((net.pb === 'preview' || (net.pb === 'connect' && Date.now() < play.spotifyAus)) && net.role !== 'guest' && g.pile.length) V.find(g.pile[g.pile.length - 1]).catch(() => { }); }
   function persistGame() { if (net.role !== 'guest') store.set(LSK.game, { game: net.game, role: net.role, playback: net.pb, startAt: setup.startAt }); }
 
   // ================= SPIELABLAUF =================
-  const play = { id: null, playing: false, busy: false, tok: 0, tausch: 0, info: null };
+  const play = { id: null, playing: false, busy: false, tok: 0, tausch: 0, info: null, via: 'preview', bitte: false, spotifyAus: 0, device: null };
   const ui = { challenger: null, view: null, hold: false, deadline: null, stage: null, from: null };
   const pbMode = () => net.pb || 'preview';
   const gemeinsam = (g) => g.settings.mode !== 'classic';
@@ -4824,60 +5008,81 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     const g = net.game;
     if (g.current && (!prev.current || prev.current.id !== g.current.id)) {
       gemerkt([g.current.id]); play.info = null; play.playing = false; if (action.type !== 'swap') play.tausch = 0;
-      ui.deadline = g.settings.timer ? Date.now() + g.settings.timer * 1000 : null;
-      V.pause(); if (pbMode() !== 'open') startSong(g.current);
+      play.bitte = false; ui.deadline = g.settings.timer ? Date.now() + g.settings.timer * 1000 : null;
+      if (play.via === 'preview') V.pause(); if (pbMode() !== 'open') startSong(g.current);
     }
     if (g.phase !== 'listen') ui.deadline = null;
     if (g.phase === 'reveal') vorladen(g);
-    if (action.type === 'next' || (action.type === 'skip' && !g.current)) stopSong();
+    if ((action.type === 'next' && !ui.direkt) || (action.type === 'skip' && !g.current)) stopSong();
   }
+  // Spielt die Karte über Spotify oder als Hörprobe. play.via sagt, was gerade wirklich läuft.
   async function startSong(card) {
-    const tok = ++play.tok, aktuell = () => tok === play.tok && net.game && net.game.current && net.game.current.id === card.id;
+    const tok = ++play.tok, aktuell = () => tok === play.tok && net.game && ((net.game.current && net.game.current.id === card.id) || (net.game.result && net.game.result.card.id === card.id));
     const erst = play.id !== card.id;
-    play.busy = true; refreshPlayUI();
+    play.busy = true; play.bitte = false; refreshPlayUI();
     try {
-      if (pbMode() === 'preview') {
-        const r = await V.find(card); if (!aktuell()) return;
-        if (!r) {
-          // Kein Ton zu diesem Song: unbemerkt gegen den nächsten tauschen
-          if (net.game.phase === 'listen' && net.game.settings.source !== 'scan' && play.tausch < 8 && net.game.pile.length) { play.tausch++; applyAction({ type: 'swap' }, '*'); return; }
-          toast('Zu diesem Song gibt es keine Hörprobe.', true); return;
+      let ok = false;
+      if (pbMode() === 'connect' && Date.now() > play.spotifyAus) {
+        try { ok = await spotifyStart(card, aktuell); if (!aktuell()) return; }
+        catch (e) {
+          if (!aktuell()) return;
+          if (e.auth) { play.spotifyAus = Date.now() + 6e5; spotifyNeeded(e.message + ' Bis dahin spielt Hitwerk Hörproben.'); }
+          else { play.spotifyAus = Date.now() + (e.status === 403 ? 36e5 : 18e4); toast(e.noDevice ? 'Spotify ist auf keinem Gerät geöffnet. Hier kommt die Hörprobe.' : e.status === 403 ? 'Spotify steuert nur mit Premium. Hier kommt die Hörprobe.' : 'Spotify antwortet gerade nicht. Hier kommt die Hörprobe.'); }
         }
-        play.info = r; await V.play(card);
-        if (tok !== play.tok) return;
-      } else {
-        if (!card.sid) { try { const r = await S.search(card.artist + ' ' + card.title); if (r) card.sid = r.sid; } catch (e) { } if (!aktuell()) return; if (!card.sid) { toast('Spotify findet diesen Song nicht. Tippe „In Spotify öffnen“.', true); return; } }
-        const sa = setup.startAt; const pos = sa === -1 ? (20 + Math.floor(Math.random() * 40)) * 1000 : sa * 1000;
-        const dev = await S.play(card.sid, pos, play.device); play.device = dev; if (tok !== play.tok) return;
+      }
+      if (!ok) {
+        if (play.via === 'connect') S.pause().catch(() => { });
+        play.via = 'preview';
+        const r = await V.play(card, aktuell); if (!aktuell()) return;
+        if (!r) return ohneTon(card);
+        play.info = r;
       }
       play.id = card.id; play.playing = true;
       if (erst && ui.deadline && net.game.phase === 'listen') ui.deadline = Date.now() + net.game.settings.timer * 1000;   // Uhr läuft erst ab dem ersten Ton
     } catch (e) {
-      if (tok !== play.tok) return;
-      play.playing = false; play.device = null;
-      if (e.name === 'NotAllowedError' || e.name === 'AbortError') { /* Browser will erst ein Tippen: Knopf bleibt sichtbar */ }
-      else if (e.noDevice) modal('<h2>Spotify schläft</h2><p>' + esc(e.message) + '</p><div class="row"><button class="btn pri" data-act="retryPlay">Nochmal versuchen</button><button class="btn ghost" ' + CLOSE + '>Schließen</button></div>');
-      else if (e.unreachable) modal('<h2>Spotify reagiert nicht</h2><p>' + esc(e.message) + '</p><div class="row"><a class="btn pri" href="' + esc(R.cardLink(card)) + '" target="_blank" rel="noopener" ' + CLOSE + '>In Spotify öffnen</a><button class="btn" data-act="retryPlay">Nochmal abspielen</button><button class="btn ghost" ' + CLOSE + '>Schließen</button></div>');
-      else if (e.auth) spotifyNeeded(e.message);
-      else if (e.status === 403) toast('Spotify erlaubt die Steuerung nur mit Premium.', true);
-      else toast(e.netz ? e.message : 'Der Song startet nicht: ' + e.message, true);
+      if (tok !== play.tok || e.name === 'AbortError') return;
+      play.playing = false;
+      if (e.name === 'NotAllowedError') { play.bitte = true; play.info = e.fund || null; play.id = e.fund ? card.id : null; }   // Browser will ein Tippen: Platte pulsiert
+      else { play.bitte = true; toast(e.netz ? (navigator.onLine === false ? 'Keine Internetverbindung. Tippe auf die Platte, sobald du wieder online bist.' : 'Hörproben gerade nicht erreichbar. Tippe auf die Platte für einen neuen Versuch.') : 'Der Song startet nicht. Tippe auf die Platte für einen neuen Versuch.', true); }
     } finally { if (tok === play.tok) { play.busy = false; refreshPlayUI(); sendState(); } }
   }
-  async function stopSong() { play.tok++; play.busy = false; const an = play.playing; play.playing = false; refreshPlayUI(); if (pbMode() === 'preview') V.pause(); else if (an) { try { await S.pause(); } catch (e) { } } if (an) sendState(); }
+  // Kein Ton zu diesem Song: unbemerkt gegen den nächsten tauschen
+  function ohneTon(card) {
+    const g = net.game; if (V.sicher()) tonMerken(card, false);
+    if (g.phase === 'listen' && g.settings.source !== 'scan' && play.tausch < 12 && g.pile.length) { play.tausch++; applyAction({ type: 'swap' }, '*'); return; }
+    toast('Zu diesem Song gibt es keine Hörprobe. Im Spielmenü kannst du ihn in Spotify öffnen.', true);
+  }
+  function tonMerken(card, ok) { const d = deckById(card.deckId), c = d && d.cards.find(x => d.id + '|' + x.id === card.id); if (c && c.ton !== ok) { c.ton = ok; saveDecks(); } }
+  async function spotifyStart(card, aktuell) {
+    if (!card.sid) { try { const r = await S.search(card.artist + ' ' + card.title); if (r) card.sid = r.sid; } catch (e) { if (e.auth) throw e; } if (!card.sid) return false; }
+    if (!aktuell()) return false;
+    const sa = setup.startAt; const pos = sa === -1 ? (20 + Math.floor(Math.random() * 40)) * 1000 : sa * 1000;
+    if (play.via === 'preview') V.pause();
+    play.device = await S.play(card.sid, pos, play.device); play.via = 'connect';
+    // Kurz darauf nachsehen, ob Spotify wirklich spielt, sonst einmal neu anstoßen und notfalls die Hörprobe nehmen
+    setTimeout(async () => {
+      const gilt = () => aktuell() && play.playing && play.via === 'connect';
+      if (!gilt() || await S.laeuft() !== false || !gilt()) return;
+      try { play.device = await S.play(card.sid, pos, null); await new Promise(r => setTimeout(r, 1500)); if (!gilt() || await S.laeuft() !== false || !gilt()) return; } catch (e) { if (!gilt()) return; }
+      play.spotifyAus = Date.now() + 18e4; toast('Spotify bleibt stumm. Hier kommt die Hörprobe.'); startSong(card);
+    }, 2200);
+    return true;
+  }
+  async function stopSong() { play.tok++; play.busy = false; const an = play.playing; play.playing = false; refreshPlayUI(); if (play.via === 'preview') V.pause(); else if (an) { try { await S.pause(); } catch (e) { } } if (an) sendState(); }
   ACT.retryPlay = () => { closeModal(); const c = curCard(); if (c) return startSong(c); };
   function curCard() { const g = net.game; if (!g) return null; if (g.current && !g.current.hidden) return g.current; return null; }
   ACT.playToggle = () => {
     const g = net.game, c = curCard() || (g && g.result && g.result.card); if (!c || net.role === 'guest') return;
     if (play.playing) { return stopSong(); }
-    if (pbMode() === 'preview' && play.id === c.id && play.info) { const a = V.au; if (a.ended) a.currentTime = 0; return a.play().then(() => { play.playing = true; refreshPlayUI(); sendState(); }); }
-    if (curCard()) return startSong(c);
+    if (play.via === 'preview' && play.id === c.id && play.info && V.au.src === play.info.url && !V.au.error) { const a = V.au; if (a.ended) a.currentTime = 0; return a.play().then(() => { play.bitte = false; play.playing = true; refreshPlayUI(); sendState(); }, () => startSong(c)); }
+    return startSong(c);
   };
   V.au.addEventListener('timeupdate', () => { const p = $('#g-disc .platte') || $('#sc-res .platte'); if (p && V.au.duration > 1) p.style.setProperty('--p', (V.au.currentTime / V.au.duration * 100).toFixed(1)); });
-  ['ended', 'pause'].forEach(n => V.au.addEventListener(n, () => { if (hoer.id) { if (n === 'ended') hoerStopp(); return; } if (play.playing && pbMode() === 'preview' && net.role !== 'guest' && V.au.src === (play.info || {}).url) { play.playing = false; refreshPlayUI(); sendState(); } if (sc.an) { sc.an = false; scUI(); } }));
+  ['ended', 'pause'].forEach(n => V.au.addEventListener(n, () => { if (hoer.id) { if (n === 'ended') hoerStopp(); return; } if (play.playing && play.via === 'preview' && net.role !== 'guest' && V.au.src === (play.info || {}).url) { play.playing = false; refreshPlayUI(); sendState(); } if (sc.an) { sc.an = false; scUI(); } }));
   function refreshPlayUI() {
     const p = $('#g-disc .platte'); if (!p) return;
     const gast = net.role === 'guest', an = gast ? net.hostPlaying : play.playing;
-    p.classList.toggle('an', !!an); p.classList.toggle('ton', !gast && pbMode() === 'preview' && !!$('#flip'));
+    p.classList.toggle('an', !!an); p.classList.toggle('ton', !gast && play.via === 'preview' && pbMode() !== 'open' && !!$('#flip')); p.classList.toggle('bitte', !gast && play.bitte && !an && !play.busy);
     const b = $('.mitte', p); if (!b || b.tagName !== 'BUTTON') return;
     b.classList.toggle('laedt', play.busy);
     if (b.dataset.act === 'playToggle' && b.__an !== an) { b.__an = an; b.innerHTML = ic(an ? 'pause' : 'play'); b.setAttribute('aria-label', an ? 'Pause' : 'Song abspielen'); }
@@ -5181,7 +5386,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.place = (el) => dispatch({ type: 'place', idx: +el.dataset.i });
   ACT.reveal = () => { ui.challenger = null; ui.view = null; dispatch({ type: 'reveal' }); };
   ACT.next = () => { ui.view = null; dispatch({ type: 'next' }); };
-  ACT.nextDraw = () => { ui.view = null; dispatch({ type: 'next' }); dispatch({ type: 'draw' }); };
+  ACT.nextDraw = () => { ui.view = null; ui.direkt = true; try { dispatch({ type: 'next' }); } finally { ui.direkt = false; } dispatch({ type: 'draw' }); if (net.role !== 'guest' && !net.game.current) stopSong(); };
   ACT.named = () => { dispatch({ type: 'named', value: !net.game.named }); };
   ACT.namedYes = () => dispatch({ type: 'confirmNamed', value: true });
   ACT.namedNo = () => dispatch({ type: 'confirmNamed', value: false });
@@ -5203,7 +5408,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     modal('<h2>Spiel</h2>' + (g ? '<div class="col" style="gap:16px;margin-bottom:20px">' + g.players.map(p => '<div><div class="prow"><span class="dot" style="background:' + p.color + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><b>' + esc(p.name) + '</b><span class="mut small">' + n1(p.timeline.length, 'Karte', 'Karten') + '</span></div><div class="row" style="gap:4px;margin-top:8px">' + p.timeline.map(c => { const k = R.cardColor(c, deckOfCard(c)); return '<span style="background:' + k + ';color:' + (R.lum(k) > 0.33 ? '#111' : '#fff') + ';border-radius:7px;padding:3px 7px;font-weight:700;font-size:.85rem">' + esc(c.year) + '</span>'; }).join('') + '</div></div>').join('') + '</div>' : '') +
       (net.role === 'host' ? '<p class="mut">Raumcode <b style="color:var(--txt);letter-spacing:.12em">' + net.code + '</b></p>' : '') +
       '<div class="col"><button class="btn pri" ' + CLOSE + '>Weiterspielen</button>' +
-      (net.role !== 'guest' ? '<a class="btn ghost" href="#/">Pause, später weiterspielen</a><button class="btn danger" data-act="endGame">Spiel beenden</button>' : '<button class="btn danger" data-act="leaveRoom">Raum verlassen</button>') + '</div>');
+      (net.role !== 'guest' && curCard() ? '<a class="btn ghost" href="' + esc(R.cardLink(curCard())) + '" target="_blank" rel="noopener">Song in Spotify öffnen (verrät den Titel)</a>' : '') + (net.role !== 'guest' ? '<a class="btn ghost" href="#/">Pause, später weiterspielen</a><button class="btn danger" data-act="endGame">Spiel beenden</button>' : '<button class="btn danger" data-act="leaveRoom">Raum verlassen</button>') + '</div>');
   };
   ACT.endGame = async () => { closeModal(); if (!await ask('Spiel wirklich beenden? Der Spielstand geht verloren.', 'Beenden')) return; stopSong(); store.del(LSK.game); net.game = null; sendState(); go('#/'); };
   function confetti() {
