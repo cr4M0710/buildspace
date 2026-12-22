@@ -1422,7 +1422,7 @@ const posts = [
    },
    {
     title: "Hitwerk – Musikkarten",
-    excerpt: "Eigene Musik-Zeitleisten-Karten: Spotify-Playlist, Album oder Song einfügen, Genre-Look und Symbole wählen und als PDF beidseitig drucken (Rückseiten passend gespiegelt). Originaljahre werden über MusicBrainz geprüft. Digital spielen an einem Gerät oder jeder mit eigenem Handy, Songs laufen verdeckt über Spotify, gedruckte Karten lassen sich scannen.",
+    excerpt: "Songs hören und in die richtige zeitliche Reihenfolge bringen: gegeneinander, im Team oder allein gegen den eigenen Rekord. Mit fertigen Decks (80er, 90er, Deutsche Hits, Rock, Weihnachten …) und 30-Sekunden-Hörproben sofort spielbar, ohne Konto. Eigene Decks aus Spotify-Playlists oder Listen gestalten, als PDF beidseitig drucken und wieder scannen. An einem Gerät oder jeder mit eigenem Handy.",
     date: "2026-11-29",
     category: "freizeit",
     subcategory: null,
@@ -1430,7 +1430,7 @@ const posts = [
     emoji: "🎵",
     tags: ["spiel", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Hitwerk – Music Cards",
-    excerptEn: "Make your own music timeline cards: paste a Spotify playlist, album or song, pick a genre look and icons and print them double-sided as a PDF (backs mirrored to match). Original release years are checked via MusicBrainz. Play digitally on one device or with everyone on their own phone, songs play hidden via Spotify, and printed cards can be scanned."
+    excerptEn: "Listen to songs and put them in the right chronological order: against each other, as a team or solo against your own record. Ready-made decks (80s, 90s, German hits, rock, Christmas …) and 30-second previews let you play right away, no account needed. Design your own decks from Spotify playlists or lists, print them double-sided as a PDF and scan them again. On one device or everyone on their own phone."
    },
    {
     title: "Geschenkwerk – Geschenke & Wunschlisten",
