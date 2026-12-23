@@ -129,18 +129,6 @@ const posts = [
     excerptEn: "Score calculator for tabletop Wizard: enter bids and tricks won, points and stats are calculated automatically."
    },
    {
-    title: "AoS Prüfungstrainer",
-    excerpt: "Multiple-Choice-Training zur Trainingslehre: Energiebereitstellung, Muskelfasertypen, Aufwärmen und Herz-Kreislauf-System.",
-    date: "2026-09-18",
-    category: "freizeit",
-    subcategory: null,
-    url: "aos-pruefungstrainer.html",
-    emoji: "🎓",
-    tags: ["tool", "einzelarbeit"],
-    titleEn: "AoS Exam Trainer",
-    excerptEn: "Multiple-choice practice on exercise science: energy systems, muscle fibre types, warm-up and the cardiovascular system."
-   },
-   {
     title: "Nachtwache",
     excerpt: "Fünf Nächte allein auf einer Fernmeldestelle im Wald: Tore vernageln, Aggregat am Laufen halten, Meldung machen und bis zum Morgen durchhalten. Allein oder zu zweit.",
     date: "2026-09-18",
@@ -418,18 +406,6 @@ const posts = [
     tags: ["spiel"],
     titleEn: "Mini Games",
     excerptEn: "Five classics for a quick break: Nine Men's Morris, Checkers, Mini Golf, Billiards and Sudoku."
-   },
-   {
-    title: "Pfotenglück",
-    excerpt: "Such dir einen von vier Welpen aus dem Tierheim aus, gib ihm einen Namen und kümmere dich um ihn.",
-    date: "2026-09-30",
-    category: "freizeit",
-    subcategory: null,
-    url: "pfotengluck.html",
-    emoji: "🐶",
-    tags: ["spiel", "einzelarbeit"],
-    titleEn: "Paw Happiness",
-    excerptEn: "Pick one of four shelter puppies, give it a name and take care of it."
    },
    {
     title: "Klecks-Wache",
@@ -1299,18 +1275,6 @@ const posts = [
     tags: ["tool", "organisation"],
     titleEn: "Blattwerk",
     excerptEn: "Design A4 worksheets with 20+ building blocks, one-click answer keys, A/B/C levels and export to PDF, Word or image."
-   },
-   {
-    title: "Bordwerk",
-    excerpt: "Eigenes Auto-Dashboard fürs iPhone in der Halterung: großer GPS-Tacho mit Tempo-Warnung, Fahrtzähler, App-Kacheln (Karten, Spotify, Telefon …), Ziele mit Navi-Start, Uhr, Wetter, Kalender, Fahrtenbuch und Tankprotokoll mit Verbrauch – Bausteine frei anordnen, Nacht- und Tagmodus.",
-    date: "2026-11-07",
-    category: "freizeit",
-    subcategory: null,
-    url: "bordwerk.html",
-    emoji: "🚗",
-    tags: ["tool"],
-    titleEn: "Bordwerk – Car Dashboard",
-    excerptEn: "Your own car dashboard for an iPhone in a mount: big GPS speedometer with speed alert, trip counter, app tiles, saved destinations that start navigation, clock, weather, calendar, a driving log and a fuel log with consumption – rearrange the widgets freely, night and day mode."
    },
    {
     title: "Kritzelei",

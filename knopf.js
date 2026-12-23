@@ -70,7 +70,6 @@
       ["a.post-card-link", "seite"]
     ],
     "akte-wahrheit-1938.html": [["#teacherReset", "halten"]],
-    "aos-pruefungstrainer.html": [["#submitBtn", "pruefen"]],
     "berufe-kompass.html": [
       ['[data-a="mres1"]', "warum", "Wähle zuerst genau drei Bereiche aus."],
       ['[data-a="mres3"]', "warum", "Beantworte zuerst alle Aussagen."]
@@ -82,7 +81,6 @@
       ["#btn-upload, #btn-publish, #btn-google, #btn-code-new, #btn-sync, #btn-pub, #btn-pub-update, #btn-pub-stop, #btn-host", "laden"],
       ["#btn-join, #btn-code-login", "pruefen"]
     ],
-    "bordwerk.html": [['[data-m="reset"]', "halten"]],
     "bruch-domino-memory.html": [["#start", "warum", "Wähle mindestens zwei Darstellungen aus."]],
     "druck-werk.html": KLASSENLISTE,
     "flaechen-fuchs.html": RAUM,
@@ -140,7 +138,6 @@
     ],
     "mission-erde.html": [["#resetAll", "halten"]],
     "mitmach-werk.html": KLASSENLISTE,
-    "pfotengluck.html": [['[data-act="doreset"]', "halten"]],
     "praesentations-bewertung.html": [['[data-act="clearEval"], [data-act="delMyTpl"], #sReset', "halten"]],
     "prozent-rennen.html": RAUM,
     "pummelparty.html": [["#btnStart", "warum", "Es braucht mindestens 2 Spieler."]],
