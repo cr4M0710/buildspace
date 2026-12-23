@@ -147,5 +147,19 @@ if __name__ == '__main__':
             b = s.index('</script>', a) + len('</script>')
             assert 'peerjs.min.js.map' in s[a:b]
             p = dict(p); p['replace'] = [(s[a:b], '<!-- Schulspace: PeerJS entfernt -->')]
+        if name == 'blockwerk.html':
+            # Schulspace lässt keine Module von fremden Servern zu: Three.js fest einbauen
+            s = read(name)
+            im = s[s.index('<script type="importmap">'):]; im = im[:im.index('</script>') + len('</script>')]
+            p = dict(p); p['replace'] = p['replace'] + [
+                (im, '<script>\n' + read('tools/lib/three-0.160.0.min.js') + '\n</script>'),
+                ("import * as THREE from 'three';", 'const THREE = window.THREE;'),
+            ]
+        if name == 'geoheft.html':
+            # PDF-Import: pdf.js liegt als Text in der Seite und wird erst beim Einfügen einer PDF gestartet
+            laden = "for(const i of ['ss-pdfw','ss-pdfjs']){const s=document.createElement('script');s.textContent=document.getElementById(i).textContent;document.head.appendChild(s)}"
+            texte = ''.join('<script type="text/plain" id="%s">%s</script>\n' % (i, read('tools/lib/' + f)) for i, f in
+                            (('ss-pdfw', 'pdf-3.11.174.worker.min.js'), ('ss-pdfjs', 'pdf-3.11.174.min.js')))
+            p = dict(p or {}); p['replace'] = p.get('replace', []) + [('await loadScript(PDFJS);', laden), ('</body>', texte + '</body>')]
         out, n0, n1 = convert(name, p)
         print(f'{name}: {n0//1024} KB -> {n1//1024} KB')
