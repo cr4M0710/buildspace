@@ -129,6 +129,8 @@ const I18N = {
     accentNames: { none: "Standard", blue: "Blau", violet: "Violett", magenta: "Magenta", orange: "Orange", green: "Grün", red: "Rot" },
     programsCopied: "Link kopiert",
     emptyState: "Hier gibt es noch keine Beiträge.",
+    notFoundTitle: "Diesen Ordner gibt es nicht",
+    notFoundText: "Der Link ist vielleicht veraltet. Hier geht es weiter:",
     filterTitle: "Filtern",
     filterReset: "Zurücksetzen",
     filterCount: (n, m) => `${n} von ${m} Beiträgen`,
@@ -222,6 +224,8 @@ const I18N = {
     accentNames: { none: "Default", blue: "Blue", violet: "Violet", magenta: "Magenta", orange: "Orange", green: "Green", red: "Red" },
     programsCopied: "Link copied",
     emptyState: "There are no posts here yet.",
+    notFoundTitle: "This folder does not exist",
+    notFoundText: "The link may be outdated. Continue here:",
     filterTitle: "Filter",
     filterReset: "Reset",
     filterCount: (n, m) => `${n} of ${m} posts`,
@@ -432,6 +436,15 @@ const TAG_GROUPS = [
 ];
 const FILTER_MIN_POSTS = 5;
 let filterCtx = null;
+/* Auf dem iPhone ist der Filter zugeklappt, damit die Beiträge sofort zu sehen sind. */
+let filterOpen = false;
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest(".tf-toggle");
+  if (!btn) return;
+  filterOpen = !filterOpen;
+  btn.setAttribute("aria-expanded", String(filterOpen));
+  btn.closest(".tag-filter").classList.toggle("is-open", filterOpen);
+});
 
 function getFilterState(key) {
   try {
@@ -481,7 +494,7 @@ function renderFilterable(list, key, opts) {
     )
     .join("");
   return `<div class="filter-block">
-    <div class="tag-filter"><div class="tf-head"><span class="tf-title">${t("filterTitle")}</span>${active.length ? `<span class="tf-count" aria-live="polite">${t("filterCount")(shown.length, list.length)}</span><button type="button" class="tf-reset">${t("filterReset")}</button>` : ""}</div>${bar}</div>
+    <div class="tag-filter${filterOpen ? " is-open" : ""}"><div class="tf-head"><span class="tf-title">${t("filterTitle")}</span><button type="button" class="tf-toggle" aria-expanded="${filterOpen}">${t("filterTitle")}${CHEVRON_GLYPH}</button>${active.length ? `<span class="tf-count" aria-live="polite">${t("filterCount")(shown.length, list.length)}</span><button type="button" class="tf-reset">${t("filterReset")}</button>` : ""}</div><div class="tf-body">${bar}</div></div>
     ${shown.length ? renderPostList(shown, opts) : `<p class="empty-state">${t("filterNone")}</p>`}
   </div>`;
 }
@@ -500,7 +513,7 @@ document.addEventListener("click", (e) => {
   tmp.innerHTML = renderFilterable(filterCtx.list, filterCtx.key, filterCtx.opts);
   block.replaceWith(tmp.firstElementChild);
   const again = chip.dataset.tag ? document.querySelector(`.tf-chip[data-tag="${chip.dataset.tag}"]`) : null;
-  if (again) again.focus();
+  if (again) again.focus({ preventScroll: true });
 });
 
 /* ---------------------------------------------------------
@@ -638,6 +651,21 @@ function renderFolder(id) {
   }
 }
 
+/* Symbole der Fächer-/Bereichs-Kacheln; ohne Eintrag bleibt ein schlichter Kreis. */
+const SUB_ICONS = {
+  mathematik: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V5l15 15z"/><path d="M8 16v-3l3 3z"/></svg>',
+  arbeitslehre: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 1 5-3.4l-2.6 2.6 1.4 1.4L20.9 4.5a4 4 0 0 1-5.3 5l-8.5 8.5a2 2 0 0 1-2.8-2.8l8.5-8.5a4 4 0 0 1 1.7-.2z"/></svg>',
+  gesellschaftslehre: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.5 3.6 5.3 3.6 8.5s-1 6-3.6 8.5c-2.6-2.5-3.6-5.3-3.6-8.5s1-6 3.6-8.5z"/></svg>',
+  faecheruebergreifend: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4" width="17" height="11.5" rx="1.5"/><path d="M12 15.5V20M8 20h8M7.5 8h6M7.5 11.5h9"/></svg>',
+  weiterefaecher: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 3.5 8 12 12l8.5-4z"/><path d="M3.5 12 12 16l8.5-4M3.5 16 12 20l8.5-4"/></svg>',
+  sonstiges: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><path d="M16.75 13.5v6.5M13.5 16.75h6.5"/></svg>',
+  verein: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 5 6v5.5c0 4.3 2.9 7.4 7 9 4.1-1.6 7-4.7 7-9V6z"/><path d="m9 11.8 2.2 2.2L15.2 10"/></svg>',
+  jugend: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19c0-3.3 2.4-5.5 5.5-5.5s5.5 2.2 5.5 5.5"/><circle cx="17" cy="10" r="2.3"/><path d="M16.5 14.7c2.4 0 4 1.7 4 4.3"/></svg>',
+  hallendienst: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/></svg>',
+  training: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5M7 7v10M17 7v10M20 9.5v5M7 12h10"/></svg>'
+};
+const SUB_ICON_FALLBACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4"/></svg>';
+
 function renderFolderUnlocked(id) {
   const folder = folderStructure[id];
   breadcrumb.innerHTML = `<a href="#/">${t("home")}</a><span class="sep">›</span><span class="current">${folderLabel(id)}</span>`;
@@ -651,6 +679,7 @@ function renderFolderUnlocked(id) {
   } else {
     const subCards = folder.subfolders
       .map((sf) => ({
+        id: sf.id,
         href: `#/${id}/${sf.id}`,
         label: subfolderLabel(sf.id),
         count: posts.filter((p) => p.category === id && p.subcategory === sf.id).length
@@ -669,7 +698,7 @@ function renderFolderUnlocked(id) {
             (c, i) => `
           <a class="folder-card" href="${c.href}" style="--i:${i}">
             <span class="folder-icon" style="--tile-accent:${folder.color}">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/></svg>
+              ${SUB_ICONS[c.id] || SUB_ICON_FALLBACK}
             </span>
             <h2>${c.label}</h2>
             <span class="folder-count">${t("postCount")(c.count)}</span>
@@ -727,7 +756,14 @@ function renderSubfolderUnlocked(id, subId, matId) {
 function renderSubfolderContent(id, subId, cmAuthInfo, matId) {
   const folder = folderStructure[id];
   const sub = folder.subfolders.find((s) => s.id === subId);
-  const label = sub ? subfolderLabel(subId) : subId;
+  if (!sub || (matId && !posts.some((p) => p.category === id && p.subcategory === subId && p.folder === matId))) {
+    breadcrumb.innerHTML = `<a href="#/">${t("home")}</a><span class="sep">›</span><a href="#/${id}">${folderLabel(id)}</a>`;
+    content.innerHTML = `
+      <h1 class="section-label">${t("notFoundTitle")}</h1>
+      <p class="empty-state">${t("notFoundText")} <a href="#/${id}">${folderLabel(id)}</a></p>`;
+    return;
+  }
+  const label = subfolderLabel(subId);
   /* Dritte Ebene: Beiträge mit "folder" (z. B. "unterrichtsmaterialien") liegen in einem
      Ordner INNERHALB des Unterordners und erscheinen dort als eigene Kachel. */
   const inSub = posts.filter((p) => p.category === id && p.subcategory === subId);
@@ -1953,11 +1989,9 @@ function updateAdminNavLinks() {
 
 /* Promptlabor und Slash-Codes: eigene Ansicht, die nur den Abschnitt aus index.html zeigt
    (#/promptlabor, #/promptlabor/slash-codes springt zur Karte der Slash-Codes). */
-function renderPromptlabor(sub) {
+function renderPromptlabor() {
   breadcrumb.innerHTML = `<a href="#/">${t("home")}</a><span class="sep">›</span><span class="current">${t("promptlabLabel")}</span>`;
   content.innerHTML = `<h1 class="sr-only">${t("promptlabLabel")}</h1>`;
-  const target = document.getElementById(sub === "slash-codes" ? "slashcodes" : "megaprompt-section");
-  if (target) setTimeout(() => target.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
 }
 
 /* Programme zum Herunterladen (#/programme). Neue Programme hier anhängen;
@@ -1997,8 +2031,8 @@ const PROGRAMS = [
     platformEn: "macOS 11 or later · iPad as web app",
     icon: "assets/programme/cockpit-icon.png",
     shot: "assets/programme/cockpit-vorschau.jpg",
-    text: "Die Startzentrale für den Schulalltag: IServ, WebUntis, iDoceo, Edumaps, Mail, Kalender, Erinnerungen, Jamf und Apple School Manager mit einem Klick öffnen, in der Mac-App dazu deine WhatsApp-Chats direkt im Fenster. Eine KI-Schnellzeile schickt Text samt Vorlage an Claude, ChatGPT, DeepL Write oder WhatsApp. Dazu ein Kalender mit Tagesplan und Abos (WebUntis, IServ), Projekte &amp; To-dos (In Planung, In Bearbeitung, Fertig), Lesezeichen, ein Whiteboard für Stift und Finger und PDFs, die du mit Stift oder Textfeld beschriftest. Mitteilungen erinnern an Termine und Fälliges, die Suche findet auch alle buildspace-Tools, ein Widget zeigt die Aufrufe der Webseite. Die Startseite funktioniert wie Widgets auf iPhone und iPad: Widgets und einzelne Apps frei verschieben und in der Größe ändern. Mit dem Google-Konto ist überall dasselbe Cockpit da – auf Mac, iPad und im Browser, samt PDFs und Bildern. Deine Mac-Termine und Abos erscheinen so auch auf iPad und iPhone. Internetseiten öffnen auf Wunsch als Tabs direkt im Cockpit – mit deinen Chrome-Lesezeichen. Kalender mit Tag, Woche, Monat und Jahr. Erinnerungen und Wetter als Widgets, eine frei anordenbare Startseite mit Lücken und ein Timer, den du mit einem Tipp startest.",
-    textEn: "A launchpad for the school day: open IServ, WebUntis, iDoceo, Edumaps, Mail, Calendar, Reminders, Jamf and Apple School Manager with one click; the Mac app also shows your WhatsApp chats right in the window. A quick AI bar sends text with a template to Claude, ChatGPT, DeepL Write or WhatsApp. Plus a calendar with a day plan and subscriptions (WebUntis, IServ), projects &amp; to-dos (planned, in progress, done), bookmarks, a whiteboard for pen and finger, and PDFs you can annotate with a pen or text boxes. Notifications remind you of appointments and due tasks, search also finds every buildspace tool, and a widget shows the site's page views. The start page works like widgets on iPhone and iPad: move and resize widgets and individual apps freely. Sign in with Google to get the same Cockpit everywhere – Mac, iPad and browser, PDFs and images included. Your Mac calendar and subscriptions then show up on iPad and iPhone too. Web pages can open as tabs right inside Cockpit – with your Chrome bookmarks. Calendar with day, week, month and year views. Reminders and weather widgets, a freely arranged home screen with gaps, and a one-tap timer.",
+    text: "Die Startzentrale für den Schulalltag: IServ, WebUntis, iDoceo, Edumaps, Mail, Kalender, Erinnerungen, Jamf und Apple School Manager mit einem Klick öffnen, in der Mac-App dazu deine WhatsApp-Chats direkt im Fenster. Eine KI-Schnellzeile schickt Text samt Vorlage an Claude, ChatGPT, DeepL Write oder WhatsApp. Dazu ein Kalender mit Tagesplan und Abos (WebUntis, IServ), Projekte & To-dos (In Planung, In Bearbeitung, Fertig), Lesezeichen, ein Whiteboard für Stift und Finger und PDFs, die du mit Stift oder Textfeld beschriftest. Mitteilungen erinnern an Termine und Fälliges, die Suche findet auch alle buildspace-Tools, ein Widget zeigt die Aufrufe der Webseite. Die Startseite funktioniert wie Widgets auf iPhone und iPad: Widgets und einzelne Apps frei verschieben und in der Größe ändern. Mit dem Google-Konto ist überall dasselbe Cockpit da – auf Mac, iPad und im Browser, samt PDFs und Bildern. Deine Mac-Termine und Abos erscheinen so auch auf iPad und iPhone. Internetseiten öffnen auf Wunsch als Tabs direkt im Cockpit – mit deinen Chrome-Lesezeichen. Kalender mit Tag, Woche, Monat und Jahr. Erinnerungen und Wetter als Widgets, eine frei anordenbare Startseite mit Lücken und ein Timer, den du mit einem Tipp startest.",
+    textEn: "A launchpad for the school day: open IServ, WebUntis, iDoceo, Edumaps, Mail, Calendar, Reminders, Jamf and Apple School Manager with one click; the Mac app also shows your WhatsApp chats right in the window. A quick AI bar sends text with a template to Claude, ChatGPT, DeepL Write or WhatsApp. Plus a calendar with a day plan and subscriptions (WebUntis, IServ), projects & to-dos (planned, in progress, done), bookmarks, a whiteboard for pen and finger, and PDFs you can annotate with a pen or text boxes. Notifications remind you of appointments and due tasks, search also finds every buildspace tool, and a widget shows the site's page views. The start page works like widgets on iPhone and iPad: move and resize widgets and individual apps freely. Sign in with Google to get the same Cockpit everywhere – Mac, iPad and browser, PDFs and images included. Your Mac calendar and subscriptions then show up on iPad and iPhone too. Web pages can open as tabs right inside Cockpit – with your Chrome bookmarks. Calendar with day, week, month and year views. Reminders and weather widgets, a freely arranged home screen with gaps, and a one-tap timer.",
     steps: [
       "ZIP herunterladen und mit Doppelklick entpacken.",
       "Im Ordner <b>Installieren.command</b> doppelklicken. Meldet macOS „nicht verifizierter Entwickler“: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
@@ -2113,6 +2147,7 @@ function render() {
   if (window.Protect && window.Protect.getAccess()) window.Protect.closeOverlay();
   const segments = parseHash();
   document.documentElement.classList.toggle("is-home", segments.length === 0);
+  document.documentElement.classList.toggle("is-promptlabor", segments[0] === "promptlabor");
   renderSidebarNav();
   if (!isAllowedRoute(segments)) {
     if (window.Protect && window.Protect.isVertretungMode && window.Protect.isVertretungMode()) {
@@ -2129,11 +2164,9 @@ function render() {
   } else if (segments[0] === "neueste") {
     renderNeueste();
   } else if (segments[0] === "promptlabor") {
-    renderPromptlabor(segments[1]);
+    renderPromptlabor();
   } else if (segments[0] === "programme") {
     renderPrograms();
-    const card = segments[1] && document.getElementById(segments[1]);
-    if (card) setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
   } else if (segments[0] === "vertretung") {
     renderVertretung();
   } else if (segments[0] === "kursmappe") {
@@ -2158,8 +2191,103 @@ function updateDocumentTitle() {
   document.title = name ? name + " – buildspace" : "buildspace";
 }
 
-window.addEventListener("hashchange", render);
-window.addEventListener("DOMContentLoaded", render);
+/* ---------------------------------------------------------
+   Scrollposition je Verlaufseintrag: Neu geöffnete Ansichten beginnen
+   immer ganz oben. Zurück/Vorwärts und Neu laden landen dagegen wieder an
+   der Stelle, an der man war. Der Browser kann das hier nicht selbst, weil
+   beim Ordnerwechsel nur der Hash wechselt und die Seite dieselbe bleibt.
+--------------------------------------------------------- */
+const SCROLL_KEY = "bs_scroll_v1";
+let scrollPos = {};
+let scrollEntry = null;
+let scrollStop = null;
+try { scrollPos = JSON.parse(sessionStorage.getItem(SCROLL_KEY)) || {}; } catch (e) { scrollPos = {}; }
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
+function saveScrollPos() {
+  const keys = Object.keys(scrollPos);
+  if (keys.length > 60) keys.sort().slice(0, keys.length - 60).forEach((k) => delete scrollPos[k]);
+  try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(scrollPos)); } catch (e) {}
+}
+
+/* Ohne die weiche Scroll-Animation aus style.css – sonst sähe man das Rutschen. */
+function jumpTo(y) {
+  window.scrollTo({ top: y, behavior: "instant" });
+}
+
+/* Springt zu einer Position und hält sie kurz, falls Inhalte erst nachträglich
+   erscheinen (z. B. nach der Anmeldung). Eigenes Scrollen/Tippen bricht sofort ab. */
+function holdScroll(getY) {
+  if (scrollStop) scrollStop();
+  const until = Date.now() + 1500;
+  const evs = ["wheel", "touchstart", "pointerdown", "keydown"];
+  let timer = 0;
+  const stop = () => {
+    clearTimeout(timer);
+    evs.forEach((n) => window.removeEventListener(n, stop, true));
+    scrollStop = null;
+  };
+  evs.forEach((n) => window.addEventListener(n, stop, { capture: true, passive: true }));
+  scrollStop = stop;
+  (function step() {
+    const y = getY();
+    if (y !== null && Math.abs(window.scrollY - y) > 1) jumpTo(y);
+    if (Date.now() > until) stop();
+    else timer = setTimeout(step, 100);
+  })();
+}
+
+/* Direktlinks innerhalb einer Ansicht: #/programme/cockpit, #/promptlabor/slash-codes */
+function deepTarget(segments) {
+  if (segments[0] === "programme" && segments[1]) return document.getElementById(segments[1]);
+  if (segments[0] === "promptlabor" && segments[1] === "slash-codes") return document.getElementById("slashcodes");
+  return null;
+}
+
+function navigate(isFirst) {
+  const known = history.state && history.state.bsScroll;
+  const y = known ? scrollPos[known] : undefined;
+  const back = typeof y === "number";
+  if (known) scrollEntry = known;
+  else {
+    scrollEntry = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    try { history.replaceState(Object.assign({}, history.state, { bsScroll: scrollEntry }), ""); } catch (e) {}
+  }
+  /* Beim Zurückgehen steht die Liste sofort da, ohne die Karten neu einzublenden. */
+  document.documentElement.classList.toggle("no-card-anim", back);
+  render();
+  const target = back ? null : deepTarget(parseHash());
+  if (back) holdScroll(() => y);
+  else if (target) holdScroll(() => {
+    const max = document.documentElement.scrollHeight - window.innerHeight;
+    return Math.max(0, Math.min(max, Math.round(window.scrollY + target.getBoundingClientRect().top - 84)));
+  });
+  else {
+    if (scrollStop) scrollStop();
+    jumpTo(0);
+  }
+  /* Tastatur und Screenreader starten in der neuen Ansicht statt im Nichts. */
+  if (!isFirst && document.activeElement === document.body) {
+    const m = document.getElementById("main");
+    if (m) m.focus({ preventScroll: true });
+  }
+}
+
+window.addEventListener("scroll", () => {
+  if (scrollEntry) scrollPos[scrollEntry] = Math.round(window.scrollY);
+}, { passive: true });
+window.addEventListener("pagehide", saveScrollPos);
+window.addEventListener("hashchange", () => { saveScrollPos(); navigate(false); });
+window.addEventListener("DOMContentLoaded", () => navigate(true));
+
+/* Tipp auf den Menüpunkt der Ansicht, in der man schon ist: zurück nach oben. */
+document.addEventListener("click", (e) => {
+  const a = e.target.closest && e.target.closest('a[href^="#/"]');
+  if (!a || e.defaultPrevented || a.getAttribute("href") !== (location.hash || "#/")) return;
+  if (scrollStop) scrollStop();
+  if (location.hash) e.preventDefault();
+  window.scrollTo({ top: 0, behavior: document.documentElement.classList.contains("calm") || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+});
 
 /* Liquid-Glass-Glanzlicht: folgt der Maus-/Fingerposition auf Karten,
    per Event-Delegation, damit es auch nach jedem Neu-Rendern (Routing)
@@ -2190,8 +2318,18 @@ document.addEventListener("click", (e) => {
   const btn = e.target.closest(".post-fav-btn");
   if (!btn) return;
   e.preventDefault();
-  toggleFavorite(btn.dataset.url);
+  const url = btn.dataset.url;
+  const inFavs = (b) => !!b.closest(".post-list") && b.closest(".post-list").previousElementSibling === content.querySelector(".section-label--favorites");
+  const wasFav = inFavs(btn);
+  const top = btn.getBoundingClientRect().top;
+  const y = window.scrollY;
+  toggleFavorite(url);
+  document.documentElement.classList.add("no-card-anim");
   render();
+  /* Die Liste wird neu gezeichnet: Position und Fokus bleiben trotzdem auf der Karte. */
+  const again = [...content.querySelectorAll(".post-fav-btn")].find((b) => b.dataset.url === url && inFavs(b) === wasFav);
+  jumpTo(again ? window.scrollY + again.getBoundingClientRect().top - top : y);
+  if (again) again.focus({ preventScroll: true });
 });
 
 /* Moderation im Kolleg:innen-Bereich (nur mit vollem Zugang sichtbar

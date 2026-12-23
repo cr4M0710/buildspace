@@ -77,7 +77,7 @@
       '<button class="q" data-a="skip" type="button">Überspringen</button><button data-a="prev" type="button">Zurück</button><button class="pri" data-a="next" type="button">Weiter</button>' +
       "</div></div></div></div>";
     document.body.appendChild(host);
-    st = { i: 0, host: host, root: root };
+    st = { i: 0, host: host, root: root, y: window.scrollY || 0 };
     root.querySelector('[data-a="skip"]').onclick = end;
     root.querySelector('[data-a="prev"]').onclick = function () { if (st.i > 0) { st.i--; show(); } };
     root.querySelector('[data-a="next"]').onclick = function () { if (st.i < cfg.steps.length - 1) { st.i++; show(); } else end(); };
@@ -140,12 +140,15 @@
   }
   function end() {
     if (!st) return;
+    var y = st.y;
     st.host.remove();
     window.removeEventListener("resize", pos);
     window.removeEventListener("scroll", pos, { capture: true });
     document.removeEventListener("keydown", key, true);
     st = null;
     markSeen();
+    /* Die Schritte scrollen zu ihren Elementen; danach geht es dort weiter, wo die Anleitung begann. */
+    try { window.scrollTo({ top: y, behavior: "instant" }); } catch (e) { window.scrollTo(0, y); }
     if (typeof cfg.onEnd === "function") { try { cfg.onEnd(); } catch (e) {} }
   }
 
