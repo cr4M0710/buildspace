@@ -1,7 +1,7 @@
 /* Service Worker – Kabine HSG Wettenberg
    Strategie: network-first für gleiche Herkunft (immer aktuell online, offline aus Cache).
    Fremd-Herkunft (z. B. Firebase) wird nicht angefasst. */
-const CACHE = 'kabine-v7';
+const CACHE = 'kabine-v8';
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 

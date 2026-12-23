@@ -4,8 +4,14 @@
    In Ruhe liegt eine getönte Kapsel auf dem aktiven Eintrag. Beim Berühren
    hebt sie sich als klare Glaslinse ab: größer als die Leiste, vergrößert die
    Symbole und bricht sie am Rand mit Farbsäumen. Sie folgt dem Finger, zieht
-   sich bei Tempo in die Länge und rastet beim Loslassen federnd ein – erst
-   dann wird der Eintrag geöffnet.
+   sich bei Tempo in die Länge und rastet beim Loslassen ein.
+
+   Zwei Bewegungen, wie bei WhatsApp:
+   - Tippen: Die Kapsel gleitet sofort los, bleibt dabei dunkel und in der
+     Leiste (rund 0,3 s, nach der Uhr gerechnet, daher ohne Nachlaufen).
+   - Halten oder Ziehen: Sie hebt sich als klare Linse ab und folgt dem Finger.
+   Geöffnet wird der Eintrag erst, wenn die Kapsel angekommen ist: Der
+   Seitenwechsel rechnet kurz und würde die Bewegung sonst mittendrin anhalten.
 
    Technik: Safari kann den Seitenhintergrund nicht per SVG-Filter brechen.
    Darum werden die Symbole der Leiste in eine Textur gezeichnet und während
@@ -14,7 +20,8 @@
    Ohne WebGL oder bei „Bewegung reduzieren“ springt nur die Kapsel.
 
    GlasLinse.anbringen(leiste, { item: ".rail-btn", aktiv: ".is-active" })
-   Weitere Optionen: name (Beschriftung), marke (Zähler am Symbol). Die
+   Weitere Optionen: name (Beschriftung), marke (Zähler am Symbol),
+   sofort (Knöpfe ohne eigenen Ort wie Menü und Suche: gleich auslösen). Die
    Handball-Apps rufen das über handball-look.js auf.
 --------------------------------------------------------- */
 (function () {
@@ -34,7 +41,7 @@
   var VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
   var FRAG = [
     "precision highp float;",
-    "uniform vec2 uRes,uBar,uC,uH;uniform float uD,uL,uHell,uRad;uniform sampler2D uA,uB;",
+    "uniform vec2 uRes,uBar,uC,uH;uniform float uD,uL,uK,uHell,uRad;uniform sampler2D uA,uB;",
     "float kapsel(vec2 p,vec2 h,float r){r=min(r,min(h.x,h.y));vec2 q=abs(p)-h+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}",
     "vec4 tex(sampler2D t,vec2 p){vec2 u=p/uRes;if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec4(0.);return texture2D(t,u);}",
     /* Was unter der Linse liegt: Symbole, Leistenkante und die Seite außerhalb der Leiste */
@@ -47,7 +54,7 @@
     "  vec2 q=p-uC;float r=min(uH.x,uH.y);float d=kapsel(q,uH,r);",
     "  vec4 o;float l=clamp(uL,0.,1.25);",
     "  if(d>1.){o=tex(uA,p);",
-    "    float sch=exp(-max(d,0.)*.16)*.20*l*mix(1.,.55,uHell);o=o+vec4(0.,0.,0.,sch)*(1.-o.a);}",
+    "    float sch=exp(-max(d,0.)*.16)*.20*l*uK*mix(1.,.55,uHell);o=o+vec4(0.,0.,0.,sch)*(1.-o.a);}",
     "  else{",
     "    vec2 e=vec2(.75,0.);vec2 n=normalize(vec2(kapsel(q+e.xy,uH,r)-kapsel(q-e.xy,uH,r),kapsel(q+e.yx,uH,r)-kapsel(q-e.yx,uH,r))+1e-5);",
     "    float t=clamp(1.+d/(r*.62),0.,1.);",             /* 0 innen, 1 am Rand */
@@ -63,7 +70,7 @@
     "    vec4 g=vec4(C+(a-A)*grund,a);",
     "    g.rgb+=abs(A-dot(A,vec3(.3333)))*bieg*l*mix(.55,.0,uHell);",
     /* Kapsel in Ruhe: getönt; als Linse: klar */
-    "    float tu=(1.-clamp(l,0.,1.));vec4 ton=mix(vec4(0.,0.,0.,.42),vec4(.0,.0,.03,.10),uHell)*tu+mix(vec4(.035),vec4(.16),uHell)*(1.-tu);",
+    "    float tu=1.-uK;vec4 ton=mix(vec4(0.,0.,0.,.42),vec4(.0,.0,.03,.10),uHell)*tu+mix(vec4(.035),vec4(.16),uHell)*(1.-tu);",
     "    o=g+ton*(1.-g.a);",
     /* Lichtkanten: oben links und unten rechts hell, dazu ein feiner dunkler Saum */
     "    float li=pow(abs(dot(n,normalize(vec2(-.55,-.84)))),2.2);",
@@ -89,13 +96,13 @@
 
   function anbringen(leiste, opt) {
     if (!leiste || leiste._linse) return;
-    opt = Object.assign({ item: "a,button", aktiv: ".is-active", name: ".rail-name", marke: "" }, opt || {});
+    opt = Object.assign({ item: "a,button", aktiv: ".is-active", name: ".rail-name", marke: "", sofort: "[data-rail]" }, opt || {});
     leiste._linse = true;
     leiste.classList.add("hat-linse");
 
     var pille = document.createElement("span"); pille.className = "linse-pille"; pille.setAttribute("aria-hidden", "true");
     var cv = document.createElement("canvas"); cv.className = "linse-glas"; cv.setAttribute("aria-hidden", "true");
-    cv.style.cssText = "position:absolute;left:-" + (RAND + 1) + "px;top:-" + (RAND + 1) + "px;pointer-events:none;display:none;z-index:3;max-width:none";
+    cv.style.cssText = "position:absolute;left:-" + (RAND + 1) + "px;top:-" + (RAND + 1) + "px;pointer-events:none;visibility:hidden;z-index:3;max-width:none";
     var gl = null, U = {}, texA, texB, tot = false;
     function bauen() {
       function sh(t, s) { var x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }
@@ -106,7 +113,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
       var a = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-      ["uRes", "uBar", "uC", "uH", "uD", "uL", "uHell", "uRad", "uA", "uB"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
+      ["uRes", "uBar", "uC", "uH", "uD", "uL", "uK", "uHell", "uRad", "uA", "uB"].forEach(function (n) { U[n] = gl.getUniformLocation(pr, n); });
       function tx(i) { var t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); return t; }
@@ -116,7 +123,7 @@
     }
     try { gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false }); } catch (e) {}
     if (gl && !bauen()) gl = null;
-    cv.addEventListener("webglcontextlost", function (e) { e.preventDefault(); tot = true; ende(); });
+    cv.addEventListener("webglcontextlost", function (e) { e.preventDefault(); tot = true; offen = null; ende(); });
     cv.addEventListener("webglcontextrestored", function () { tot = !bauen(); alt = ""; });
 
     /* ---------- Maße (unskaliert, relativ zur Leiste) ---------- */
@@ -139,8 +146,11 @@
       var c = ziel.getContext("2d"); c.scale(ziel.width / w, ziel.height / h);
       var r0 = leiste.getBoundingClientRect(), f = r0.width / W || 1;
       function ort(el) { var r = el.getBoundingClientRect(); return { x: (r.left - r0.left) / f + RAND, y: (r.top - r0.top) / f + RAND, w: r.width / f, h: r.height / f }; }
+      /* Außerhalb der Linse sehen alle Symbole normal aus, darin wie der aktive Eintrag. */
+      var akt = aktiver(), sonst = punkte.filter(function (p) { return p !== akt && !p.el.matches(opt.aktiv); })[0];
+      var fAktiv = akt && getComputedStyle(akt.el).color, fNormal = sonst && getComputedStyle(sonst.el).color;
       punkte.forEach(function (p) {
-        var cs = getComputedStyle(p.el), farbe = cs.color;
+        var cs = getComputedStyle(p.el), farbe = voll ? fAktiv || cs.color : (p === akt && fNormal) || cs.color;
         c.globalAlpha = parseFloat(cs.opacity) || 1;
         p.el.querySelectorAll("img").forEach(function (im) {
           var o = ort(im); if (!im.complete || !im.naturalWidth || !o.w) return;
@@ -187,89 +197,138 @@
     }
 
     /* ---------- Bewegung ---------- */
-    var pos = null, v = 0, ziel = 0, L = 0, vL = 0, breite = 44, druck = false, zieht = false, raf = 0, last = 0;
+    var pos = null, v = 0, ziel = 0, L = 0, vL = 0, K = 0, breite = 44, dehnung = 0;
+    var druck = false, zieht = false, raf = 0, last = 0;
+    var tipp = null;        // laufendes Gleiten { von, nach, wVon, wNach, t0, dauer }
+    var offen = null;       // Eintrag, der nach dem Ankommen geöffnet wird
+    var warten = 0;         // Kapsel ist da, die Seite hat den Eintrag aber noch nicht als aktiv markiert
+    function achse(p) { return quer ? p.x : p.y; }
+    function weite(p) { return quer ? p.w : p.h; }
     function ruhelage(p) {
       if (!p) { pille.style.opacity = "0"; return; }
       pille.style.opacity = "1"; pille.style.width = p.w + "px"; pille.style.height = p.h + "px";
       pille.style.transform = "translate(" + (p.x - p.w / 2 - leiste.clientLeft) + "px," + (p.y - p.h / 2 - leiste.clientTop) + "px)";
     }
     function ende() {
-      cancelAnimationFrame(raf); raf = 0; L = vL = v = 0;
-      leiste.classList.remove("linse-an"); doc.classList.remove("linse-aktiv"); cv.style.display = "none"; leiste.style.scale = "";
-      messen(); var a = aktiver(); pos = a ? (quer ? a.x : a.y) : null; ruhelage(a);
+      cancelAnimationFrame(raf); raf = 0; clearTimeout(warten); warten = 0; tipp = null; L = vL = v = K = dehnung = 0;
+      leiste.classList.remove("linse-an"); doc.classList.remove("linse-aktiv"); cv.style.visibility = "hidden"; leiste.style.scale = "";
+      messen(); var a = aktiver(); pos = a ? achse(a) : null; ruhelage(a);
     }
     function los() {
-      if (raf || !gl || tot) return;
-      textur(); leiste.classList.add("linse-an"); doc.classList.add("linse-aktiv"); cv.style.display = "block"; last = performance.now(); raf = requestAnimationFrame(schritt);
+      if (!gl || tot) return;
+      clearTimeout(warten); warten = 0;
+      if (raf) return;
+      textur(); leiste.classList.add("linse-an"); doc.classList.add("linse-aktiv"); cv.style.visibility = "visible"; last = performance.now(); raf = requestAnimationFrame(schritt);
+    }
+    function weich(x) { x = Math.max(0, Math.min(1, x)); return 1 - Math.pow(1 - Math.pow(x, 1.2), 3); }
+    function tippen(p) {
+      var n = naechster(pos), weg = Math.abs(achse(p) - pos);
+      tipp = { von: pos, nach: achse(p), wVon: raf ? breite : weite(n || p), wNach: weite(p), t0: performance.now(), dauer: 235 + Math.min(70, weg * 0.22), L0: L, K0: K };
+      ziel = tipp.nach; los();
+    }
+    /* Angekommen: Eintrag öffnen. Das Glasbild bleibt stehen, bis die Seite ihn als aktiv markiert hat. */
+    function angekommen() {
+      cancelAnimationFrame(raf); raf = 0; tipp = null; L = vL = v = K = dehnung = 0; pos = ziel; malen();
+      var p = offen; offen = null;
+      if (!p) { ende(); return; }
+      warten = setTimeout(function () { warten = 0; messen(); var a = aktiver(); if (!druck && a && Math.abs(achse(a) - pos) > 1) tippen(a); else if (!druck) ende(); }, 600);
+      p.el.click();
+      if (!warten) return;
+      messen(); var a = aktiver(); if (a && Math.abs(achse(a) - pos) < 1) { textur(); ende(); }
     }
     function schritt(now) {
       raf = requestAnimationFrame(schritt);
-      var dt = Math.min(0.032, (now - last) / 1000); last = now;
-      var n = 4, h = dt / n, k = zieht ? 1500 : 330, c = zieht ? 74 : 27;
-      var hoch = druck || Math.abs(ziel - pos) > 5 ? 1 : 0;
+      var dt = Math.max(0.001, Math.min(0.032, (now - last) / 1000)); last = now;
+      if (tipp) {
+        /* Vordere Kante eilt voraus, hintere zieht nach: So streckt sich die Kapsel. */
+        var u = Math.max(0, (performance.now() - tipp.t0) / tipp.dauer), weg = tipp.nach - tipp.von;
+        var vorn = weich(u * 1.22), hinten = weich((u - 0.16) / 0.84), alt0 = pos;
+        pos = tipp.von + weg * (vorn + hinten) / 2; v = (pos - alt0) / dt;
+        dehnung = Math.min(34, Math.abs(weg) * (vorn - hinten) / 2);
+        breite = tipp.wVon + (tipp.wNach - tipp.wVon) * vorn;
+        L = u >= 1 ? 0 : tipp.L0 * (1 - u) + 0.8 * Math.sin(Math.PI * Math.min(1, u)) * Math.min(1, Math.abs(weg) / 30); K = tipp.K0 * Math.max(0, 1 - u * 1.6);
+        if (u >= 1) {
+          if (druck) { tipp = null; v = 0; pos = ziel; L = dehnung = 0; }   // Finger liegt noch auf
+          else { angekommen(); return; }
+        }
+        malen(); return;
+      }
+      var hoch = druck ? 1 : 0, n = 4, h = dt / n, k = zieht ? 1500 : 520, c = zieht ? 74 : 42;
       for (var i = 0; i < n; i++) {
         v += ((ziel - pos) * k - v * c) * h; pos += v * h;
-        vL += ((hoch - L) * (hoch ? 420 : 300) - vL * (hoch ? 27 : 24)) * h; L += vL * h;
+        vL += ((hoch - L) * (hoch ? 420 : 620) - vL * (hoch ? 27 : 46)) * h; L += vL * h;
       }
-      if (!hoch && Math.abs(v) < 4 && Math.abs(ziel - pos) < 0.4 && Math.abs(L) < 0.012 && Math.abs(vL) < 0.15) { ende(); return; }
+      K += (hoch - K) * Math.min(1, dt * 14); dehnung = 0;
+      var na = naechster(pos); if (na) breite += (weite(na) - breite) * Math.min(1, dt * 16);
+      if (!hoch && Math.abs(ziel - pos) < 0.8 && L < 0.05) { angekommen(); return; }
       malen();
     }
     function malen() {
-      var na = naechster(pos); if (!na) return;
-      var l = Math.max(0, L), tempo = Math.min(1, Math.abs(v) / 1500);
-      breite += ((quer ? na.w : na.h) - breite) * 0.25;
-      var laengs = breite / 2 + (quer ? 14 : 9) * l + 13 * tempo * l;
-      var querh = (quer ? na.h : na.w) / 2, zielq = (quer ? H : W) / 2 + 6;
-      querh = querh + (zielq - querh) * l - 4 * tempo * l;
+      var na = naechster(pos); if (!na || !gl || tot) return;
+      var l = Math.max(0, L), tempo = tipp ? 0 : Math.min(1, Math.abs(v) / 1500);
+      var laengs = breite / 2 + (quer ? 14 : 9) * l * K + 13 * tempo * l + dehnung;
+      var querh = (quer ? na.h : na.w) / 2, zielq = (quer ? H : W) / 2 - 1 + 7 * K;
+      querh = querh + (zielq - querh) * Math.min(1.1, l) - 4 * tempo * l;
       var m = quer ? H / 2 : W / 2;
-      leiste.style.scale = String(1 + 0.028 * l);
+      leiste.style.scale = String(1 + (0.01 + 0.018 * K) * l);
       gl.viewport(0, 0, cv.width, cv.height);
       gl.uniform2f(U.uRes, W + RAND * 2, H + RAND * 2); gl.uniform2f(U.uBar, W, H);
       gl.uniform2f(U.uC, (quer ? pos : m) + RAND, (quer ? m : pos) + RAND);
       gl.uniform2f(U.uH, quer ? laengs : querh, quer ? querh : laengs);
-      gl.uniform1f(U.uD, cv.height / (H + RAND * 2)); gl.uniform1f(U.uL, l); gl.uniform1f(U.uRad, Math.min(W, H) / 2);
+      gl.uniform1f(U.uD, cv.height / (H + RAND * 2)); gl.uniform1f(U.uL, l); gl.uniform1f(U.uK, K); gl.uniform1f(U.uRad, Math.min(W, H) / 2);
       gl.uniform1f(U.uHell, istHell() ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function gleiten(p) {
-      if (!p) { if (!druck) ende(); return; }
-      ziel = quer ? p.x : p.y;
-      if (!gl || tot || ruhig() || pos === null) { if (!raf) { pos = ziel; ruhelage(p); } return; }
-      if (Math.abs(ziel - pos) > 1) los(); else if (!raf) ruhelage(p);
+      if (!p) { ende(); return; }
+      if (!gl || tot || ruhig() || pos === null) { ende(); return; }
+      if (Math.abs(achse(p) - pos) > 1) { offen = null; tippen(p); } else ende();
     }
 
     /* ---------- Finger und Maus ---------- */
-    var start = null, unterdruecken = 0;
+    var start = null, unterdruecken = 0, halten = 0;
     function laengs(e) { var r = leiste.getBoundingClientRect(), f = r.width / W || 1; return quer ? (e.clientX - r.left) / f : (e.clientY - r.top) / f; }
     function abstand(e) { var r = leiste.getBoundingClientRect(); return quer ? Math.max(r.top - e.clientY, e.clientY - r.bottom) : Math.max(r.left - e.clientX, e.clientX - r.right); }
-    function grenzen(x) { var a = punkte[0], b = punkte[punkte.length - 1]; return Math.max(quer ? a.x : a.y, Math.min(quer ? b.x : b.y, x)); }
+    function grenzen(x) { var a = punkte[0], b = punkte[punkte.length - 1]; return Math.max(achse(a), Math.min(achse(b), x)); }
+    function abheben() {
+      clearTimeout(halten);
+      if (!start || start.frei) return;
+      start.frei = true; druck = true; tipp = null;
+      if (pos === null) pos = achse(start.p);
+      if (!raf) { var n = naechster(pos); if (n) breite = weite(n); }
+      los();
+    }
     leiste.addEventListener("pointerdown", function (e) {
       if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || !gl || tot || ruhig()) return;
       if (!e.target.closest(opt.item)) return;
-      if (!raf) messen();
+      if (offen) { var o = offen; offen = null; o.el.click(); }      // schneller Doppelwechsel: nichts verschlucken
+      if (!raf || !punkte.length) messen();
       if (!punkte.length) return;
       try { leiste.setPointerCapture(e.pointerId); } catch (x) {}
-      start = { id: e.pointerId, x: e.clientX, y: e.clientY }; druck = true; zieht = false;
       var p = naechster(laengs(e));
-      if (pos === null) pos = quer ? p.x : p.y;
-      ziel = quer ? p.x : p.y; los();
+      start = { id: e.pointerId, x: e.clientX, y: e.clientY, p: p, frei: false, ort: !p.el.matches(opt.sofort) }; zieht = false;
+      if (pos === null) { pos = achse(p); breite = weite(p); }
+      ziel = achse(p);
+      if (start.ort && Math.abs(ziel - pos) > 1) { druck = true; tippen(p); }
+      halten = setTimeout(abheben, 240);
     });
     leiste.addEventListener("pointermove", function (e) {
       if (!start || e.pointerId !== start.id) return;
-      if (!zieht && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) zieht = true;
+      if (!zieht && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7) { zieht = true; abheben(); }
       if (zieht) ziel = grenzen(laengs(e));
     });
     function loslassen(e, abbruch) {
       if (!start || e.pointerId !== start.id) return;
-      start = null; druck = false; zieht = false;
-      var p = naechster(laengs(e));
-      if (abbruch || !p || abstand(e) > 70) { unterdruecken = Date.now() + 350; gleiten(aktiver()); return; }
-      ziel = quer ? p.x : p.y;
+      clearTimeout(halten);
+      var st = start, p = st.frei ? naechster(laengs(e)) : st.p; start = null; druck = false; zieht = false;
       unterdruecken = Date.now() + 350;
-      p.el.click();
-      /* Menü, Suche und Co. sind keine Orte: Die Linse kehrt zum aktiven Eintrag zurück. */
-      setTimeout(function () { if (!druck) { messen(); gleiten(aktiver()); } }, 60);
+      if (abbruch || !p || abstand(e) > 70) { gleiten(aktiver()); return; }
+      /* Menü, Suche und Co. sind keine Orte: gleich auslösen, die Kapsel bleibt beim aktiven Eintrag. */
+      if (p.el.matches(opt.sofort)) { p.el.click(); if (raf) { messen(); gleiten(aktiver()); } return; }
+      if (!raf) { if (Math.abs(achse(p) - pos) < 1 && !cvAn()) p.el.click(); else { offen = p; ziel = achse(p); angekommen(); } return; }
+      offen = p; ziel = achse(p);
     }
+    function cvAn() { return cv.style.visibility === "visible"; }
     leiste.addEventListener("pointerup", function (e) { loslassen(e, false); });
     leiste.addEventListener("pointercancel", function (e) { loslassen(e, true); });
     leiste.addEventListener("click", function (e) { if (e.isTrusted && Date.now() < unterdruecken) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
@@ -282,7 +341,17 @@
       if (cv.parentNode !== leiste) leiste.appendChild(cv);
     }
     var plan = 0;
-    function abgleich() { cancelAnimationFrame(plan); plan = requestAnimationFrame(function () { if (!leiste.offsetWidth) return; messen(); textur(); if (!druck) gleiten(aktiver()); }); }
+    function abgleich() { cancelAnimationFrame(plan); plan = requestAnimationFrame(function () { 
+      if (!leiste.offsetWidth || start || offen) return;             // während einer Berührung nicht dazwischenfunken
+      messen(); var a = aktiver();
+      if (warten && !(a && Math.abs(achse(a) - pos) < 1)) return;    // Seite wechselt noch
+      textur(); vorwaermen(); if (tipp && a && Math.abs(achse(a) - tipp.nach) < 1) return;
+      gleiten(a);
+    }); }
+    /* Einmal unsichtbar zeichnen, damit die Grafikkarte beim ersten Tippen nicht erst rechnen muss. */
+    var warm = false;
+    function vorwaermen() { if (warm || !gl || tot || raf || !W) return; warm = true; var p0 = pos; pos = p0 === null ? W / 2 : p0; L = 0.5; malen(); pos = p0; L = 0; leiste.style.scale = ""; }
+
     new MutationObserver(function (rs) {
       einhaengen();
       if (rs.some(function (r) { return r.type === "childList" || (r.target !== leiste && r.target.matches && r.target.matches(opt.item + (opt.marke ? "," + opt.marke : ""))); })) abgleich();
@@ -290,7 +359,7 @@
     new MutationObserver(abgleich).observe(doc, { attributes: true, attributeFilter: ["data-theme"] });
     if (window.matchMedia) { var mq = matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", abgleich); }
     if (window.ResizeObserver) {
-      var ro = new ResizeObserver(function () { if (!raf) { pos = null; abgleich(); } });
+      var ro = new ResizeObserver(function () { if (!raf && !start && !warten) { pos = null; abgleich(); } });
       ro.observe(leiste);
       if (opt.marke) leiste.querySelectorAll(opt.item).forEach(function (el) { ro.observe(el); });   // einzelne Einträge können ausgeblendet werden
     }
