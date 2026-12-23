@@ -12,6 +12,7 @@ Reines HTML/CSS/JS, **kein Framework, kein Build-Schritt**. Was im Repo liegt, i
 - `protect.js` – Login/Schutz für Classroom Management (Firebase)
 - `style.css` – Liquid-Glass-Design: gemeinsame Glas-Oberfläche für alle Bausteine (Selektorliste „Glas-Oberfläche“ ganz oben), Seitenleiste; `space.js` malt den Weltraum-Hintergrund, `stars.js` die Sternschnuppen
 - **Aussehen & Rand-Leiste** (`app.js`: `applyLook`, `renderRail`; `style.css` ganz unten): Einstellungen › Aussehen speichert Glas-Unschärfe, Deckkraft, Abdunklung, Akzentfarbe, Sternschnuppen, Bewegung und „Leiste am Rand“ unter `myhome_look`. Das kleine Skript im `<head>` von `index.html` wendet dieselben Werte vor dem ersten Bild an – bei Änderungen beide Stellen anpassen. Die Rail (links, iPhone unten) klappt per oberstem Knopf die volle Seitenleiste auf.
+- `flott.js` – hält 3D-Spiele flüssig (siehe „Tempo“)
 - `tools/check-site.js` – Link-Prüfer (siehe „Vor dem Abschluss prüfen“); `sw.js` cacht alle Tool-Seiten aus `posts-data.js` automatisch für offline
 - Tool-/Spielseiten liegen als einzelne `.html`-Dateien **im Root** (z. B. `hallenplan.html`, `minigolf-winkel.html`). `protect.js` baut auf jeder Tool-Seite automatisch Zurück-Link, „QR-Aushang“ und „Für Lernende freigeben“ ein.
 
@@ -95,6 +96,12 @@ Damit Spiele und Tools nicht aus einzelnen flachen Teilen bestehen, gibt es zwei
 - **`szene.js`** (Three.js ab r128, nach `three.min.js` laden): `BuildspaceSzene.aufwerten(renderer, scene, { himmel, boden: statischeMeshes, schattenRadius })` nach dem Aufbau der Welt, pro Bild `look.update(figur.position)`. Bringt Umgebungslicht, ACES-Filmlook, weiche Schatten, Bodenverdunkelung, Vignette; `BuildspaceSzene.rundbox()`/`kapsel()` für runde Figuren. Beispiel: `schokoladenfabrik.html`.
 - **`stil.js`** (SVG, im `<head>`): `BuildspaceStil.f('schatten' | 'schatten-klein' | 'anheben')` als Filter-Attribut, `fill="url(#bs-papier) #fff"`, `BuildspaceStil.verlauf(farbe, cx, cy, r)` für Flächen, `url(#bs-glanz)` über Griffen, Klasse `bs-buehne` für den Zeichen-Container. Immer mit Rückfall schreiben (`const BS=window.BuildspaceStil||null, SF=n=>BS?BS.f(n):''`), damit die Seite ohne die Datei flach weiterläuft. Beispiel: `winkelwerkstatt.html`.
 - **Bei neuen Spielen/Tools mit Grafik** die passende Datei einbinden.
+
+## Tempo (`flott.js`, `sw.js`)
+
+- **3D-Seiten (Three.js)** laden direkt nach `three.min.js` `<script src="flott.js"></script>`: misst die Bildrate und senkt bei Ruckeln stufenweise Effekte und Auflösung (nie unter 1 Bildpunkt je CSS-Pixel). Bei Three.js als Modul `BuildspaceFlott.anpassen(renderer)` aufrufen. Prüfen: `BuildspaceFlott.stand()`. Nicht in Spielen, die ihre Auflösung selbst fein regeln (`nachtwache.html`, `sprudelsturm.html`).
+- **Bibliotheken nie in den `<head>`**, sondern direkt vor das Hauptskript, damit die Oberfläche sofort erscheint. Was nur auf Knopfdruck gebraucht wird (jsPDF, JSZip, html2canvas), mit `async`.
+- **`sw.js`** fragt pro Datei nur nach Änderungen (ETag) und liefert Unverändertes aus dem Cache. Bei Änderungen an `sw.js` selbst oder an der `SHELL`-Liste die Versionsnummer in `CACHE` erhöhen; für normale Änderungen ist das nicht nötig.
 
 ## Programme zum Herunterladen (`#/programme`)
 

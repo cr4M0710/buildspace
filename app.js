@@ -1933,7 +1933,28 @@ document.addEventListener("DOMContentLoaded", () => {
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").catch(() => {});
+    /* Tools erst in Ruhe vorab laden, wenn die Startseite fertig ist – nicht im Datensparmodus. */
+    const c = navigator.connection;
+    if (c && (c.saveData || /2g/.test(c.effectiveType || ""))) return;
+    setTimeout(() => {
+      navigator.serviceWorker.ready.then((r) => r.active && r.active.postMessage("vorladen")).catch(() => {});
+    }, 8000);
   });
+}
+
+/* Schon beim Berühren einer Karte das Tool holen: Bis der Finger losgelassen ist,
+   ist die Seite oft da. Der Service Worker gibt sie dann direkt weiter. */
+if ("serviceWorker" in navigator) {
+  const vorab = (e) => {
+    const a = e.target.closest && e.target.closest(".post-card-link, a.side-result");
+    if (!a || !navigator.serviceWorker.controller || a.origin !== location.origin || a.dataset.vorab) return;
+    if (!/\.html$|\/$/.test(a.pathname) || a.pathname === location.pathname) return;
+    a.dataset.vorab = "1";
+    setTimeout(() => delete a.dataset.vorab, 8000);
+    fetch(a.href).catch(() => {});
+  };
+  document.addEventListener("pointerdown", vorab, { passive: true });
+  document.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") vorab(e); }, { passive: true });
 }
 
 /* Bei einer aktiven "Für Lernende freigeben"-Freigabe merken wir uns den

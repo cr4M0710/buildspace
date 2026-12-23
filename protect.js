@@ -2034,7 +2034,12 @@
     s.src = HOME_HREF.replace(/index\.html$/, "") + "verwandt.js";
     if (schlicht) s.dataset.schlicht = "1";
     if (ohneKnopf) s.dataset.button = "0";
-    document.body.appendChild(s);
+    /* Erst wenn das Tool selbst fertig geladen ist – der Knopf ist nebensächlich. */
+    const los = () => setTimeout(() => {
+      if (!document.getElementById(s.id)) document.body.appendChild(s);
+    }, 1200);
+    if (document.readyState === "complete") los();
+    else global.addEventListener("load", los, { once: true });
   }
 
   function initStandalone() {

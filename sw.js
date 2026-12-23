@@ -1,23 +1,20 @@
 /* Service Worker – buildspace (Marc Stroh)
-   Strategie: network-first für gleiche Herkunft (immer aktuell online,
-   offline aus Cache) — dieselbe bewährte Strategie wie schon bei
-   strafenkasse/sw.js. Der App-Shell (Startseite, Styles, Skripte, Icons)
-   wird beim Installieren einmal vorab gecacht, damit buildspace auch
-   beim allerersten Offline-Aufruf funktioniert (z. B. nach dem
-   Hinzufügen zum iPad-Homescreen, siehe buildspace-v3.webmanifest). Die
-   einzelnen Spiel-/Tool-Seiten werden automatisch mitgecacht, sobald sie
-   einmal online besucht wurden. Fremd-Herkunft (z. B. das PeerJS-CDN im
-   Wizard-Kartenspiel) wird nicht angefasst — die geht immer direkt ins
-   Netz, ganz ohne Cache. */
-const CACHE = 'buildspace-v56';
+   Strategie: immer nachsehen, aber nur bei Änderungen laden. Zu jeder Datei
+   im Cache fragt der Service Worker kurz beim Server nach (ETag). Ist sie
+   unverändert, kommt sie sofort aus dem Cache statt noch einmal übers Netz.
+   Antwortet der Server im schwachen Schul-WLAN nicht rasch, erscheint die
+   gespeicherte Fassung und die neue wird im Hintergrund geholt. Bilder und
+   Schriften kommen immer zuerst aus dem Cache. Offline läuft alles weiter.
+   Die Tool-Seiten werden in Ruhe vorab geladen, wenn die Startseite fertig
+   ist (Nachricht "vorladen" aus app.js), damit nichts beim Spielen bremst. */
+const CACHE = 'buildspace-v57';
 /* Bibliotheken von Fremd-Servern (three.js, PeerJS, QR, Schriften) landen in
    einem eigenen Cache, der Versions-Wechsel überlebt — sie sind fest
    versioniert und ändern sich nicht. */
 const CDN_CACHE = 'buildspace-cdn-v1';
 const CDN_HOSTS = ['cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com'];
 
-/* Alle Tool-Seiten aus posts-data.js werden nach der Installation im
-   Hintergrund mitgecacht — so sind auch neu eingestellte Tools ohne
+/* Alle Tool-Seiten aus posts-data.js werden im Hintergrund mitgecacht — so sind auch neu eingestellte Tools ohne
    Internet nutzbar, ohne dass hier etwas von Hand ergänzt werden muss. */
 try { importScripts('posts-data.js'); } catch (e) { /* ohne Liste nur Shell + Laufzeit-Cache */ }
 function postFiles() {
@@ -39,6 +36,7 @@ const SHELL = [
   'cursor.js',
   'tour.js',
   'knopf.js',
+  'flott.js',
   'szene.js',
   'stil.js',
   'verwandt.js',
@@ -74,127 +72,179 @@ const SHELL = [
   'vertretung/index.html'
 ];
 
+/* Seiten liegen ohne ?…-Zusatz im Cache (?embed=1, Freigaben …): Die Datei ist
+   dieselbe, sie muss also nur einmal geladen werden. */
+function schluessel(url) {
+  const u = new URL(url, self.location.href);
+  return u.origin + u.pathname;
+}
+
+/* Holt eine Datei vom Server; ist sie unverändert (304), wird die Fassung aus
+   dem Cache weiterverwendet. */
+const geprueft = new Map();   // Adresse → Zeitpunkt der letzten Prüfung
+const laufend = new Map();    // gleichzeitige Anfragen auf dieselbe Datei teilen sich eine Übertragung
+function holen(url, modus) {
+  const key = schluessel(url);
+  if (laufend.has(key)) return laufend.get(key).then((r) => r.clone());
+  const p = (async () => {
+    const cache = await caches.open(CACHE);
+    const alt = await cache.match(key);
+    const etag = alt && alt.headers.get('ETag');
+    const net = await fetch(key, {
+      cache: 'no-store',
+      redirect: modus === 'navigate' ? 'manual' : 'follow',
+      headers: etag ? { 'If-None-Match': etag } : {}
+    });
+    if (net.status === 304 && alt) { geprueft.set(key, Date.now()); return alt; }
+    if (net.ok && net.status === 200 && !net.redirected) {
+      await cache.put(key, net.clone());
+      geprueft.set(key, Date.now());
+    }
+    return net;
+  })();
+  laufend.set(key, p);
+  const fertig = () => laufend.delete(key);
+  p.then(fertig, fertig);
+  return p.then((r) => r.clone());
+}
+
+/* Fassung aus einem früheren Cache übernehmen: Nach einem Update muss so nicht
+   die ganze Webseite neu geladen werden. */
+async function uebernehmen() {
+  const neu = await caches.open(CACHE);
+  for (const name of await caches.keys()) {
+    if (name === CACHE || !/^buildspace-v\d+$/.test(name)) continue;
+    const alt = await caches.open(name);
+    for (const req of await alt.keys()) {
+      try {
+        const u = new URL(req.url);
+        if (u.origin !== self.location.origin) continue;
+        const key = schluessel(req.url);
+        if (await neu.match(key)) continue;
+        const res = await alt.match(req);
+        if (res && res.status === 200 && !res.redirected) await neu.put(key, res);
+      } catch (err) { /* einzelne Datei überspringen */ }
+    }
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
-    const cache = await caches.open(CACHE);
-    /* Wichtig: NICHT cache.addAll(SHELL) verwenden. addAll() ist
-       alles-oder-nichts -- schlägt bei schwachem Schul-WLAN eine EINZIGE
-       Datei fehl (z. B. ein größeres Icon oder eine der neun
-       Vertretungsstunden-Seiten), verwirft der Browser stillschweigend
-       ALLE bereits erfolgreich geladenen Dateien, inklusive so kleiner,
-       kritischer Dateien wie qrcode-generator.js. Genau das konnte dazu
-       führen, dass der QR-Code später dauerhaft nicht mehr angezeigt
-       wurde, obwohl das eigentliche Problem nur eine einzelne, für die
-       QR-Anzeige irrelevante Datei betraf. Stattdessen wird hier jede
-       Datei einzeln geholt: Ein Fehlschlag betrifft dann nur diese eine
-       Datei, alle anderen werden trotzdem zwischengespeichert. */
-    await Promise.allSettled(
-      SHELL.map(async (path) => {
-        try {
-          const req = new Request(path, { cache: 'no-store' });
-          const res = await fetch(req);
-          if (res && res.ok) await cache.put(path, res);
-        } catch (err) {
-          /* Einzelne fehlende/unerreichbare Datei -- kein Grund, die
-             Installation oder das Caching der übrigen Dateien
-             abzubrechen. Laufzeit-Caching (siehe fetch-Handler unten)
-             holt sie beim nächsten erfolgreichen Online-Besuch nach. */
-        }
-      })
-    );
+    await uebernehmen().catch(() => {});
+    /* Jede Datei einzeln, nicht cache.addAll(): Schlägt bei schwachem WLAN eine
+       fehl, bleiben alle anderen trotzdem gespeichert. Fehlendes holt der
+       nächste Online-Besuch nach. */
+    await Promise.allSettled(SHELL.map((path) => holen(path)));
     self.skipWaiting();
   })());
 });
 
-/* Holt alle Tool-Seiten (3 gleichzeitig, schon vorhandene werden
-   übersprungen) und die dort eingebundenen CDN-Bibliotheken. Einzelne
-   Fehlschläge (schwaches WLAN) sind unkritisch — das Laufzeit-Caching holt
-   Fehlendes beim nächsten Online-Besuch nach. */
-async function precachePosts() {
-  const cache = await caches.open(CACHE);
-  const cdn = await caches.open(CDN_CACHE);
-  const libs = new Set();
-  const files = postFiles().filter((f) => !SHELL.includes(f));
-  let i = 0;
-  async function worker() {
-    while (i < files.length) {
-      const f = files[i++];
-      try {
-        let res = await cache.match(f);
-        if (!res) {
-          res = await fetch(new Request(f, { cache: 'no-store' }));
-          if (res && res.ok) await cache.put(f, res.clone());
-        }
-        if (res && res.ok) {
-          const html = await res.clone().text();
-          const re = /<(?:script|link)[^>]+(?:src|href)=["'](https:\/\/[^"']+)["']/gi;
-          let m;
-          while ((m = re.exec(html))) {
-            try { if (CDN_HOSTS.includes(new URL(m[1]).hostname)) libs.add(m[1]); } catch (e) {}
-          }
-        }
-      } catch (err) { /* ignorieren */ }
-    }
-  }
-  await Promise.all([worker(), worker(), worker()]);
-  for (const url of libs) {
-    try {
-      if (await cdn.match(url)) continue;
-      const r = await fetch(url, { mode: url.includes('fonts.googleapis') ? 'cors' : 'no-cors' });
-      await cdn.put(url, r);
-    } catch (err) { /* ignorieren */ }
-  }
-}
-
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== CACHE && k !== CDN_CACHE).map((k) => caches.delete(k)));
+    /* Nur eigene alte Fassungen löschen – die Caches der Handball-Apps gehören nicht hierher. */
+    await Promise.all(keys.filter((k) => /^buildspace-v\d+$/.test(k) && k !== CACHE).map((k) => caches.delete(k)));
     await self.clients.claim();
-    precachePosts().catch(() => {});
   })());
 });
+
+/* Bibliothek vom CDN: möglichst mit CORS, dann ist die Antwort prüfbar und passt
+   auch zu <script crossorigin>. */
+async function holeBibliothek(url) {
+  try {
+    const r = await fetch(url, { mode: 'cors', credentials: 'omit' });
+    if (r.ok) return r;
+  } catch (e) { /* unten ohne CORS versuchen */ }
+  return fetch(url, { mode: 'no-cors' });
+}
+
+/* Tool-Seiten und ihre CDN-Bibliotheken nacheinander vorab laden. Vorhandene
+   Seiten werden höchstens einmal am Tag auf Änderungen geprüft. */
+const MERKER = 'vorgeladen-am';
+let laedtVor = null;
+function vorladen() {
+  if (!laedtVor) laedtVor = precachePosts().catch(() => {}).then(() => { laedtVor = null; });
+  return laedtVor;
+}
+async function precachePosts() {
+  const cache = await caches.open(CACHE);
+  const cdn = await caches.open(CDN_CACHE);
+  const m = await cache.match(MERKER);
+  const pruefen = !m || Date.now() - Number(await m.text()) > 24 * 3600 * 1000;
+  const libs = new Set();
+  let fehler = 0;
+  for (const f of postFiles().filter((x) => !SHELL.includes(x))) {
+    try {
+      let res = await cache.match(schluessel(f));
+      const neu = !res;
+      if (neu || pruefen) res = await holen(f);
+      if ((neu || pruefen) && res && res.ok) {
+        const html = await res.text();
+        const re = /<(?:script|link)[^>]+(?:src|href)=["'](https:\/\/[^"']+)["']/gi;
+        let t;
+        while ((t = re.exec(html))) {
+          try { if (CDN_HOSTS.includes(new URL(t[1]).hostname)) libs.add(t[1]); } catch (e) {}
+        }
+      }
+    } catch (err) { if (++fehler > 5) return; /* kein Netz: später weiter */ }
+  }
+  for (const url of libs) {
+    try { if (!(await cdn.match(url))) await cdn.put(url, await holeBibliothek(url)); } catch (err) { /* ignorieren */ }
+  }
+  if (!fehler) await cache.put(MERKER, new Response(String(Date.now())));
+}
+self.addEventListener('message', (event) => {
+  if (event.data === 'vorladen') event.waitUntil(vorladen());
+});
+
+const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+const FEST = /\.(?:png|jpe?g|webp|gif|svg|ico|woff2?|ttf|mp3|m4a|ogg|wav)$/i;
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) {
-    // Feste CDN-Bibliotheken: Cache zuerst, im Hintergrund auffrischen.
+    // Bibliotheken haben eine feste Version: einmal laden, dann immer aus dem Cache.
     if (CDN_HOSTS.includes(url.hostname)) {
       event.respondWith((async () => {
         const cache = await caches.open(CDN_CACHE);
-        const hit = await cache.match(req);
-        const refresh = fetch(req).then((res) => { if (res && (res.ok || res.type === 'opaque')) cache.put(req, res.clone()); return res; }).catch(() => null);
-        if (hit) { refresh.catch(() => {}); return hit; }
-        const res = await refresh;
-        if (res) return res;
-        return Response.error();
+        const hit = await cache.match(req.url);
+        if (hit && hit.type !== 'opaque') return hit;
+        const netz = holeBibliothek(req.url).then(async (res) => {
+          if (res.ok || (res.type === 'opaque' && !hit)) await cache.put(req.url, res.clone());
+          return res;
+        });
+        if (hit && req.mode === 'no-cors') { event.waitUntil(netz.catch(() => {})); return hit; }
+        return netz;
       })());
     }
     return; // alles andere: direkt ins Netz
   }
 
-  // Videos (z. B. Orbi) laufen am Service Worker vorbei: Safari lädt sie
-  // in Teilstücken (Range-Anfragen), die sich nicht sinnvoll cachen lassen.
-  if (/\.mp4$/i.test(url.pathname)) return;
+  // Videos (z. B. Orbi) und Teilstücke (Range-Anfragen) laufen am Service Worker vorbei.
+  if (/\.mp4$/i.test(url.pathname) || req.headers.has('range')) return;
+  // Ausdrücklich frische Daten (z. B. Spielstände als JSON) nie aus dem Cache vorziehen.
+  const live = /\.json$/i.test(url.pathname) || req.cache === 'no-store' || req.cache === 'reload';
+  const key = schluessel(req.url);
 
   event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const da = await cache.match(key);
+    if (da && !live && Date.now() - (geprueft.get(key) || 0) < 10000) return da;   // gerade erst geprüft (Vorausladen beim Antippen)
+    const netz = holen(req.url, req.mode);
+    if (da && !live) {
+      event.waitUntil(netz.then(() => {}, () => {}));
+      if (FEST.test(url.pathname)) return da;
+      const erster = await Promise.race([netz.catch(() => da), warte(req.mode === 'navigate' ? 900 : 700).then(() => da)]);
+      return erster.status >= 500 ? da : erster;
+    }
     try {
-      // { cache: 'no-store' } zwingt den Browser, wirklich ins Netz zu gehen,
-      // statt eine evtl. noch "frische" (Cache-Control: max-age) Kopie aus
-      // seinem eigenen HTTP-Cache zurückzugeben — sonst konnte ein frisches
-      // Deployment bis zu 10 Minuten lang unbemerkt alte Dateien ausliefern,
-      // obwohl diese Strategie eigentlich "network-first" sein soll.
-      const net = await fetch(req, { cache: "no-store" });
-      const cache = await caches.open(CACHE);
-      cache.put(req, net.clone());
-      return net;
+      return await netz;
     } catch (err) {
-      const cached = await caches.match(req);
-      if (cached) return cached;
+      if (da) return da;
       if (req.mode === 'navigate') {
-        const shell = (await caches.match('index.html')) || (await caches.match('./'));
+        const shell = (await cache.match(schluessel('index.html'))) || (await cache.match(schluessel('./')));
         if (shell) return shell;
       }
       throw err;
