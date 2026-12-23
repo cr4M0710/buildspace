@@ -1819,4 +1819,16 @@ const posts = [
     titleEn: "Lesson Lens",
     excerptEn: "Lesson reflection, digital or on paper: 20 customisable feedback activities from learning traffic lights to a target board and exit tickets – live via QR code on students' devices, on the board, passed around on one iPad or without devices, with instructions and a timer. Plus cut-out reflection slips (1 to 12 per A4 page), posters, results with trends per class and a teacher's own lesson review."
    },
+   {
+    title: "Sprudelsturm",
+    excerpt: "3D-Teamshooter im Cartoon-Look: Als lebende Limoflasche Zapfstellen erobern, mit vier Klassen, Panzer, Buggy und Flugzeug, drei Karten und Computergegnern. Für iPhone, iPad und Computer.",
+    date: "2026-12-23",
+    category: "freizeit",
+    subcategory: null,
+    url: "sprudelsturm.html",
+    emoji: "🥤",
+    tags: ["spiel", "einzelarbeit"],
+    titleEn: "Soda Storm",
+    excerptEn: "Cartoon 3D team shooter: play as a living soda bottle and capture taps, with four classes, a tank, a buggy and a plane, three maps and computer opponents. For iPhone, iPad and computer."
+   },
 ];
