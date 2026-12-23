@@ -156,7 +156,13 @@ body.inmg #game>*{visibility:hidden;pointer-events:none}
 @keyframes zoom{from{transform:scale(1.9);opacity:0}}
 #mgmsg{position:absolute;left:10px;right:10px;top:max(54px,calc(env(safe-area-inset-top) + 48px));text-align:center;font-size:18px;pointer-events:none}
 #mgmsg span{background:var(--paper);border:var(--line);border-radius:12px;padding:4px 14px;display:inline-block;animation:pop .3s cubic-bezier(.2,1.7,.4,1)}
-#mgquit{position:absolute;left:50%;transform:translateX(-50%);top:max(98px,calc(env(safe-area-inset-top) + 92px));pointer-events:auto;min-height:40px;background:var(--paper)}
+#mgbar{position:absolute;left:0;right:0;top:max(98px,calc(env(safe-area-inset-top) + 92px));display:flex;gap:8px;justify-content:center;align-items:center;pointer-events:none}
+#mgbar button{pointer-events:auto;min-height:44px;background:var(--paper)}
+.uebtag{background:#8fd6d9 !important}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+.tgrid button{display:flex;align-items:center;gap:8px;text-align:left;padding:6px 9px;line-height:1.1;font-size:14px}
+.tgrid .i{width:32px;height:32px}
+.tgrid small{display:block;font-size:11.5px;font-weight:700;color:var(--dim)}
 #trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .ctl{position:absolute;left:0;right:0;bottom:0;height:0;pointer-events:none}
 .stick{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));width:146px;height:146px;border-radius:50%;background:rgba(255,246,227,.35);border:3px solid rgba(29,43,58,.75);pointer-events:auto;touch-action:none}
@@ -238,6 +244,7 @@ body.inmg #game>*{visibility:hidden;pointer-events:none}
       </div>
       <button id="btnRejoin" style="display:none"></button>
       <button id="btnSolo">Allein gegen Bots spielen</button>
+      <button id="btnTrain">Minispiele üben</button>
       <div id="homeErr" class="err" role="alert"></div>
       <p class="hint">2 bis 8 Spieler, jeder am eigenen Gerät. Die Geräte verbinden sich direkt miteinander (WebRTC).</p>
     </div>
@@ -267,6 +274,7 @@ body.inmg #game>*{visibility:hidden;pointer-events:none}
       <div class="wait" id="lobWait"></div>
       <button class="btn big" id="btnStart">Spiel starten</button>
     </div>
+    <button id="btnTrainL">Minispiele üben, bis es losgeht</button>
     <button id="btnLeaveLobby">Verlassen</button>
   </div>
 </section>
@@ -430,7 +438,7 @@ function destroyPeer(){clearTimeout(connTimer);const c=hostConn,pr=peer;hostConn
 function backHome(msg){
   leaving=true;destroyPeer();conns={};S=null;firstState=true;
   [pending,mgWait,mgReadyWait,mgNextWait].forEach(w=>{if(w)clearTimeout(w.to)});pending=mgWait=mgReadyWait=mgNextWait=null;clearInterval(mgSnapTimer);isHost=false;joined=false;sstore('pp_sess',null);
-  if(typeof closeMg==='function')closeMg();
+  TRAIN=null;if(typeof closeMg==='function')closeMg();
   
   hideConn();showScreen('home');setHomeBusy(false);$('homeErr').textContent=msg||'';leaving=false;
 }
@@ -557,7 +565,7 @@ function onClientData(d){
 function sendHost(m){if(isHost)hostHandle(me.pid,m);else if(hostConn&&hostConn.open){try{hostConn.send(m)}catch(e){}}}
 
 /* ---------- 5. SPIELZUSTAND & HOST-LOGIK ---------- */
-const pl=id=>S&&S.players.find(p=>p.id===id);
+const pl=id=>(S&&S.players.find(p=>p.id===id))||(TRAIN&&TRAIN.spar.find(p=>p.id===id));
 function addLog(t){S.log.unshift(t);if(S.log.length>5)S.log.length=5}
 function addPlayer(o){
   const used=new Set(S.players.map(p=>p.color));let c=o.color;
@@ -845,8 +853,8 @@ async function runMinigame(){
   S.phase='minigame';S.turn=null;S.dice=null;
   S.mg={uid,id:def.id,seed:Math.floor(Math.random()*1e9),mode,teams,stage:'intro',ready:{},res:null};
   addLog('Minispiel: '+def.name);broadcast();
-  /* 1) Anleitung + Testlauf – das Spiel startet erst, wenn alle auf „Starten“ geklickt haben */
-  await new Promise(res=>{mgReadyWait={res,to:setTimeout(()=>{mgReadyWait=null;res()},150000)};checkMgReady()});
+  /* 1) Anleitung + Üben (allein ohne Zeitlimit, sonst höchstens 5 Minuten) – das Spiel startet erst, wenn alle auf „Starten“ geklickt haben */
+  await new Promise(res=>{mgReadyWait={res,to:humansIn().length<2?0:setTimeout(()=>{mgReadyWait=null;res()},300000)};checkMgReady()});
   /* 2) Spielen */
   mgRes={};mgPos={};S.mg.bots={};S.players.forEach(p=>{if(p.bot){mgRes[p.id]=Math.max(0,Math.round(def.bot(Math.random)));if(!def.botStep)S.mg.bots[p.id]=mgRes[p.id]}});
   S.mg.stage='play';broadcast();
@@ -1617,6 +1625,7 @@ function updateBoardView(dt){
                 botPose(c,score,i,t)                                           → Bots als Mitläufer passend zu ihrem Ergebnis }
    Alle Spiele laufen lokal auf jedem Gerät. Andere Spieler erscheinen über Positionsdaten (~10 Hz, vom Host verteilt),
    Zusammenstöße löst jeder für die eigene Figur mit Impuls und Gegenimpuls. Die Physik rechnet in Schritten von max. 1/120 s. */
+let TRAIN=null;                       // freies Üben: {spar:[drei Gegner]}
 const INP={stx:0,sty:0,a:0,b:0,aP:0,bP:0,key:{l:0,r:0,u:0,d:0}};
 let RUN=null;
 const fitDist=(c,hw,hh)=>{const tv=Math.tan(c.cam.fov*Math.PI/360);return Math.max(hh/tv,hw/(tv*c.cam.aspect))*1.04};
@@ -1624,7 +1633,9 @@ const arena=(c,hw,hh)=>fitDist(c,hw,c.cam.aspect>1?hh*1.24:hh);   // im Querform
 /* Himmel: oben/Horizont, Nebelbereich, Zusatzangaben für den Look */
 function sky(scene,top,hor,near,far,look){scene.userData.sky=[top,hor];scene.userData.look=look||{};scene.background=new THREE.Color(hor);scene.fog=new THREE.Fog(hor,near||50,far||180)}
 const rr=(c,a,b)=>a+c.rng()*(b-a);
-const myIdx=()=>Math.max(0,S.players.findIndex(p=>p.id===me.pid));
+/* wer steht auf dem Feld? Beim freien Üben ich und drei Sparringspartner */
+const crew=()=>TRAIN?[me].concat(TRAIN.spar):S.players;
+const myIdx=()=>TRAIN?0:Math.max(0,S.players.findIndex(p=>p.id===me.pid));
 /* Laufen mit Anlauf und Bremsweg: Geschwindigkeit nähert sich mit begrenzter Beschleunigung dem Wunschtempo */
 function walk(s,ix,iz,dt,sp,acc){
   const dx=ix*sp-s.vx,dz=iz*sp-s.vz,d=Math.hypot(dx,dz),m=acc*dt;
@@ -1642,7 +1653,7 @@ const faceTo=(g,x,z,dt,k)=>{if(Math.hypot(x,z)>.15)g.rotation.y=lerpAngle(g.rota
 
 function newRun(m,def,practice){
   const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,600);
-  const c={def,m,practice,scene,cam,rng:mulberry32(m.seed),t:0,dur:practice?(def.practice||22):def.duration,
+  const c={def,m,practice,scene,cam,rng:mulberry32(m.seed),t:0,dur:def.duration,
     inp:{x:0,y:0,a:0,b:0,aP:0,bP:0,lP:0,rP:0,uP:0,dP:0},prev:{x:0,y:0},ghosts:{},cleanups:[],fin:false,live:false,count:practice?2:3,st:{},sendT:0,hudT:0,hudText:'',lastN:-1,
     bots:[],bt:0,shake:0,sx:0,sy:0,focus:new THREE.Vector3(),meD:null,h1:null,h0:null,hT:0};
   c.char=makeChar(me.av,COLORS[me.color]);
@@ -1655,11 +1666,11 @@ function newRun(m,def,practice){
   return c;
 }
 function startBots(c){
-  const def=c.def;if(!S)return;
-  const list=c.practice?S.players.filter(p=>p.id!==me.pid).slice(0,3):S.players.filter(p=>p.bot||!p.connected);
+  const def=c.def;if(!S&&!TRAIN)return;
+  const list=c.practice?(TRAIN?TRAIN.spar:S.players.filter(p=>p.id!==me.pid).slice(0,3)):S.players.filter(p=>p.bot||!p.connected);
   if(def.botPose){c.posed=list.filter(p=>p.bot||c.practice).map((p,i)=>({id:p.id,i,score:c.practice||!c.m.bots||c.m.bots[p.id]===undefined?def.bot(c.rng):c.m.bots[p.id]}));return}
   if(!def.botStep||!(c.practice||isHost))return;
-  c.bots=list.map((p,i)=>{const b={id:p.id,i,idx:S.players.indexOf(p),x:0,z:0,y:0,vx:0,vz:0,vy:0,fx:0,fz:1,ry:0,live:1,dead:0,sk:.5+Math.random()*.5,rt:0};def.botInit(c,b);return b});
+  c.bots=list.map((p,i)=>{const b={id:p.id,i,idx:crew().indexOf(p),x:0,z:0,y:0,vx:0,vz:0,vy:0,fx:0,fz:1,ry:0,live:1,dead:0,sk:.5+Math.random()*.5,rt:0};def.botInit(c,b);return b});
 }
 /* alle Mitspieler außer 'id' als Körper (für Bots und Stöße) */
 const c_ents=(c,id)=>{const L=[];if(id!==me.pid&&c.meD)L.push(c.meD);
@@ -2107,7 +2118,7 @@ const MG=[
   s.plat=new THREE.Group();s.disc=new THREE.Group();[[10,'#fff3dc'],[9.3,'#e8482f'],[6.6,'#fff3dc'],[6.1,'#2a8fd0'],[3.4,'#fff3dc'],[2.9,'#ffc531']].forEach(([r,k],i)=>s.disc.add(at(disc(r,1.2,k,56),0,i*.012,0)));bake(s.disc);s.plat.add(s.disc);
   s.plat.add(at(cone(1.6,9,'#6d5a5e',9),0,-6,0));sc.add(s.plat);
   const W=new THREE.Group();for(let i=0;i<16;i++){const a=i/16*6.28,k=cone(2+Math.random()*2,8+Math.random()*9,'#5b4350',6,{flatShading:true});at(k,Math.cos(a)*(34+Math.random()*10),-10,Math.sin(a)*(34+Math.random()*10));W.add(k)}bake(W);sc.add(W);
-  const n=Math.max(2,S.players.length),a=myIdx()/n*Math.PI*2;
+  const n=Math.max(2,crew().length),a=myIdx()/n*Math.PI*2;
   Object.assign(s,{x:Math.cos(a)*5.5,z:Math.sin(a)*5.5,y:0,vx:0,vz:0,vy:0,fx:-Math.cos(a),fz:-Math.sin(a),cd:0,fall:0,tFall:0,R:10,last:{},ko:{},kos:0,ax:0,az:0,wx:0,wz:0,lean:0});
   s.h=ballMesh(COLORS[me.color]);c.char.scale.setScalar(.62);c.char.position.set(0,1.98,0);c.char.userData.shadow.visible=false;s.h.add(c.char);sc.add(s.h);at(s.h,s.x,0,s.z);
  },
@@ -2150,7 +2161,7 @@ const MG=[
  state(c){const s=c.st;return{x:s.x,y:s.y,z:s.z,vx:s.vx,vz:s.vz,ry:Math.atan2(s.vx,s.vz),sp:Math.min(1,Math.hypot(s.vx,s.vz)/10),dead:s.fall?1:0}},
  mkGhost(c,p){const g=ballMesh(COLORS[p.color]),ch=makeChar(p.av,COLORS[p.color]);ch.scale.setScalar(.62);ch.position.y=1.98;ch.userData.shadow.visible=false;g.add(ch);g.userData.char=null;g.userData.chr=ch;return g},
  ghostFix(c,gh,d,dt){const u=gh.g.userData;roll(u.ball,d.vx||0,d.vz||0,dt,1);u.chr.rotation.y=lerpAngle(u.chr.rotation.y,d.ry||0,Math.min(1,dt*9));gh.g.rotation.y=0;gh.ph+=dt*(d.sp||0)*8;animChar(u.chr,gh.ph,Math.min(.9,d.sp||0));u.chr.userData.armL.rotation.z=-1.3;u.chr.userData.armR.rotation.z=1.3},
- botInit(c,b){const n=Math.max(2,S.players.length),a=b.idx/n*Math.PI*2;b.x=Math.cos(a)*5.5;b.z=Math.sin(a)*5.5;b.cd=1+Math.random();b.tF=0;b.kos=0;b.hit=null;b.hitT=-9},
+ botInit(c,b){const n=Math.max(2,crew().length),a=b.idx/n*Math.PI*2;b.x=Math.cos(a)*5.5;b.z=Math.sin(a)*5.5;b.cd=1+Math.random();b.tF=0;b.kos=0;b.hit=null;b.hitT=-9},
  botStep(c,b,dt){
   const s=c.st;
   if(b.dead){b.vy-=24*dt;b.y=Math.max(-30,b.y+b.vy*dt);b.x+=b.vx*dt*.8;b.z+=b.vz*dt*.8;return}
@@ -2688,7 +2699,7 @@ const MG=[
   const beam=(k,y)=>{const g=new THREE.Group();for(let i=0;i<8;i++){const b=cyl(.28,.28,1.12,i%2?'#fff3dc':k,14);b.rotation.z=Math.PI/2;g.add(at(b,1.2+i*1.1,y,0))}g.add(at(sph(.42,k),9.6,y,0));bake(g);sc.add(g);return g};
   s.B=[{m:beam('#e8482f',.42),y:.42,a0:2,dir:1,t0:0,w0:1.25,ac:.052},{m:beam('#2a8fd0',.42),y:.42,a0:0,dir:-1,t0:10,w0:.8,ac:.05}];s.B[1].m.visible=false;
   for(let i=0;i<7;i++){const g=cloudMesh(c.rng,1.4),a=i*.9;at(g,Math.cos(a)*44,-6+i%3*3,Math.sin(a)*44);sc.add(g)}
-  const n=Math.max(2,S.players.length),a=myIdx()/n*6.28+.6;Object.assign(s,{x:Math.cos(a)*5.6,z:Math.sin(a)*5.6,y:0,vx:0,vz:0,vy:0,ph:0,out:0,hit:0,n:0});sc.add(c.char);at(c.char,s.x,0,s.z);
+  const n=Math.max(2,crew().length),a=myIdx()/n*6.28+.6;Object.assign(s,{x:Math.cos(a)*5.6,z:Math.sin(a)*5.6,y:0,vx:0,vz:0,vy:0,ph:0,out:0,hit:0,n:0});sc.add(c.char);at(c.char,s.x,0,s.z);
  },
  beamAt(b,t){const q=Math.max(0,t-b.t0);return{a:b.a0+b.dir*(b.w0*q+b.ac*q*q/2),w:b.dir*(b.w0+b.ac*q),on:t>=b.t0}},
  cam(c,dt){const d=arena(c,10.4,9.4);waveUp(c.st.w,c.t);c.cam.position.lerp(new THREE.Vector3(0,d*.74,d*.68),1-Math.exp(-4*dt));c.cam.lookAt(0,0,.3);c.focus.set(0,0,0)},
@@ -2712,7 +2723,7 @@ const MG=[
  },
  view(c){if(c.fin)c.st.B.forEach(b=>{b.m.rotation.y=this.beamAt(b,c.bt||c.t).a;if(c.bt>b.t0)b.m.visible=true})},
  state(c){const s=c.st;return{x:s.x,y:s.y,z:s.z,vx:s.vx,vz:s.vz,ry:c.char.rotation.y,sp:Math.min(.8,Math.hypot(s.vx,s.vz)/9),dead:s.out}},
- botInit(c,b){const n=Math.max(2,S.players.length),a=b.idx/n*6.28+.6;b.x=Math.cos(a)*5.6;b.z=Math.sin(a)*5.6;b.tF=0;b.tr=3.2+Math.random()*3;b.seen={}},
+ botInit(c,b){const n=Math.max(2,crew().length),a=b.idx/n*6.28+.6;b.x=Math.cos(a)*5.6;b.z=Math.sin(a)*5.6;b.tF=0;b.tr=3.2+Math.random()*3;b.seen={}},
  botStep(c,b,dt){
   if(b.dead)return;const s=c.st,r=Math.hypot(b.x,b.z)||1,t=c.bt;let jump=false;
   s.B.forEach((q,i)=>{const o=this.beamAt(q,t);if(!o.on)return;let d=(-Math.atan2(b.z,b.x)-o.a)*Math.sign(o.w);d=((d%6.283)+6.283)%6.283;const tt=(d*r)/(Math.abs(o.w)*r);if(tt<.3&&!b.seen[i]){b.seen[i]=1;b['w'+i]=Math.random()<.9+.095*b.sk-Math.max(0,Math.abs(o.w)-1.6)*.075?.2+Math.random()*.08:-1}if(d>1&&tt>.35)b.seen[i]=0;if(b.seen[i]&&b['w'+i]>0&&tt<b['w'+i]+.05){jump=true}});
@@ -2892,14 +2903,15 @@ function homeScene(){homeView(store('pp_isl')||'jungle',[me].concat([1,2,3].map(
 let firstState=true,lastToastN=0,lastPromptId=0,lastActed=0,pummelMode='steal',qrFor=null,lastCoins=null,endTab='ceremony';
 function onState(){
   if(!S)return;
-  if(S.phase==='lobby'){firstState=false;showScreen('lobby');renderLobby();homeView(S.island,S.players)}
+  if(TRAIN&&S.phase!=='lobby')endTraining();                 // es geht los: Üben beenden
+  if(S.phase==='lobby'){firstState=false;renderLobby();if(!TRAIN){showScreen('lobby');homeView(S.island,S.players)}}
   else if(S.phase==='end'){showScreen('end');renderEnd();homeView(S.island,S.players.slice().sort((a,b)=>b.stars-a.stars||b.coins-a.coins).slice(0,3))}
   else{
     showScreen('game');
     if(renderer){ensureBoard();glOn(true)}
     renderGame();syncBoard();
   }
-  handleToast();handleTurnBanner();handleMg();coinSound();
+  handleToast();handleTurnBanner();if(!TRAIN)handleMg();coinSound();
   if(renderer&&(S.phase==='board'||S.phase==='minigame')&&!RUN&&view!==BV&&BV.update)setView(BV);
   if(renderer&&S.phase==='board')handleFx();
   firstState=false;
@@ -2995,7 +3007,7 @@ function act(kind,data){
   lastActed=S.prompt.id;sendHost({t:'act',kind,data});renderPanel();
 }
 
-/* --- Minispiel im Client: Anleitung · Testlauf · Spiel · Ergebnis --- */
+/* --- Minispiel im Client: Anleitung · Üben · Spiel · Ergebnis --- */
 let curMgUid=0,playUid=0,resUid=0,mgOpen=false,mgReadySent=false,practiceNote='';
 function mgModeText(m){
   if(!m.teams)return S.mode==='minis'?'Jeder gegen jeden. Platz 1 bekommt einen Stern.':'Jeder gegen jeden. Die ersten drei bekommen Münzen und ein Item.';
@@ -3008,8 +3020,8 @@ function showIntro(m){
   if(renderer)launchRun(m,def,true,true);
   const ov=$('mg');ov.classList.remove('live','res');ov.classList.add('on');
   ov.innerHTML='<div class="mgintro"><h2>'+def.name+'</h2><div class="card"><p>'+def.rules+'</p><div class="how">'+def.controls+'</div><div class="how">'+'<span>'+mgModeText(m)+'</span></div>'+
-   (practiceNote?'<div class="note">Dein Testlauf: '+esc(practiceNote)+'</div>':'')+
-   '<div class="btns"><button id="mgTest">Testlauf</button><button class="btn" id="mgReady">Bereit</button></div><div class="stat" id="mgStat"></div>'+
+   (practiceNote?'<div class="note">'+esc(practiceNote)+'</div>':'')+
+   '<div class="btns"><button class="btn teal" id="mgTest">'+(practiceNote?'Nochmal üben':'Erst üben')+'</button><button class="btn" id="mgReady">Bereit</button></div><div class="stat" id="mgStat"></div>'+
    '<button id="mgForce" style="display:none">Nicht länger warten</button></div></div>';
   $('mgTest').onclick=()=>{Snd.unlock();startPractice(m,def)};
   $('mgReady').onclick=()=>{Snd.unlock();mgReadySent=true;sendHost({t:'mgready'});if(S&&S.mg)updateIntro(S.mg)};
@@ -3020,20 +3032,21 @@ function updateIntro(m){
   const st=$('mgStat'),rb=$('mgReady');if(!st||!rb||!m||m.stage!=='intro')return;
   const hum=S.players.filter(p=>!p.bot&&p.connected),ready=hum.filter(p=>m.ready[p.id]);
   st.textContent=hum.length<2?'':ready.length+' von '+hum.length+' sind bereit'+(ready.length<hum.length&&mgReadySent?'. Es fehlen: '+hum.filter(p=>!m.ready[p.id]).map(p=>p.name).join(', '):'');
-  if(m.ready[me.pid]||mgReadySent){rb.disabled=true;rb.textContent='Gleich geht es los';$('mgTest').disabled=true}
+  if(m.ready[me.pid]||mgReadySent){rb.disabled=true;rb.textContent='Du bist bereit';if(hum.length<2)$('mgTest').disabled=true;else $('mgTest').textContent='Weiter üben'}
   $('mgForce').style.display=isHost&&hum.length>1&&ready.length&&ready.length<hum.length?'block':'none';
 }
 function setMgLive(def,practice){
   document.body.classList.add('inmg');
   const ov=$('mg');ov.classList.remove('res');ov.classList.add('on','live');
-  ov.innerHTML='<canvas id="trail"></canvas><div class="mghead"><span id="mgscore"></span><span id="mgtime"></span></div><div id="mgmsg"></div><div id="mgcd"></div><div class="ctl" id="ctl"></div>'+
-    (practice?'<button id="mgquit">Testlauf beenden</button>':'');
+  ov.innerHTML='<canvas id="trail"></canvas><div class="mghead"><span id="mgscore"></span>'+(practice?'<span class="uebtag">Übung</span>':'')+'<span id="mgtime"></span></div><div id="mgmsg"></div><div id="mgcd"></div><div class="ctl" id="ctl"></div>'+
+    (practice?'<div id="mgbar"><button id="mgagain">Neu starten</button><button id="mgquit">Fertig geübt</button></div>':'');
   buildControls(def);
-  if(practice)$('mgquit').onclick=()=>{if(RUN)finishRun(RUN)};
+  if(practice){$('mgquit').onclick=()=>{if(RUN)finishRun(RUN)};$('mgagain').onclick=()=>{if(RUN)startPractice(RUN.m,RUN.def)}}
 }
 function startPractice(m,def){
   if(!renderer)return;
-  setMgLive(def,true);launchRun(m,def,true);
+  /* eigener Zufallsaufbau, damit niemand z. B. das echte Labyrinth vorab kennt */
+  const q=Object.assign({},m,{seed:rnd(1e9)});abortRun();setMgLive(def,true);launchRun(q,def,true);
 }
 function startReal(m){
   const def=MG.find(d=>d.id===m.id);if(!def)return;
@@ -3043,13 +3056,36 @@ function startReal(m){
 function runDone(c,score){
   const def=c.def;
   if(c.practice){
-    practiceNote=def.fmt(score);
+    const live=c.t>.5,old=+store('pp_best_'+def.id)||0,top=live&&score>old;if(top)store('pp_best_'+def.id,String(score));
+    if(live)practiceNote='Übung: '+def.fmt(score)+(top?(old?' – neuer Bestwert!':''):old?' · Bestwert: '+def.fmt(old):'');
+    if(TRAIN){showTraining(def);return}
     if(S&&S.mg&&S.mg.stage==='intro'&&mgOpen)showIntro(S.mg);else abortRun();
     return;
   }
   sendHost({t:'mgres',uid:c.m.uid,score});
   const ctl=$('ctl');if(ctl)ctl.innerHTML='';
   setTimeout(()=>{if(RUN===c)c.msg('Dein Ergebnis: '+esc(def.fmt(score)))},900);
+}
+/* --- Freies Üben: von der Startseite oder aus der Lobby, ohne Raum und ohne Wertung --- */
+function openTraining(){
+  openModal('<h3>Minispiele üben</h3><p>Such dir ein Spiel aus. Hier zählt nichts, du kannst so oft üben, wie du willst.</p><div class="tgrid">'+MG.map(d=>{const b=+store('pp_best_'+d.id)||0;return'<button data-train="'+d.id+'">'+ic(d.icon)+'<span>'+d.name+(b?'<small>Bestwert: '+d.fmt(b)+'</small>':'')+'</span></button>'}).join('')+'</div><button id="mOk">Schließen</button>');
+  $('mOk').onclick=closeModal;
+  $('modalBox').querySelectorAll('[data-train]').forEach(b=>b.onclick=()=>{
+    Snd.unlock();closeModal();
+    if(!TRAIN){if(!me.pid)me.pid=genPid();TRAIN={spar:[1,2,3].map(i=>({id:'spar'+i,name:'Bot '+BOT_NAMES[i],av:AVATARS[(AVATARS.indexOf(me.av)+i*5)%16],color:(me.color+i*2)%8,bot:true,connected:true}))}}
+    practiceNote='';showTraining(MG.find(d=>d.id===b.dataset.train));
+  });
+}
+function showTraining(def){
+  const m={uid:-1,id:def.id,seed:rnd(1e9)};document.body.classList.add('inmg');SCREENS.forEach(s=>$(s).classList.remove('on'));
+  launchRun(m,def,true,true);const ov=$('mg');ov.classList.remove('live','res');ov.classList.add('on');
+  ov.innerHTML='<div class="mgintro"><h2>'+def.name+'</h2><div class="card"><p>'+def.rules+'</p><div class="how">'+def.controls+'</div>'+(practiceNote?'<div class="note">'+esc(practiceNote)+'</div>':'')+
+   '<div class="btns"><button id="trOther">Anderes Spiel</button><button class="btn" id="trGo">'+(practiceNote?'Nochmal üben':'Üben')+'</button></div><button id="trEnd">Üben beenden</button></div></div>';
+  $('trGo').onclick=()=>{Snd.unlock();startPractice(m,def)};$('trOther').onclick=openTraining;$('trEnd').onclick=endTraining;
+}
+function endTraining(){
+  if(!TRAIN)return;TRAIN=null;practiceNote='';closeModal();closeMg();
+  if(!S){showScreen('home');homeScene()}else if(S.phase==='lobby')onState();
 }
 function closeMg(){
   document.body.classList.remove('inmg');abortRun();const ov=$('mg');ov.classList.remove('on','live','res');ov.innerHTML='';mgOpen=false;
@@ -3227,6 +3263,7 @@ function boot(){
     setHomeBusy(true);$('homeErr').textContent='Raum wird erstellt …';createRoom();
   };
   $('btnSolo').onclick=()=>{Snd.unlock();$('homeErr').textContent='';if(!glOk||!readName())return;createSolo()};
+  $('btnTrain').onclick=$('btnTrainL').onclick=()=>{Snd.unlock();if(glOk)openTraining()};
   $('btnJoin').onclick=()=>{
     Snd.unlock();$('homeErr').textContent='';if(!readName())return;
     const code=$('joinCode').value.trim().toUpperCase();
