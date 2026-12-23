@@ -142,7 +142,7 @@ const posts = [
    },
    {
     title: "Nachtwache",
-    excerpt: "Koop-Survival-Spiel mit Kampagnen- und Koop-Modus, Waffen, Bossgegnern und Tarnung.",
+    excerpt: "Fünf Nächte allein auf einer Fernmeldestelle im Wald: Tore vernageln, Aggregat am Laufen halten, Meldung machen und bis zum Morgen durchhalten. Allein oder zu zweit.",
     date: "2026-09-18",
     category: "freizeit",
     subcategory: null,
@@ -150,7 +150,7 @@ const posts = [
     emoji: "🌙",
     tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Night Watch",
-    excerptEn: "Co-op survival game with campaign and co-op modes, weapons, boss fights and stealth."
+    excerptEn: "Five nights alone at a radio station in the woods: board up the gates, keep the generator running, report in and hold out until morning. Solo or for two."
    },
    {
     title: "Zahlen-Werkstatt",
