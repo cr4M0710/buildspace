@@ -149,6 +149,8 @@ const I18N = {
     },
     searchResults: (n, raw) => `${n} Treffer für „${raw}“`,
     searchEmpty: (raw) => `Keine Treffer für „${raw}“. Versuch es mit einem anderen Suchbegriff.`,
+    newestTitle: "Neu dabei",
+    showAllNew: "Alle neuen Tools",
     latestTitle: "Neueste Beiträge",
     latestSub: "Alle Beiträge der letzten 30 Tage, automatisch sortiert — unabhängig vom Ordner.",
     footer: "buildspace — gebaut mit HTML, CSS & JavaScript, gehostet auf GitHub Pages.",
@@ -244,6 +246,8 @@ const I18N = {
     },
     searchResults: (n, raw) => `${n} result${n === 1 ? "" : "s"} for “${raw}”`,
     searchEmpty: (raw) => `No results for “${raw}”. Try a different search term.`,
+    newestTitle: "Just added",
+    showAllNew: "All new tools",
     latestTitle: "Latest posts",
     latestSub: "All posts from the last 30 days, sorted automatically — across every folder.",
     footer: "buildspace — built with HTML, CSS & JavaScript, hosted on GitHub Pages.",
@@ -371,6 +375,31 @@ function highlightMatch(text, rawQuery) {
   return escaped.replace(re, (m) => `<mark>${m}</mark>`);
 }
 
+/* Vorschaubild einer Karte: dieselben Bilder wie im Newsletter. Die GitHub Action
+   „Newsletter – Vorschaubilder“ legt sie nach jedem Push an (Dateiname = slug() in
+   tools/newsletter/previews.mjs). Fehlt eins, bleibt das Emoji des Eintrags sichtbar. */
+function previewImage(p) {
+  const url = String(p.url || "").split(/[?#]/)[0];
+  if (!url || /^https?:/i.test(url) || p.gate) return "";
+  const slug = url.replace(/\/index\.html$|\.html$|\/$/g, "").replace(/[^a-zA-Z0-9-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase();
+  return `<img src="assets/newsletter/previews/${slug}.jpg" width="1200" height="750" alt="" loading="lazy" decoding="async">`;
+}
+document.addEventListener("error", (e) => {
+  if (e.target instanceof HTMLImageElement && e.target.closest(".post-thumb")) e.target.remove();
+}, true);
+
+/* Die zuletzt eingestellten Tools als Kartenreihe (Startseite, Bereichsseiten).
+   Classroom Management hat eine eigene Anmeldung und erscheint nur mit vollem Zugang. */
+function renderNewest(list, title, moreHref) {
+  if (document.documentElement.classList.contains("share-mode")) return "";
+  const full = !window.Protect || window.Protect.getAccess() === "full";
+  const newest = uniqueByUrl(list.filter((p) => isPostAllowed(p) && !p.folder && (full || p.subcategory !== "faecheruebergreifend")))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 6);
+  if (newest.length < 3) return "";
+  return `<div class="section-label-row section-label-row--gap"><h2 class="section-label">${title}</h2>${moreHref ? `<a class="more-link" href="${moreHref}">${t("showAllNew")}</a>` : ""}</div>${renderPostList(newest)}`;
+}
+
 function renderPostList(list, opts) {
   opts = opts || {};
   const hl = opts.headingLevel === 2 ? 2 : 3;
@@ -381,6 +410,8 @@ function renderPostList(list, opts) {
   // gewünschte (neuestes zuerst) — dort NICHT nach Datum neu sortieren.
   const sorted = opts.preserveOrder ? list : [...list].sort((a, b) => b.date.localeCompare(a.date));
   const newestDate = latestPostDate(posts);
+  // Das Fach steht nur auf der Karte, wenn die Liste mehrere Fächer mischt.
+  const mixed = new Set(sorted.map((p) => p.category + "/" + (p.subcategory || ""))).size > 1;
   return (
     '<ul class="post-list">' +
     sorted
@@ -407,11 +438,12 @@ function renderPostList(list, opts) {
         <div class="post-card${opts.featured ? " post-card--featured" : ""}">
           <a class="post-card-link" href="${href}"${linkAttrs} aria-label="${escapeHtml(p.title)}"></a>
           <button type="button" class="post-fav-btn${fav ? " is-active" : ""}" data-url="${escapeHtml(p0.url)}" aria-pressed="${fav}" aria-label="${escapeHtml(favLabel)}" title="${escapeHtml(favLabel)}">${fav ? STAR_GLYPH : STAR_OUTLINE_GLYPH}</button>
+          <span class="post-thumb" aria-hidden="true"><span class="post-thumb-emoji">${escapeHtml(p0.emoji || "")}</span>${previewImage(p0)}</span>
           <div class="post-card-body">
-            <span class="post-tag"><span class="icon-badge icon-badge--${p.category}">${MINI_ICONS[p.category] || ""}</span>${folderStructure[p.category] ? folderLabel(p.category) : p.category}${isNew ? `<span class="badge-new">${t("newBadge")}</span>` : ""}</span>
+            ${mixed ? `<span class="post-tag">${escapeHtml(p0.subcategory ? subfolderLabel(p0.subcategory) : folderStructure[p0.category] ? folderLabel(p0.category) : p0.category)}</span>` : ""}
             <h${hl}>${title}${externalBadge}</h${hl}>
             <p class="post-excerpt">${excerpt}</p>
-            <span class="post-meta">${formatDate(p.date)}</span>
+            <span class="post-meta">${isNew ? `<span class="badge-new">${t("newBadge")}</span>` : ""}${formatDate(p.date)}</span>
           </div>
         </div>
       </li>`;
@@ -611,6 +643,7 @@ function renderTopLevel() {
         )
         .join("")}
     </div>
+    ${renderNewest(posts, t("newestTitle"), cards[0].locked ? "" : "#/neueste")}
   `;
 }
 
@@ -632,7 +665,7 @@ function renderNeuesteUnlocked() {
   const recent = uniqueByUrl(posts.filter((p) => isWithinLast30Days(p.date)));
   content.innerHTML = `
     <h1 class="section-label">${t("latestTitle")}</h1>
-    <p style="color:var(--ink-soft); margin-top:-10px; margin-bottom: 28px;">${t("latestSub")}</p>
+    <p class="page-lead">${t("latestSub")}</p>
     ${renderPostList(recent, { headingLevel: 2 })}
   `;
 }
@@ -706,6 +739,7 @@ function renderFolderUnlocked(id) {
           )
           .join("")}
       </div>
+      ${renderNewest(posts.filter((p) => p.category === id), t("newestTitle"), "")}
     `
       : `
       <h1 class="section-label">${folderLabel(id)}</h1>
@@ -784,7 +818,7 @@ function renderSubfolderContent(id, subId, cmAuthInfo, matId) {
         </a>`).join("")}</div>`
     : "";
   content.innerHTML = `
-    <h1 class="section-label">${folderLabel(id)} — ${matId ? label + " — " + matLabel : label}</h1>
+    <h1 class="section-label">${matId ? matLabel : label}</h1>
     ${cmAuthInfo ? '<div id="cm-account-bar" class="cm-account-bar"></div>' : ""}
     ${cmAuthInfo && cmAuthInfo.isAdmin ? '<div id="cm-admin-panel" class="cm-admin-panel"></div>' : ""}
     ${matCards ? matCards + (list.length ? '<div class="folder-list-gap"></div>' : "") : ""}
@@ -1333,6 +1367,12 @@ function initHero() {
   const sloganEl = document.getElementById("hero-slogan");
   if (sloganEl) sloganEl.textContent = t("heroSlogan");
 
+  const heroSearch = document.getElementById("hero-search");
+  if (heroSearch) {
+    heroSearch.querySelector("span").textContent = t("searchPlaceholder");
+    heroSearch.onclick = openSearch;
+  }
+
   const footerEl = document.getElementById("site-footer-text");
   if (footerEl) footerEl.textContent = t("footer");
 
@@ -1724,9 +1764,13 @@ function closeSearch(returnFocus) {
   if (panel) panel.setAttribute("aria-hidden", "true");
   if (fab) {
     fab.setAttribute("aria-expanded", "false");
-    if (returnFocus) fab.focus({ preventScroll: true });
   }
   renderRail();
+  if (returnFocus) {
+    const railBtn = document.querySelector(".rail [data-rail='search']");
+    const back = fab && fab.offsetParent !== null ? fab : railBtn;
+    if (back) back.focus({ preventScroll: true });
+  }
 }
 
 function currentSegments() {

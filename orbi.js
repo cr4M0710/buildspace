@@ -1,343 +1,272 @@
-/* Orbi – der Lernbegleiter von buildspace (Marc Stroh)
-   Ein Liquid-Glass-Maskottchen, das vom rechten Bildschirmrand hereinschaut,
-   winkt, blinzelt und lächelt und auf Antippen einen Lerntipp gibt.
-   "Orbi kennenlernen" spielt die sieben Ganzkörper-Clips nacheinander ab.
-
-   - Videos: assets/orbi/ (H.264 auf schwarzem Grund; im Nachtmodus per
-     mix-blend-mode: screen freigestellt – funktioniert auch in Safari/iPad)
-   - Ein- und ausschalten: Menü → Einstellungen → "Orbi" (localStorage
-     "buildspace_orbi" = "on" | "off"). Bei "Bewegung reduzieren" ist Orbi
-     standardmäßig aus, lässt sich aber bewusst einschalten.
-   - In Freigabe- und Einbettungsansicht (share-mode/embed-mode) bleibt
-     Orbi weg. */
+/* Orbi – das Maskottchen von buildspace (Marc Stroh)
+   Die Figur selbst zeichnet orbi-figur.js live in 3D. Dieses Skript sagt ihr,
+   wo sie steht und was sie tut:
+   - Orte: Willkommensfenster (protect.js) → Hero vor dem Planeten → Ecke unten
+     rechts, sobald der Hero aus dem Bild ist → Oberkante des Tool-Finders.
+     Es gibt nur EINE Zeichenfläche, sie zieht jeweils um.
+   - Verhalten: schaut dem Zeiger nach, blinzelt, winkt zur Begrüßung, hüpft bei
+     einem neuen Favoriten.
+   - Antippen öffnet den Tool-Finder: Jahrgang, Fach und Art wählen, Orbi zeigt
+     drei passende Schul-Tools aus posts-data.js.
+   - An/aus: Menü → Einstellungen → „Orbi“ (localStorage "buildspace_orbi").
+   - Bei „Bewegung reduzieren“ steht Orbi still. In Freigabe- und Einbettungs-
+     ansicht bleibt er weg. Ohne WebGL erscheint assets/orbi/orbi.webp. */
 (function () {
   "use strict";
-
-  var KEY = "buildspace_orbi";
-  var BASE = "assets/orbi/";
+  var KEY = "buildspace_orbi", WAHL_KEY = "buildspace_orbi_wahl";
   var doc = document.documentElement;
-  var reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var weniger = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
   var TEXT = {
-    de: {
-      on: "An", off: "Aus",
-      hit: "Orbi, dein Lernbegleiter. Antippen für einen Tipp.",
-      close: "Tipp schließen", meet: "Orbi kennenlernen", hide: "Ausblenden",
-      hello: "Hallo, ich bin Orbi! Tipp mich an, wenn du einen Tipp brauchst.",
-      bye: "Bis bald! Im Menü unter „Orbi“ holst du mich zurück.",
-      title: "Das ist Orbi", next: "Weiter", done: "Los geht's", clip: "Clip",
-      tips: {
-        home: ["Tippe auf einen Ordner, um loszulegen.",
-               "Mit der Lupe oben findest du jedes Spiel und Tool.",
-               "Im Menü kannst du zwischen Nacht und Hell wechseln."],
-        schule: ["Bei vielen Fächern helfen dir Filter, zum Beispiel für deinen Jahrgang.",
-                 "Fang ruhig mit einer leichten Aufgabe an und steigere dich dann."],
-        handball: ["Auch beim Handball gilt: Übung macht den Meister!"],
-        freizeit: ["Hier findest du Spiele und Projekte für die Freizeit."],
-        any: ["Fehler sind okay. Aus jedem Versuch lernst du etwas.",
-              "Lies die Aufgabe zweimal, bevor du loslegst.",
-              "Erklär die Aufgabe jemandem. So verstehst du sie selbst noch besser.",
-              "Kurze Pause? Einmal tief durchatmen hilft dem Kopf.",
-              "Kleine Schritte bringen dich auch ans Ziel."]
-      },
-      story: ["Hallo! Ich bin Orbi, dein Lernbegleiter auf buildspace.",
-              "Ich schaue mich gern um und entdecke mit dir neue Spiele und Tools.",
-              "Wenn du nicht weiterkommst: Tipp mich an, dann bekommst du einen Tipp.",
-              "Jede gelöste Aufgabe ist ein kleiner Sprung nach vorn!",
-              "Und wenn mal etwas danebengeht? Kurz landen, durchatmen, weiter geht's.",
-              "Ich bin aus Glas und Licht, genau wie buildspace.",
-              "Bereit? Dann los! Im Menü kannst du mich jederzeit ausschalten."]
-    },
-    en: {
-      on: "On", off: "Off",
-      hit: "Orbi, your learning buddy. Tap for a tip.",
-      close: "Close tip", meet: "Meet Orbi", hide: "Hide",
-      hello: "Hi, I'm Orbi! Tap me whenever you need a tip.",
-      bye: "See you! Turn me back on under “Orbi” in the menu.",
-      title: "Meet Orbi", next: "Next", done: "Let's go", clip: "Clip",
-      tips: {
-        home: ["Tap a folder to get started.",
-               "Use the magnifier at the top to find any game or tool.",
-               "In the menu you can switch between night and light mode."],
-        schule: ["Many subjects have filters, for example for your year group.",
-                 "Start with an easy task and work your way up."],
-        handball: ["Handball or maths: practice makes perfect!"],
-        freizeit: ["Here you'll find games and projects for your free time."],
-        any: ["Mistakes are okay. Every try teaches you something.",
-              "Read the task twice before you start.",
-              "Explain the task to someone else. You'll understand it even better.",
-              "Need a break? One deep breath helps your brain.",
-              "Small steps get you there too."]
-      },
-      story: ["Hi! I'm Orbi, your learning buddy on buildspace.",
-              "I like to look around and discover new games and tools with you.",
-              "Stuck? Tap me and I'll give you a tip.",
-              "Every solved task is a little jump forward!",
-              "And if something goes wrong? Land, breathe, keep going.",
-              "I'm made of glass and light, just like buildspace.",
-              "Ready? Let's go! You can switch me off in the menu any time."]
-    }
+    de: { on: "An", off: "Aus", ruf: "Orbi fragen", hit: "Orbi fragen: passendes Tool finden", titel: "Was suchst du?",
+      jg: "Jahrgang", fach: "Fach", art: "Art", spiel: "Spiel", tool: "Tool", andere: "Andere zeigen", aus: "Orbi ausblenden", zu: "Schließen",
+      leer: "Dazu gibt es noch nichts. Wähle etwas ab, dann finde ich mehr." },
+    en: { on: "On", off: "Off", ruf: "Ask Orbi", hit: "Ask Orbi: find a matching tool", titel: "What are you looking for?",
+      jg: "Year", fach: "Subject", art: "Type", spiel: "Game", tool: "Tool", andere: "Show others", aus: "Hide Orbi", zu: "Close",
+      leer: "Nothing here yet. Remove a choice and I'll find more." }
   };
-  var STORY_CLIPS = ["1-ruhig", "2-blinzeln", "3-winken", "4-huepfen", "5-landen", "6-glow", "7-abschluss"];
-  var ACTIONS = ["winken", "blinzeln", "laecheln"];
-
   function T() { return /^en/i.test(doc.lang || "") ? TEXT.en : TEXT.de; }
-  function stored() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-  function store(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
-  function isOn() { var s = stored(); if (s === "on") return true; if (s === "off") return false; return !reduce; }
-  function suppressed() { return doc.classList.contains("share-mode") || doc.classList.contains("embed-mode"); }
-  function el(tag, cls, attrs) {
-    var n = document.createElement(tag);
-    if (cls) n.className = cls;
-    if (attrs) for (var k in attrs) n.setAttribute(k, attrs[k]);
-    return n;
-  }
-  function mkVideo() {
-    var v = el("video", "", { muted: "", playsinline: "", "webkit-playsinline": "", preload: "auto", "aria-hidden": "true", disablepictureinpicture: "" });
-    v.muted = true; v.playsInline = true;
-    return v;
+  function lesen(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function merken(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function istAn() { return lesen(KEY) !== "off"; }
+  function gesperrt() { return doc.classList.contains("share-mode") || doc.classList.contains("embed-mode"); }
+  function still() { return weniger.matches || doc.classList.contains("calm"); }
+  function el(tag, cls, attrs) { var n = document.createElement(tag); if (cls) n.className = cls; for (var k in attrs || {}) n.setAttribute(k, attrs[k]); return n; }
+
+  /* ---------- Figur ---------- */
+  var flaeche = el("canvas", "orbi-figur", { "aria-hidden": "true" });
+  var figur = window.OrbiFigur ? window.OrbiFigur.erstellen(flaeche) : null;
+  if (!figur) flaeche = el("img", "orbi-figur", { src: "assets/orbi/orbi.webp", alt: "" });
+
+  var hero = document.getElementById("orbi-hero");
+  var ecke = el("button", "orbi-ecke", { type: "button", "aria-haspopup": "dialog" });
+  ecke.hidden = true;
+  var ort = "", heroSichtbar = true, finderOffen = false, begruesst = false;
+
+  function fenster() {
+    var alle = document.querySelectorAll("#protect-overlay .protect-icon");
+    return alle.length ? alle[alle.length - 1] : null;
   }
 
-  /* ---------- Aufbau ---------- */
-  var root = el("div", "orbi", { id: "orbi" });
-  root.hidden = true;
-  var bubble = el("div", "orbi-bubble glass", { role: "status", "aria-live": "polite" });
-  var bText = el("p", "orbi-text");
-  var bActions = el("div", "orbi-actions");
-  var bMeet = el("button", "orbi-pill", { type: "button" });
-  var bHide = el("button", "orbi-pill orbi-pill-soft", { type: "button" });
-  var bClose = el("button", "orbi-x", { type: "button" });
-  bClose.innerHTML = "&times;";
-  bActions.appendChild(bMeet); bActions.appendChild(bHide);
-  bubble.appendChild(bClose); bubble.appendChild(bText); bubble.appendChild(bActions);
-  var stage = el("div", "orbi-stage");
-  var vA = mkVideo(), vB = mkVideo();
-  stage.appendChild(vA); stage.appendChild(vB);
-  var hit = el("button", "orbi-hit", { type: "button" });
-  stage.hidden = true;
-  root.appendChild(bubble); root.appendChild(hit);
-  function shown(b) { root.hidden = !b; stage.hidden = !b; }
-
-  var modal = el("div", "orbi-modal", { role: "dialog", "aria-modal": "true", "aria-labelledby": "orbi-modal-title" });
-  modal.hidden = true;
-  modal.innerHTML =
-    '<div class="orbi-modal-card glass">' +
-      '<button type="button" class="orbi-x orbi-modal-x">&times;</button>' +
-      '<h2 id="orbi-modal-title"></h2>' +
-      '<div class="orbi-screen"><video muted playsinline webkit-playsinline preload="auto" aria-hidden="true"></video></div>' +
-      '<p class="orbi-caption" aria-live="polite"></p>' +
-      '<div class="orbi-dots"></div>' +
-      '<div class="orbi-modal-actions"><button type="button" class="orbi-pill orbi-next"></button></div>' +
-    '</div>';
-  var mVideo = modal.querySelector("video");
-  mVideo.muted = true; mVideo.playsInline = true;
-  var mCaption = modal.querySelector(".orbi-caption");
-  var mDots = modal.querySelector(".orbi-dots");
-  var mNext = modal.querySelector(".orbi-next");
-  var mClose = modal.querySelector(".orbi-modal-x");
-  STORY_CLIPS.forEach(function (c, i) {
-    var d = el("button", "orbi-dot", { type: "button" });
-    d.addEventListener("click", function () { storyGo(i); });
-    mDots.appendChild(d);
-  });
-
-  /* ---------- Video-Steuerung (zwei Ebenen, damit es beim Wechsel nicht flackert) ---------- */
-  var cur = vA, nxt = vB, token = 0, state = "out", busy = false, lastAction = "";
-  function staticFallback() { stage.classList.add("orbi-static"); }
-  function play(name, loop) {
-    var my = ++token;
-    var v = nxt;
-    var src = BASE + "orbi-peek-" + name + ".mp4";
-    v.loop = !!loop;
-    if (v.getAttribute("src") !== src) { v.setAttribute("src", src); try { v.load(); } catch (e) {} }
-    else { try { v.currentTime = 0; } catch (e) {} }
-    return new Promise(function (resolve) {
-      function show() {
-        if (my !== token) { resolve(null); return; }
-        v.classList.add("on");
-        cur.classList.remove("on");
-        var old = cur;
-        cur = v; nxt = old;
-        setTimeout(function () { if (old !== cur) old.pause(); }, 80);
-        resolve(v);
-      }
-      var p;
-      try { p = v.play(); } catch (e) { p = null; }
-      if (p && typeof p.then === "function") {
-        p.then(function () {
-          if (v.readyState >= 2) show(); else v.addEventListener("playing", show, { once: true });
-        }, function () { staticFallback(); resolve(null); });
-      } else { show(); }
-    });
-  }
-  function afterEnd(v, cb) {
-    if (!v) { cb(); return; }
-    v.addEventListener("ended", function h() { v.removeEventListener("ended", h); cb(); });
-  }
-  function idle() { if (state === "in") play("idle", true); }
-
-  function enter(greet) {
-    if (state !== "out" || suppressed()) return;
-    state = "entering";
-    stage.classList.remove("orbi-static");
-    shown(true);
-    play("rein").then(function (v) {
-      afterEnd(v, function () {
-        if (state !== "entering") return;
-        state = "in"; busy = true;
-        play("winken").then(function (v2) {
-          if (greet) say(T().hello);
-          afterEnd(v2, function () { busy = false; idle(); });
-        });
-      });
-    });
-  }
-  function leave() {
-    if (state === "out" || state === "leaving") return;
-    state = "leaving";
-    hideBubble();
-    play("raus").then(function (v) {
-      afterEnd(v, function () {
-        if (state !== "leaving") return;
-        state = "out";
-        shown(false);
-        vA.pause(); vB.pause();
-      });
-    });
-  }
-  function action() {
-    if (state !== "in" || busy) return;
-    var pool = ACTIONS.filter(function (a) { return a !== lastAction; });
-    var a = pool[Math.floor(Math.random() * pool.length)];
-    lastAction = a; busy = true;
-    play(a).then(function (v) { afterEnd(v, function () { busy = false; idle(); }); });
-  }
-
-  /* ---------- Sprechblase ---------- */
-  var tipIdx = {}, bubbleTimer = 0;
-  function area() {
-    var m = /^#\/(schule|handball|freizeit)/.exec(location.hash || "");
-    return m ? m[1] : "home";
-  }
-  function nextTip() {
-    var t = T().tips, a = area();
-    var list = t[a].concat(t.any);
-    var i = tipIdx[a] || 0;
-    tipIdx[a] = (i + 1) % list.length;
-    return list[i];
-  }
-  function say(text) {
-    var tx = T();
-    bText.textContent = text;
-    bMeet.textContent = tx.meet;
-    bHide.textContent = tx.hide;
-    bClose.setAttribute("aria-label", tx.close);
-    root.classList.add("orbi-talking");
-    clearTimeout(bubbleTimer);
-    bubbleTimer = setTimeout(function () {
-      if (!bubble.contains(document.activeElement)) hideBubble();
-    }, 9000);
-  }
-  function hideBubble() { clearTimeout(bubbleTimer); root.classList.remove("orbi-talking"); }
-
-  hit.addEventListener("click", function () {
-    if (state !== "in") return;
-    say(nextTip());
-    action();
-  });
-  bClose.addEventListener("click", hideBubble);
-  bMeet.addEventListener("click", function () { hideBubble(); openStory(); });
-  bHide.addEventListener("click", function () {
-    say(T().bye);
-    setTimeout(function () { setOn(false); }, 2600);
-  });
-
-  /* ---------- "Orbi kennenlernen": die sieben Ganzkörper-Clips ---------- */
-  var storyI = 0, lastFocus = null;
-  function storyGo(i) {
-    storyI = i;
-    var tx = T();
-    mVideo.setAttribute("src", BASE + "orbi-" + STORY_CLIPS[i] + ".mp4");
-    try { mVideo.load(); } catch (e) {}
-    var p; try { p = mVideo.play(); } catch (e) { p = null; }
-    if (p && p.catch) p.catch(function () {});
-    mCaption.textContent = tx.story[i];
-    Array.prototype.forEach.call(mDots.children, function (d, k) {
-      d.setAttribute("aria-label", tx.clip + " " + (k + 1));
-      d.setAttribute("aria-current", k === i ? "true" : "false");
-    });
-    mNext.textContent = i === STORY_CLIPS.length - 1 ? tx.done : tx.next;
-  }
-  function openStory() {
-    var tx = T();
-    lastFocus = document.activeElement;
-    modal.querySelector("h2").textContent = tx.title;
-    mClose.setAttribute("aria-label", tx.close);
-    modal.hidden = false;
-    cur.pause();
-    storyGo(0);
-    mClose.focus();
-  }
-  function closeStory() {
-    if (modal.hidden) return;
-    modal.hidden = true;
-    mVideo.pause();
-    if (state === "in" && !document.hidden) { var p = cur.play(); if (p && p.catch) p.catch(function () {}); }
-    if (lastFocus && lastFocus.focus) lastFocus.focus();
-  }
-  mVideo.addEventListener("ended", function () { if (storyI < STORY_CLIPS.length - 1) storyGo(storyI + 1); });
-  mNext.addEventListener("click", function () { if (storyI < STORY_CLIPS.length - 1) storyGo(storyI + 1); else closeStory(); });
-  mClose.addEventListener("click", closeStory);
-  modal.addEventListener("click", function (e) { if (e.target === modal) closeStory(); });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { if (!modal.hidden) closeStory(); else hideBubble(); }
-    if (e.key === "Tab" && !modal.hidden) {
-      var f = modal.querySelectorAll("button");
-      var first = f[0], last = f[f.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  /* Entscheidet, wo Orbi gerade hingehört, und zieht ihn bei Bedarf um. */
+  function platzieren() {
+    var an = istAn() && !gesperrt(), home = doc.classList.contains("is-home");
+    var tor = fenster(), neu = "", ziel = null;
+    if (hero) hero.hidden = !(an && home);
+    if (an && tor) { neu = "tor"; ziel = tor; }
+    else if (an && finderOffen) { neu = "finder"; ziel = buehne; }
+    else if (an && home && heroSichtbar && hero) { neu = "hero"; ziel = hero; }
+    else if (an) { neu = "ecke"; ziel = ecke; }
+    ecke.hidden = neu !== "ecke";
+    if (!ziel) { ort = ""; if (figur) figur.stop(); flaeche.remove(); return; }
+    if (flaeche.parentNode !== ziel) {
+      if (neu === "tor") tor.classList.add("hat-orbi");
+      ziel.insertBefore(flaeche, ziel.firstChild);
     }
+    var wechsel = ort !== neu;
+    ort = neu;
+    if (hero && !hero.hidden) heroLage();
+    if (!figur) return;
+    figur.modus({ hell: doc.getAttribute("data-theme") === "light" && (neu === "ecke" || neu === "finder"), boden: neu === "hero" });
+    laufen();
+    if (wechsel && !still()) {
+      if (neu === "tor" || (neu === "hero" && !begruesst)) { begruesst = neu === "hero"; setTimeout(function () { if (ort === neu) figur.geste("winken"); }, 500); }
+      else if (neu === "finder") figur.geste("nicken");
+    }
+  }
+
+  /* Lage im Hero: mittig vor dem Planeten, Füße knapp vor dem Horizont.
+     Rechnet nach, wie style.css das Bild (1672 × 941) in .hero::before legt. */
+  function heroLage() {
+    var h = hero.parentNode, W = h.clientWidth, H = h.clientHeight;
+    if (!W || !H) return;
+    var bildW, links, oben;
+    if (W <= 760) { bildW = 400 * 1672 / 941; links = (W - bildW) * 0.77; oben = H - 400; }
+    else { bildW = Math.max(W, H * 1672 / 941); links = W - bildW; oben = H * 0.11; }
+    var bildH = bildW * 941 / 1672;
+    var hoehe = W <= 760 ? 218 : Math.max(250, Math.min(470, bildH * 0.52));
+    var x = links + bildW * 0.76, y = oben + bildH * (W <= 760 ? 0.68 : 0.665);
+    var text = document.getElementById("hero-search");
+    if (W > 760 && text) {
+      var r = text.getBoundingClientRect(), hr = h.getBoundingClientRect();
+      x = Math.max(x, r.right - hr.left + hoehe * 0.33);
+    }
+    x = Math.min(x, W - hoehe * 0.34);
+    y = Math.min(y, H - hoehe * 0.187 - 6);
+    hero.style.setProperty("--ox", Math.round(x) + "px");
+    hero.style.setProperty("--oy", Math.round(y) + "px");
+    hero.style.setProperty("--oh", Math.round(hoehe) + "px");
+  }
+
+  /* ---------- Laufen und Ruhen: Nach einer Minute ohne Eingabe steht das Bild (spart Akku) ---------- */
+  var ruheTimer = 0;
+  function laufen() {
+    if (!figur || !ort) return;
+    if (still()) { figur.stop(); figur.blick(0, 0); requestAnimationFrame(function () { figur.bild({ zeit: 1, geste: null, froh: 0, blick: [0, 0] }); }); return; }
+    if (document.hidden) { figur.stop(); return; }
+    figur.start();
+    clearTimeout(ruheTimer);
+    ruheTimer = setTimeout(function () { figur.stop(); }, 60000);
+  }
+
+  var letzterBlick = 0;
+  function schauen(x, y) {
+    if (!figur || !ort || still()) return;
+    var r = flaeche.getBoundingClientRect();
+    figur.blick((x - r.left - r.width / 2) / (window.innerWidth * 0.32), -(y - r.top - r.height * 0.35) / (window.innerHeight * 0.36));
+    letzterBlick = Date.now();
+  }
+  document.addEventListener("pointermove", function (e) { schauen(e.clientX, e.clientY); laufen(); }, { passive: true });
+  document.addEventListener("pointerdown", function (e) { schauen(e.clientX, e.clientY); laufen(); }, { passive: true });
+  /* Ohne Zeiger (iPad, iPhone) sieht sich Orbi ab und zu selbst um. */
+  setInterval(function () {
+    if (!figur || !ort || still() || document.hidden || Date.now() - letzterBlick < 3500) return;
+    if (Math.random() < 0.55) figur.blick(0, 0); else figur.blick(Math.random() * 1.6 - 0.8, Math.random() * 0.8 - 0.3);
+  }, 2600);
+
+  var seiteTimer = 0, letztesY = 0;
+  window.addEventListener("scroll", function () {
+    laufen();
+    var y = window.scrollY;
+    if (Math.abs(y - letztesY) < 4) return;
+    letztesY = y;
+    ecke.classList.add("zur-seite");
+    clearTimeout(seiteTimer);
+    seiteTimer = setTimeout(function () { ecke.classList.remove("zur-seite"); }, 700);
+  }, { passive: true });
+
+  /* Neuer Favorit: Orbi freut sich mit. */
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".post-fav-btn");
+    if (b && figur && !still() && b.getAttribute("aria-pressed") === "false") figur.geste("huepfen");
+  }, true);
+
+  /* ---------- Tool-Finder ---------- */
+  var FAECHER = ["mathematik", "arbeitslehre", "gesellschaftslehre", "weiterefaecher"];
+  var grund = el("div", "orbi-finder-grund"); grund.hidden = true;
+  var finder = el("section", "orbi-finder", { role: "dialog", "aria-modal": "true", "aria-labelledby": "orbi-titel", tabindex: "-1" }); finder.hidden = true;
+  var buehne = el("div", "orbi-buehne", { "aria-hidden": "true" });
+  var innen = el("div", "orbi-innen");
+  finder.appendChild(buehne); finder.appendChild(innen);
+  var wahl = { jg: "", fach: "", art: "" }, versatz = 0, reihe = [], rueck = null;
+
+  function treffer() {
+    var gesehen = {};
+    return posts.filter(function (p) {
+      if (p.category !== "schule" || p.folder || p.gate || p.subcategory === "faecheruebergreifend" || !isPostAllowed(p) || gesehen[p.url]) return false;
+      gesehen[p.url] = 1;
+      var tags = p.tags || [];
+      return (!wahl.jg || tags.indexOf(wahl.jg) >= 0) && (!wahl.fach || p.subcategory === wahl.fach) && (!wahl.art || tags.indexOf(wahl.art) >= 0);
+    });
+  }
+  function mischen() {
+    reihe = treffer(); versatz = 0;
+    for (var i = reihe.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = reihe[i]; reihe[i] = reihe[j]; reihe[j] = t; }
+  }
+  function gruppe(id, titel, werte) {
+    return '<fieldset class="orbi-gruppe"><legend>' + titel + '</legend><div class="orbi-wahl">' + werte.map(function (w) {
+      return '<button type="button" data-gruppe="' + id + '" data-wert="' + w[0] + '" aria-pressed="' + (wahl[id] === w[0]) + '">' + escapeHtml(w[1]) + "</button>";
+    }).join("") + "</div></fieldset>";
+  }
+  function liste() {
+    var tx = T(), zeigen = [];
+    for (var i = 0; i < Math.min(3, reihe.length); i++) zeigen.push(reihe[(versatz + i) % reihe.length]);
+    var html = zeigen.length
+      ? '<ul class="orbi-treffer">' + zeigen.map(function (p0) {
+          var p = localizePost(p0), extern = /^https?:/i.test(p.url);
+          return '<li><a href="' + escapeHtml(p.url) + '"' + (extern ? ' target="_blank" rel="noopener noreferrer"' : "") + '><span class="post-thumb" aria-hidden="true"><span class="post-thumb-emoji">' + escapeHtml(p0.emoji || "") + "</span>" + previewImage(p0) +
+            "</span><span><b>" + escapeHtml(p.title) + "</b><small>" + escapeHtml(p.excerpt) + "</small></span></a></li>";
+        }).join("") + "</ul>"
+      : '<p class="orbi-leer">' + tx.leer + "</p>";
+    innen.querySelector(".orbi-ergebnis").innerHTML = html;
+    innen.querySelector(".orbi-andere").hidden = reihe.length <= 3;
+  }
+  function malen() {
+    var tx = T();
+    innen.innerHTML = '<div class="orbi-kopf"><h2 id="orbi-titel">' + tx.titel + '</h2><button type="button" class="icon-btn orbi-zu" aria-label="' + tx.zu + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>' +
+      gruppe("jg", tx.jg, ["5", "6", "7", "8", "9", "10"].map(function (n) { return ["jg" + n, n]; })) +
+      gruppe("fach", tx.fach, FAECHER.map(function (f) { return [f, subfolderLabel(f)]; })) +
+      gruppe("art", tx.art, [["spiel", tx.spiel], ["tool", tx.tool]]) +
+      '<div class="orbi-ergebnis" aria-live="polite"></div>' +
+      '<div class="orbi-fuss"><button type="button" class="glass-btn orbi-andere">' + tx.andere + '</button><button type="button" class="orbi-aus">' + tx.aus + "</button></div>";
+    liste();
+  }
+  function oeffnen() {
+    if (finderOffen || typeof posts === "undefined") return;
+    try { var g = JSON.parse(lesen(WAHL_KEY) || "{}"); wahl.jg = /^jg(5|6|7|8|9|10)$/.test(g.jg) ? g.jg : ""; } catch (e) {}
+    /* Auf einer Fachseite ist das Fach schon gewählt. */
+    var m = /^#\/schule\/([a-z]+)/.exec(location.hash || "");
+    wahl.fach = m && FAECHER.indexOf(m[1]) >= 0 ? m[1] : ""; wahl.art = "";
+    mischen(); malen();
+    rueck = document.activeElement;
+    finderOffen = true; finder.hidden = grund.hidden = false;
+    platzieren();
+    finder.focus({ preventScroll: true });
+  }
+  function schliessen(fokus) {
+    if (!finderOffen) return;
+    finderOffen = false; finder.hidden = grund.hidden = true;
+    platzieren();
+    var z = ort === "hero" ? hero : ecke;
+    if (fokus) (rueck && rueck !== document.body && rueck.offsetParent !== null ? rueck : z).focus({ preventScroll: true });
+  }
+  innen.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) { if (e.target.closest("a")) schliessen(false); return; }
+    if (b.dataset.gruppe) {
+      var g = b.dataset.gruppe;
+      wahl[g] = wahl[g] === b.dataset.wert ? "" : b.dataset.wert;
+      innen.querySelectorAll('[data-gruppe="' + g + '"]').forEach(function (x) { x.setAttribute("aria-pressed", String(x.dataset.wert === wahl[g])); });
+      if (g === "jg") merken(WAHL_KEY, JSON.stringify({ jg: wahl.jg }));
+      mischen(); liste();
+      if (figur && !still()) figur.geste(reihe.length ? "nicken" : "suchen");
+    } else if (b.classList.contains("orbi-andere")) { versatz = (versatz + 3) % reihe.length; liste(); if (figur && !still()) figur.geste("suchen"); }
+    else if (b.classList.contains("orbi-aus")) { schliessen(false); setzen(false); }
+    else schliessen(true);
+  });
+  grund.addEventListener("click", function () { schliessen(true); });
+  document.addEventListener("keydown", function (e) {
+    if (!finderOffen) return;
+    if (e.key === "Escape") { schliessen(true); return; }
+    if (e.key !== "Tab") return;
+    var f = [].filter.call(finder.querySelectorAll("button, a"), function (n) { return n.offsetParent !== null; });
+    var a = document.activeElement;
+    if (e.shiftKey && (a === f[0] || a === finder)) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  });
+  [hero, ecke].forEach(function (b) {
+    if (!b) return;
+    b.addEventListener("click", oeffnen);
+    b.addEventListener("pointerenter", function (e) { if (figur && e.pointerType === "mouse") figur.froh(true); });
+    b.addEventListener("pointerleave", function () { if (figur) figur.froh(false); });
   });
 
   /* ---------- Einstellung im Menü ---------- */
-  function syncSettings() {
-    var on = isOn(), tx = T();
+  function texte() {
+    var tx = T(), an = istAn();
     document.querySelectorAll("[data-orbi-set]").forEach(function (b) {
-      b.setAttribute("aria-pressed", String((b.getAttribute("data-orbi-set") === "on") === on));
-      b.textContent = b.getAttribute("data-orbi-set") === "on" ? tx.on : tx.off;
+      var w = b.getAttribute("data-orbi-set") === "on";
+      b.setAttribute("aria-pressed", String(w === an)); b.textContent = w ? tx.on : tx.off;
     });
-    hit.setAttribute("aria-label", tx.hit);
+    ecke.setAttribute("aria-label", tx.hit);
+    if (hero) { hero.setAttribute("aria-label", tx.hit); hero.querySelector(".orbi-ruf").textContent = tx.ruf; }
   }
-  function setOn(on) {
-    store(on ? "on" : "off");
-    syncSettings();
-    if (on) enter(false); else leave();
-  }
+  function setzen(an) { merken(KEY, an ? "on" : "off"); texte(); platzieren(); }
 
   /* ---------- Start ---------- */
   function init() {
-    document.body.appendChild(stage);
-    document.body.appendChild(root);
-    document.body.appendChild(modal);
-    syncSettings();
-    document.querySelectorAll("[data-orbi-set]").forEach(function (b) {
-      b.addEventListener("click", function () { setOn(b.getAttribute("data-orbi-set") === "on"); });
-    });
-    new MutationObserver(function () {
-      syncSettings();
-      if (suppressed() && state !== "out") { state = "out"; shown(false); vA.pause(); vB.pause(); }
-    }).observe(doc, { attributes: true, attributeFilter: ["lang", "class"] });
-    document.addEventListener("visibilitychange", function () {
-      if (document.hidden) { vA.pause(); vB.pause(); mVideo.pause(); }
-      else if (state === "in" && modal.hidden) { var p = cur.play(); if (p && p.catch) p.catch(function () {}); }
-    });
-    // Erst auftauchen, wenn die Anmeldung (protect.js) erledigt ist
-    var waited = 0;
-    (function wait() {
-      if (document.getElementById("protect-overlay")) { waited = 0; setTimeout(wait, 700); return; }
-      if (waited < 1800) { waited += 300; setTimeout(wait, 300); return; }
-      if (isOn()) enter(true);
-    })();
+    document.body.appendChild(ecke); document.body.appendChild(grund); document.body.appendChild(finder);
+    texte();
+    document.querySelectorAll("[data-orbi-set]").forEach(function (b) { b.addEventListener("click", function () { setzen(b.getAttribute("data-orbi-set") === "on"); }); });
+    new MutationObserver(function () { texte(); platzieren(); }).observe(doc, { attributes: true, attributeFilter: ["lang", "class", "data-theme"] });
+    new MutationObserver(function () { if (!!fenster() !== (ort === "tor") || !flaeche.isConnected) platzieren(); }).observe(document.body, { childList: true });
+    if (hero && "IntersectionObserver" in window) {
+      new IntersectionObserver(function (es) { heroSichtbar = es[es.length - 1].isIntersecting; platzieren(); }, { rootMargin: "-90px 0px 0px 0px" }).observe(hero.parentNode);
+    }
+    window.addEventListener("hashchange", function () { schliessen(false); });
+    window.addEventListener("resize", function () { if (hero && !hero.hidden) heroLage(); laufen(); });
+    document.addEventListener("visibilitychange", laufen);
+    platzieren();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
