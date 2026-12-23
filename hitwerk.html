@@ -3560,45 +3560,56 @@ var qrcode = function() {
   }
   async function pause1() { try { await api('/me/player/pause', { method: 'PUT' }); } catch (e) { if (e.status !== 403 && e.status !== 404) throw e; } }
 
-  // ---- Originaljahr über MusicBrainz (frei, ohne Anmeldung, max. 1 Anfrage/s) ----
-  let lastMB = 0;
+  // ---- Originaljahr über MusicBrainz (frei, ohne Anmeldung) ----
+  // Erlaubt ist eine Anfrage pro Sekunde. Deshalb stecken viele Songs in einer Anfrage, und gesucht wird
+  // nur nach Aufnahmen, die älter sind als das Jahr auf der Karte (stimmt das Jahr, kommt fast nichts zurück).
+  const MB_TREFFER = 50, MB_GRUPPE = 12;
+  let mbNext = 0;
   async function mbGet(url) {
-    const wait = lastMB + 1100 - Date.now(); if (wait > 0) await sleep(wait);
-    lastMB = Date.now();
-    const r = await fetchFn(url, { headers: { Accept: 'application/json' } });
-    if (r.status === 503) { await sleep(2000); return mbGet(url); }
-    if (!r.ok) return null;
-    return r.json();
+    for (let v = 0; ; v++) {
+      const now = Date.now(), start = Math.max(now, mbNext); mbNext = start + 1050; if (start > now) await sleep(start - now);
+      let r = null; const c = typeof AbortController !== 'undefined' ? new AbortController() : null; const t = c && setTimeout(() => c.abort(), 20000);
+      try { r = await fetchFn(url, { headers: { Accept: 'application/json' }, signal: c ? c.signal : undefined }); if (r.ok) return await r.json(); }
+      catch (e) { r = null; } finally { clearTimeout(t); }
+      if (r && r.status < 500 && r.status !== 429) throw new Error('MusicBrainz: Fehler ' + r.status);
+      if (v >= 4 || (typeof navigator !== 'undefined' && navigator.onLine === false)) throw new Error('MusicBrainz ist gerade nicht erreichbar.');
+      const pause = 1200 * (v + 1); mbNext = Math.max(mbNext, Date.now() + pause);          // Server überlastet: alle warten kurz
+    }
   }
-  const normA = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
-  function minYear(recs, artist) {
-    const first = normA(String(artist || '').split(',')[0]);
-    let best = null;
-    (recs || []).forEach(r => {
-      const d = r['first-release-date']; if (!d) return;
-      if (first && r['artist-credit']) {
-        const names = r['artist-credit'].map(a => normA(a.name || (a.artist && a.artist.name))).join('');
-        if (!names.includes(first) && !first.includes(names)) return;
+  const normA = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss').replace(/&/g, 'and').replace(/[^a-z0-9]/g, '');
+  const ohneFeat = (t) => String(t || '').replace(/\s*[([](feat|ft|with|mit)\b[^)\]]*[)\]]/ig, '').trim();
+  const lq = (s) => '"' + String(s).replace(/[\\"]/g, ' ').trim() + '"';
+  function mbPasst(r, k) {
+    if (k.isrc && (r.isrcs || []).some(i => (i.id || i) === k.isrc)) return true;
+    if (normA(ohneFeat(r.title)) !== k.nt) return false;
+    const names = (r['artist-credit'] || []).map(a => normA(a.name || (a.artist && a.artist.name))).filter(Boolean);
+    return !k.na || names.some(n => n.includes(k.na) || (n.length > 2 && k.na.includes(n)));
+  }
+  /* cards → Liste gleicher Länge: ältestes gefundenes Jahr oder null (nichts Älteres als card.year bekannt) */
+  async function originalYears(cards) {
+    const ks = cards.map(c => { const a = String(c.artist || '').split(',')[0].trim(), t = ohneFeat(c.title); return { a, t, na: normA(a), nt: normA(t), isrc: /^[A-Z0-9]{12}$/i.test(c.isrc || '') ? c.isrc.toUpperCase() : '', bis: (+c.year || new Date().getFullYear() + 1) - 1, y: null }; });
+    let offen = ks.filter(k => k.nt && k.bis >= 1900);
+    for (let runde = 0; runde < 7 && offen.length; runde++) {
+      const q = offen.map(k => '((' + (k.isrc ? 'isrc:' + k.isrc + ' OR ' : '') + '(recording:' + lq(k.t) + ' AND artist:' + lq(k.a) + ')) AND firstreleasedate:[1900 TO ' + k.bis + '-12-31])').join(' OR ');
+      const j = await mbGet('https://musicbrainz.org/ws/2/recording/?fmt=json&limit=' + MB_TREFFER + '&query=' + encodeURIComponent(q));
+      const recs = j.recordings || [];
+      let enger = false;
+      offen.forEach(k => recs.forEach(r => { const y = parseInt(String(r['first-release-date'] || '').slice(0, 4), 10); if (y >= 1900 && y <= k.bis && mbPasst(r, k)) { k.y = y; k.bis = y - 1; enger = true; } }));
+      if ((j.count || 0) <= recs.length) break;                      // alles gesehen
+      // Es gibt noch mehr Treffer: mit den neuen, engeren Grenzen nachfragen, sonst die Gruppe teilen
+      if (!enger) {
+        if (offen.length === 1) break;
+        const h = offen.length >> 1;
+        for (const teil of [offen.slice(0, h), offen.slice(h)]) { const ys = await originalYears(teil.map(k => ({ title: k.t, artist: k.a, isrc: k.isrc, year: k.bis + 1 }))); teil.forEach((k, i) => { if (ys[i]) k.y = ys[i]; }); }
+        break;
       }
-      const y = parseInt(d.slice(0, 4), 10); if (y >= 1900 && (!best || y < best)) best = y;
-    });
-    return best;
-  }
-  async function originalYear(card) {
-    let y = null;
-    if (card.isrc) {
-      const j = await mbGet('https://musicbrainz.org/ws/2/recording/?fmt=json&query=isrc:' + encodeURIComponent(card.isrc));
-      if (j) y = minYear(j.recordings, card.artist);
+      offen = offen.filter(k => k.bis >= 1900);
     }
-    if (!y) {
-      const q = 'recording:"' + card.title.replace(/"/g, '') + '" AND artist:"' + String(card.artist).split(',')[0].replace(/"/g, '') + '"';
-      const j = await mbGet('https://musicbrainz.org/ws/2/recording/?fmt=json&limit=25&query=' + encodeURIComponent(q));
-      if (j) y = minYear((j.recordings || []).filter(r => r.score >= 90 && normA(r.title) === normA(card.title)), card.artist);
-    }
-    return y;
+    return ks.map(k => k.y);
   }
+  const originalYear = async (card) => (await originalYears([card]))[0];
 
-  const api_ = { redirectUri, clientId, setClientId, token, loggedIn, logout, login, handleRedirect, api, parseLink, cleanTitle, trackToCard, importLink, search, devices, play, pause, laeuft, originalYear };
+  const api_ = { redirectUri, clientId, setClientId, token, loggedIn, logout, login, handleRedirect, api, parseLink, cleanTitle, trackToCard, importLink, search, devices, play, pause, laeuft, originalYear, originalYears, MB_GRUPPE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api_; else root.HWSpotify = api_;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -4618,7 +4629,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     toast(fresh.length + ' Karten importiert' + (dup ? ' (' + dup + ' doppelte übersprungen)' : ''));
     render();
     if (fresh.length) {
-      modal('<h2>' + fresh.length + ' Karten importiert</h2><p>Spotify liefert oft das Jahr eines <b>Remasters oder Samplers</b> statt des Originals. Soll Hitwerk die Originaljahre über die freie Musikdatenbank MusicBrainz prüfen? Das dauert etwa 1 Sekunde pro Song und läuft im Hintergrund – du kannst währenddessen weiterarbeiten oder spielen.</p><div class="row"><button class="btn pri" id="cy-go">Jetzt prüfen</button><button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Später</button></div>', m => { $('#cy-go', m).onclick = () => { closeModal(); checkYears(d, fresh.map(c => c.id)); }; });
+      modal('<h2>' + fresh.length + ' Karten importiert</h2><p>Spotify liefert oft das Jahr eines <b>Remasters oder Samplers</b> statt des Originals. Soll Hitwerk die Originaljahre über die freie Musikdatenbank MusicBrainz prüfen? Das dauert meist nur ein paar Sekunden und läuft im Hintergrund.</p><div class="row"><button class="btn pri" id="cy-go">Jetzt prüfen</button><button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Später</button></div>', m => { $('#cy-go', m).onclick = () => { closeModal(); checkYears(d, fresh.map(c => c.id)); }; });
     }
   }
   function foreignHelp(name, spotifyMade) {
@@ -4627,7 +4638,8 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   function spotifyNeeded(msg) {
     modal('<h2>Spotify verbinden</h2><p>' + esc(msg) + '</p>' + (S.clientId() ? '<button class="btn pri" data-act="spLogin">Mit Spotify anmelden</button>' : '<p class="mut small">Dafür braucht Hitwerk einmalig eine eigene Spotify-Client-ID (kostenlos, 2 Minuten).</p><a class="btn pri" href="#/settings" onclick="this.closest(\'.modal\').remove()">Zur Einrichtung</a>') + ' <button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Abbrechen</button>');
   }
-  ACT.checkYears = (el) => checkYears(deckById(el.dataset.id));
+  // Nur Karten, die noch nicht geprüft sind; sind es alle schon, wird das ganze Deck neu geprüft
+  ACT.checkYears = (el) => { const d = deckById(el.dataset.id); const neu = d.cards.filter(c => c.yc !== yKey(c)); checkYears(d, neu.length ? neu.map(c => c.id) : null); };
   // ---- Originaljahre im Hintergrund prüfen (Warteschlange, übersteht Neuladen) ----
   // Fortschritt = Gesamt − Rest der Warteschlange (kann nie über 100 % laufen).
   // Nur EIN Tab/Fenster prüft gleichzeitig (Sperre in localStorage), ein Abbruch beendet alte Durchläufe sicher.
@@ -4645,38 +4657,53 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     d.cards.filter(c => !ids || ids.includes(c.id)).forEach(c => { if (!have.has(d.id + '|' + c.id)) { q.push({ d: d.id, c: c.id }); have.add(d.id + '|' + c.id); added++; } });
     yj.total = (q.length - added === 0 ? 0 : Math.max(yj.total, q.length - added)) + added; yqSave(q);
     if (!added) return toast('Diese Karten werden schon geprüft.');
-    toast('Originaljahre werden im Hintergrund geprüft – du kannst weiterarbeiten.');
+    toast('Prüfe ' + n1(added, 'Jahr', 'Jahre') + ' …');
     yj.paused = false; runYears();
   }
+  const yKey = (c) => c.artist + '|' + c.title;               // merkt sich, welche Karten schon geprüft sind
   async function runYears() {
     if (yj.running) return;
     if (!yLock()) { yearChip(); setTimeout(() => { if (yq().length && !yj.paused) runYears(); }, 16000); return; }
     const my = ++yj.gen; yj.running = true; yearChip();
-    try {
+    const wach = setInterval(() => { if (my === yj.gen) yLock(); }, 5000);
+    const inArbeit = new Set(), versuche = {}; const jk = (x) => x.d + '|' + x.c; let fehl = 0;
+    const fertig = (gruppe) => { const weg = new Set(gruppe.map(jk)); yqSave(yq().filter(x => !weg.has(jk(x)))); };
+    const arbeit = async () => {
       while (!yj.paused && my === yj.gen) {
-        const q = yq(); if (!q.length) break;
-        if (!yLock()) break;
-        const job = q[0]; const d = deckById(job.d); const c = d && d.cards.find(x => x.id === job.c);
-        if (c) {
-          yj.cur = c.artist + ' – ' + c.title; yearChip();
-          let y = null;
-          try { y = await S.originalYear(c); }
-          catch (e) { console.warn(e); if (!navigator.onLine) { yj.paused = true; toast('Keine Internetverbindung – Prüfung pausiert.', true); break; } }
+        const gruppe = yq().filter(x => !inArbeit.has(jk(x))).slice(0, S.MB_GRUPPE); if (!gruppe.length) return;
+        gruppe.forEach(x => inArbeit.add(jk(x)));
+        const paare = gruppe.map(x => { const d = deckById(x.d); return { d, c: d && d.cards.find(y => y.id === x.c) }; }).filter(p => p.c).map(p => Object.assign(p, { stand: yKey(p.c) + p.c.year }));
+        if (paare.length) {
+          yj.cur = paare[0].c.artist + ' – ' + paare[0].c.title + (paare.length > 1 ? ' und ' + (paare.length - 1) + ' weitere' : ''); yearChip();
+          let ys;
+          try { ys = await S.originalYears(paare.map(p => p.c)); }
+          catch (e) {
+            console.warn(e); if (my !== yj.gen) return; gruppe.forEach(x => inArbeit.delete(jk(x)));
+            if (!navigator.onLine) { if (!yj.paused) toast('Keine Internetverbindung. Prüfung pausiert.', true); yj.paused = true; return; }
+            const raus = gruppe.filter(x => (versuche[jk(x)] = (versuche[jk(x)] || 0) + 1) > 0); fehl += raus.length; if (raus.length) fertig(raus); yearChip(); continue;
+          }
           if (my !== yj.gen) return;            // abgebrochen/neu gestartet: Ergebnis verwerfen
-          if (y && (!c.year || y < c.year)) { if (!c.spYear) c.spYear = c.year; c.year = y; c.yearChanged = true; c.yearOk = false; yj.changed++; }
+          paare.forEach((p, i) => {
+            const c = deckById(p.d.id) && deckById(p.d.id).cards.find(x => x.id === p.c.id); if (!c || yKey(c) + c.year !== p.stand) return;   // inzwischen bearbeitet
+            const y = ys[i]; if (y && (!c.year || y < c.year)) { if (!c.spYear) c.spYear = c.year; c.year = y; c.yearChanged = true; c.yearOk = false; yj.changed++; }
+            c.yc = yKey(c);
+          });
           saveDecks();
         }
-        const q2 = yq().filter(x => !(x.d === job.d && x.c === job.c));
-        yqSave(q2); yearChip();
-        const r = route(); if (r.v === 'deck' && r.args[0] === job.d && !$('.modal')) { const l = $('#card-list'); if (l && d) l.innerHTML = cardRows(d); }
+        fertig(gruppe); yearChip();
+        const r = route(); if (r.v === 'deck' && gruppe.some(x => x.d === r.args[0]) && !$('.modal')) { const l = $('#card-list'), d = deckById(r.args[0]); if (l && d) l.innerHTML = cardRows(d); }
       }
-    } finally {
+    };
+    try { await Promise.all([arbeit(), arbeit(), arbeit()]); }
+    finally {
+      clearInterval(wach);
       if (my === yj.gen) {
         yj.running = false;
         const l = store.get('hw.yearLock', null); if (l && l.o === yj.me) store.del('hw.yearLock');
         if (!yq().length && yj.total) {
-          toast('Originaljahre fertig: ' + yj.total + ' geprüft · ' + yj.changed + ' korrigiert');
-          const r = route(); if (r.v === 'deck' && !$('.modal')) { const y = scrollY; render(); scrollTo(0, y); }
+          if (fehl) toast(n1(fehl, 'Song', 'Songs') + ' ohne Antwort von MusicBrainz. Starte die Prüfung später nochmal, sie macht dort weiter.', true);
+          else toast('Jahre geprüft: ' + n1(yj.total, 'Song', 'Songs') + ', ' + yj.changed + ' korrigiert');
+          const r = route(); if (r.v === 'deck' && !$('.modal')) rerender();
           yj.changed = yj.total = 0; store.del('hw.yearJob');
         }
         yearChip();
