@@ -14,12 +14,21 @@
    Ohne WebGL oder bei „Bewegung reduzieren“ springt nur die Kapsel.
 
    GlasLinse.anbringen(leiste, { item: ".rail-btn", aktiv: ".is-active" })
+   Weitere Optionen: name (Beschriftung), marke (Zähler am Symbol). Die
+   Handball-Apps rufen das über handball-look.js auf.
 --------------------------------------------------------- */
 (function () {
   "use strict";
   if (window.GlasLinse) return;
   var RAND = 22;                                   // Platz um die Leiste, in den die Linse hineinragt
   var doc = document.documentElement;
+  /* Startseite: data-theme light/dark · Handball-Apps: hell/dunkel oder ohne Angabe wie das Gerät */
+  function istHell() {
+    var t = doc.getAttribute("data-theme");
+    if (t === "light" || t === "hell") return true;
+    if (t === "dark" || t === "dunkel") return false;
+    return !(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+  }
   function ruhig() { return doc.classList.contains("calm") || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
 
   var VERT = "attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}";
@@ -80,7 +89,7 @@
 
   function anbringen(leiste, opt) {
     if (!leiste || leiste._linse) return;
-    opt = Object.assign({ item: "a,button", aktiv: ".is-active" }, opt || {});
+    opt = Object.assign({ item: "a,button", aktiv: ".is-active", name: ".rail-name", marke: "" }, opt || {});
     leiste._linse = true;
     leiste.classList.add("hat-linse");
 
@@ -146,18 +155,26 @@
           var b = svgBild(sv, fv, voll && !marke, o.w, o.h, function () { alt = ""; textur(); });
           if (b) c.drawImage(b, o.x, o.y, o.w, o.h);
         });
-        var na = p.el.querySelector(".rail-name");
+        var na = p.el.querySelector(opt.name);
         if (na && na.offsetWidth) {
           var o = ort(na), ns = getComputedStyle(na);
           c.font = (voll ? 700 : ns.fontWeight) + " " + ns.fontSize + " " + ns.fontFamily; c.fillStyle = farbe; c.textAlign = "center"; c.textBaseline = "middle";
           c.fillText(na.textContent, o.x + o.w / 2, o.y + o.h / 2 + 0.5);
+        }
+        var ma = opt.marke && p.el.querySelector(opt.marke);
+        if (ma && ma.offsetWidth) {
+          var z = ort(ma), ms = getComputedStyle(ma), ra = z.h / 2;
+          c.fillStyle = ms.backgroundColor; c.beginPath(); c.moveTo(z.x + ra, z.y);
+          c.arcTo(z.x + z.w, z.y, z.x + z.w, z.y + z.h, ra); c.arcTo(z.x + z.w, z.y + z.h, z.x, z.y + z.h, ra); c.arcTo(z.x, z.y + z.h, z.x, z.y, ra); c.arcTo(z.x, z.y, z.x + z.w, z.y, ra); c.fill();
+          c.font = ms.fontWeight + " " + ms.fontSize + " " + ms.fontFamily; c.fillStyle = ms.color; c.textAlign = "center"; c.textBaseline = "middle";
+          c.fillText(ma.textContent, z.x + z.w / 2, z.y + z.h / 2 + 0.5);
         }
       });
     }
     function textur() {
       if (!gl || tot || !W) return;
       D = Math.max(2, Math.min(3, window.devicePixelRatio || 1));
-      var sig = W + "x" + H + "x" + D + doc.getAttribute("data-theme") + punkte.map(function (p) { return p.x + "," + p.y + p.el.className + p.el.textContent; }).join("|");
+      var sig = W + "x" + H + "x" + D + istHell() + (doc.getAttribute("data-theme") || "") + punkte.map(function (p) { var m = opt.marke && p.el.querySelector(opt.marke); return p.x + "," + p.y + p.el.className + p.el.textContent + (m ? m.offsetWidth : ""); }).join("|");
       if (sig === alt) return;
       alt = sig;
       cv.style.width = W + RAND * 2 + "px"; cv.style.height = H + RAND * 2 + "px";
@@ -211,7 +228,7 @@
       gl.uniform2f(U.uC, (quer ? pos : m) + RAND, (quer ? m : pos) + RAND);
       gl.uniform2f(U.uH, quer ? laengs : querh, quer ? querh : laengs);
       gl.uniform1f(U.uD, cv.height / (H + RAND * 2)); gl.uniform1f(U.uL, l); gl.uniform1f(U.uRad, Math.min(W, H) / 2);
-      gl.uniform1f(U.uHell, doc.getAttribute("data-theme") === "light" ? 1 : 0);
+      gl.uniform1f(U.uHell, istHell() ? 1 : 0);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     function gleiten(p) {
@@ -268,10 +285,15 @@
     function abgleich() { cancelAnimationFrame(plan); plan = requestAnimationFrame(function () { if (!leiste.offsetWidth) return; messen(); textur(); if (!druck) gleiten(aktiver()); }); }
     new MutationObserver(function (rs) {
       einhaengen();
-      if (rs.some(function (r) { return r.type === "childList" || (r.target !== leiste && r.target.matches && r.target.matches(opt.item)); })) abgleich();
-    }).observe(leiste, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+      if (rs.some(function (r) { return r.type === "childList" || (r.target !== leiste && r.target.matches && r.target.matches(opt.item + (opt.marke ? "," + opt.marke : ""))); })) abgleich();
+    }).observe(leiste, { childList: true, subtree: true, attributes: true, attributeFilter: opt.marke ? ["class", "style"] : ["class"] });
     new MutationObserver(abgleich).observe(doc, { attributes: true, attributeFilter: ["data-theme"] });
-    if (window.ResizeObserver) new ResizeObserver(function () { if (!raf) { pos = null; abgleich(); } }).observe(leiste);
+    if (window.matchMedia) { var mq = matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", abgleich); }
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(function () { if (!raf) { pos = null; abgleich(); } });
+      ro.observe(leiste);
+      if (opt.marke) leiste.querySelectorAll(opt.item).forEach(function (el) { ro.observe(el); });   // einzelne Einträge können ausgeblendet werden
+    }
     einhaengen(); abgleich();
     window.addEventListener("load", function () { alt = ""; abgleich(); });
   }
