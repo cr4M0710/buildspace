@@ -70,7 +70,8 @@ def convert(name, patch):
             s = s.replace('</head>', '<style>/* Schulspace: ohne Online-Modus */\n' + NOTE_CSS + '\n' + css + '\n</style>\n</head>', 1)
         js = patch.get('js', '')
         if js:
-            s = s.replace('</body>', '<script>/* Schulspace */\n' + js + '\n</script>\n</body>', 1)
+            i = s.rindex('</body>')   # das letzte: davor kann </body> auch in einem JS-Text stehen
+            s = s[:i] + '<script>/* Schulspace */\n' + js + '\n</script>\n' + s[i:]
     # Prüfen: keine lokalen Abhängigkeiten mehr, kein PeerJS-Tag
     left = re.findall(r'(?:src|href)="(?!https?:|data:|#|mailto:|javascript:|\$\{|\'\+)([^"]+\.(?:js|css|png|ico|html))"', s)
     assert not left, (name, left)
@@ -101,6 +102,27 @@ PATCHES = {
      ("<p>Einzige Ausnahme ist „Live per QR-Code“: Die Antworten laufen über Firebase (Google) und sind nur für dein Gerät lesbar. Sobald du die Abfrage beendest, werden sie dort gelöscht und bleiben nur hier.</p>", "<p>Live-Abstimmung per QR-Code auf mehreren Geräten gibt es auf buildspaceos.de.</p>"),
      ("live per QR-Code, Gerät herumgeben, am Board, ohne Geräte oder drucken", "Gerät herumgeben, am Board, ohne Geräte oder drucken"),
    ],
+ },
+ 'lernwerk.html': {   # ohne Konto und Live-Modus; Links und QR-Codes für Lernende öffnen die Fassung auf buildspaceos.de
+   'css': '#authBox,#loginCard,#pLive,.modal [data-m="live"],#cpLogin{display:none!important}',
+   'replace': [
+     ('  try { if (!window.QRCode) await loadScript(QR_LIB); el.innerHTML', '  try { el.innerHTML'),
+     ('const QR_LIB = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";\n', ''),
+     ('  load() {\n    if (this._p) return this._p;', '  load() {\n    return Promise.reject({ code: "load" });   // Schulspace: kein Konto, Speicherung nur auf diesem Gerät\n    if (this._p) return this._p;'),
+     ('async function shareModal(a) {\n  const base = location.origin + location.pathname;', 'async function shareModal(a) {\n  const base = "https://buildspaceos.de/lernwerk.html";'),
+     ('async function colleagueModal(a) {\n  const base = location.origin + location.pathname;', 'async function colleagueModal(a) {\n  const base = "https://buildspaceos.de/lernwerk.html";'),
+     ('Ohne Anmeldung steckt der ganze Inhalt im Link. Spätere Änderungen brauchen einen neuen Link. <a href="#" id="shLogin">Mit Google anmelden</a> für kurze, dauerhafte Links.', 'Der ganze Inhalt steckt im Link und öffnet sich auf buildspaceos.de. Spätere Änderungen brauchen einen neuen Link.'),
+     ('  $("#shLogin", m.el).onclick = (e) => { e.preventDefault(); m.close(); Fb.signIn(); };\n', ''),
+     ('Der Link ist zu lang für einen QR-Code. Melde dich an, dann wird der Link kurz.', 'Der Inhalt ist zu groß für einen QR-Code. Verschicke stattdessen den Link.'),
+     (' Mit Anmeldung wird er kurz – oder sende die Datei.', ' Sende sonst einfach die Datei.'),
+     ('Ohne Anmeldung steckt der Inhalt im Link – spätere Änderungen', 'Der Inhalt steckt im Link – spätere Änderungen'),
+     ('"Sie liegt evtl. in deinem Konto – melde dich an."', '"Sie wurde gelöscht oder liegt auf einem anderen Gerät."'),
+     # Druckansicht: eingebettete Schriften statt Links auf assets/fonts
+     ('${["nunito", "fredoka"].map((f) => `<link rel="stylesheet" href="${esc(new URL("assets/fonts/" + f + ".css", location.href).href)}">`).join("")}<style>', '<style>${$$("style").map((x) => x.textContent).filter((x) => /^\\s*@font-face/.test(x)).slice(0, 2).join("")}'),
+     (' – mit Google-Anmeldung, Cloud-Speicher und Schüler-Link per QR-Code.', ' – mit Schüler-Link per QR-Code.'),
+     (' und <b>Live</b> (alle iPads spielen gemeinsam)', ''),
+   ],
+   'js': tour_filter(['#loginBig']),
  },
  'gleichungs-waage.html': {
    'css': '#modes .pick[data-mode="net"],#netTabs{display:none!important}#modes{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}',
@@ -155,6 +177,8 @@ if __name__ == '__main__':
                 (im, '<script>\n' + read('tools/lib/three-0.160.0.min.js') + '\n</script>'),
                 ("import * as THREE from 'three';", 'const THREE = window.THREE;'),
             ]
+        if name == 'lernwerk.html':
+            p = dict(p); p['replace'] = p['replace'] + [('<div id="app"></div>', '<div id="app"></div>\n<script>\n' + read('tools/lib/qrcodejs-1.0.0.min.js') + '\n</script>')]
         if name == 'geoheft.html':
             # PDF-Import: pdf.js liegt als Text in der Seite und wird erst beim Einfügen einer PDF gestartet
             laden = "for(const i of ['ss-pdfw','ss-pdfjs']){const s=document.createElement('script');s.textContent=document.getElementById(i).textContent;document.head.appendChild(s)}"
