@@ -3585,6 +3585,20 @@ var qrcode = function() {
     const names = (r['artist-credit'] || []).map(a => normA(a.name || (a.artist && a.artist.name))).filter(Boolean);
     return !k.na || names.some(n => n.includes(k.na) || (n.length > 2 && k.na.includes(n)));
   }
+  // Frühestes glaubwürdiges Jahr einer Aufnahme. Sampler, Mixe und Bootlegs sind oft falsch datiert und nie die
+  // Erstveröffentlichung; sie zählen nur, wenn mindestens zwei davon dasselbe Jahr (± 1) nennen.
+  function mbJahr(r) {
+    const jahr = (d) => { const y = parseInt(String(d || '').slice(0, 4), 10); return y >= 1900 ? y : null; };
+    const rel = r.releases || []; if (!rel.length) return jahr(r['first-release-date']);
+    const echt = [], misch = [];
+    rel.forEach(x => {
+      const y = jahr(x.date); if (!y) return; const g = x['release-group'] || {};
+      const sammlung = /bootleg|pseudo/i.test(x.status || '') || (g['secondary-types'] || []).some(t => /compilation|dj-mix|mixtape/i.test(t)) || (x['artist-credit'] || []).some(a => /^various artists$/i.test(a.name || ''));
+      (sammlung ? misch : echt).push(y);
+    });
+    misch.sort((a, b) => a - b); const doppelt = misch.find((y, i) => misch[i + 1] != null && misch[i + 1] - y <= 1);
+    const alle = echt.concat(doppelt || []); return alle.length ? Math.min(...alle) : null;
+  }
   /* cards → Liste gleicher Länge: ältestes gefundenes Jahr oder null (nichts Älteres als card.year bekannt) */
   async function originalYears(cards) {
     const ks = cards.map(c => { const a = String(c.artist || '').split(',')[0].trim(), t = ohneFeat(c.title); return { a, t, na: normA(a), nt: normA(t), isrc: /^[A-Z0-9]{12}$/i.test(c.isrc || '') ? c.isrc.toUpperCase() : '', bis: (+c.year || new Date().getFullYear() + 1) - 1, y: null }; });
@@ -3594,7 +3608,7 @@ var qrcode = function() {
       const j = await mbGet('https://musicbrainz.org/ws/2/recording/?fmt=json&limit=' + MB_TREFFER + '&query=' + encodeURIComponent(q));
       const recs = j.recordings || [];
       let enger = false;
-      offen.forEach(k => recs.forEach(r => { const y = parseInt(String(r['first-release-date'] || '').slice(0, 4), 10); if (y >= 1900 && y <= k.bis && mbPasst(r, k)) { k.y = y; k.bis = y - 1; enger = true; } }));
+      offen.forEach(k => recs.forEach(r => { const y = mbPasst(r, k) ? mbJahr(r) : null; if (y && y <= k.bis) { k.y = y; k.bis = y - 1; enger = true; } }));
       if ((j.count || 0) <= recs.length) break;                      // alles gesehen
       // Es gibt noch mehr Treffer: mit den neuen, engeren Grenzen nachfragen, sonst die Gruppe teilen
       if (!enger) {
@@ -4666,7 +4680,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     if (!yLock()) { yearChip(); setTimeout(() => { if (yq().length && !yj.paused) runYears(); }, 16000); return; }
     const my = ++yj.gen; yj.running = true; yearChip();
     const wach = setInterval(() => { if (my === yj.gen) yLock(); }, 5000);
-    const inArbeit = new Set(), versuche = {}; const jk = (x) => x.d + '|' + x.c; let fehl = 0;
+    const inArbeit = new Set(), versuche = {}; const jk = (x) => x.d + '|' + x.c; let fehl = 0; const t0 = Date.now();
     const fertig = (gruppe) => { const weg = new Set(gruppe.map(jk)); yqSave(yq().filter(x => !weg.has(jk(x)))); };
     const arbeit = async () => {
       while (!yj.paused && my === yj.gen) {
@@ -4702,7 +4716,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         const l = store.get('hw.yearLock', null); if (l && l.o === yj.me) store.del('hw.yearLock');
         if (!yq().length && yj.total) {
           if (fehl) toast(n1(fehl, 'Song', 'Songs') + ' ohne Antwort von MusicBrainz. Starte die Prüfung später nochmal, sie macht dort weiter.', true);
-          else toast('Jahre geprüft: ' + n1(yj.total, 'Song', 'Songs') + ', ' + yj.changed + ' korrigiert');
+          else toast(n1(yj.total, 'Jahr', 'Jahre') + ' in ' + Math.max(1, Math.round((Date.now() - t0) / 1000)) + ' s geprüft, ' + yj.changed + ' korrigiert');
           const r = route(); if (r.v === 'deck' && !$('.modal')) rerender();
           yj.changed = yj.total = 0; store.del('hw.yearJob');
         }
