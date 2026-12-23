@@ -124,6 +124,7 @@ const I18N = {
     lookClose: "Schließen",
     railLabel: "Schnellnavigation",
     railExpand: "Menü aufklappen",
+    railMenu: "Menü",
     railSearch: "Suche",
     railLook: "Aussehen",
     accentNames: { none: "Standard", blue: "Blau", violet: "Violett", magenta: "Magenta", orange: "Orange", green: "Grün", red: "Rot" },
@@ -221,6 +222,7 @@ const I18N = {
     lookClose: "Close",
     railLabel: "Quick navigation",
     railExpand: "Expand menu",
+    railMenu: "Menu",
     railSearch: "Search",
     railLook: "Look",
     accentNames: { none: "Default", blue: "Blue", violet: "Violet", magenta: "Magenta", orange: "Orange", green: "Green", red: "Red" },
@@ -1367,12 +1369,6 @@ function initHero() {
   const sloganEl = document.getElementById("hero-slogan");
   if (sloganEl) sloganEl.textContent = t("heroSlogan");
 
-  const heroSearch = document.getElementById("hero-search");
-  if (heroSearch) {
-    heroSearch.querySelector("span").textContent = t("searchPlaceholder");
-    heroSearch.onclick = openSearch;
-  }
-
   const footerEl = document.getElementById("site-footer-text");
   if (footerEl) footerEl.textContent = t("footer");
 
@@ -1647,8 +1643,8 @@ function renderRail() {
   const route = seg.join("/");
   const lockOf = (id) => (window.Protect ? !window.Protect.isCategoryAllowed(id) : false);
   const item = (href, icon, label, active, extra) =>
-    `<a class="rail-btn${active ? " is-active" : ""}${extra || ""}" href="${href}"${active ? ' aria-current="page"' : ""} aria-label="${escapeHtml(label)}">${icon}<span class="rail-tip" aria-hidden="true">${escapeHtml(label)}</span></a>`;
-  let html = `<button type="button" class="rail-btn rail-brand" data-rail="expand" aria-controls="sidebar" aria-expanded="${isSidebarOpen()}" aria-label="${escapeHtml(t("railExpand"))}"><img src="assets/app-icon-v3-96.png" alt=""><span class="rail-more" aria-hidden="true">${CHEVRON_GLYPH}</span><span class="rail-tip" aria-hidden="true">${escapeHtml(t("railExpand"))}</span></button>`;
+    `<a class="rail-btn${active ? " is-active" : ""}${extra || ""}" href="${href}"${active ? ' aria-current="page"' : ""} aria-label="${escapeHtml(label)}">${icon}<span class="rail-name" aria-hidden="true">${escapeHtml(label)}</span><span class="rail-tip" aria-hidden="true">${escapeHtml(label)}</span></a>`;
+  let html = `<button type="button" class="rail-btn rail-brand" data-rail="expand" aria-controls="sidebar" aria-expanded="${isSidebarOpen()}" aria-label="${escapeHtml(t("railExpand"))}"><img src="assets/app-icon-v3-96.png" alt=""><span class="rail-more" aria-hidden="true">${CHEVRON_GLYPH}</span><span class="rail-name" aria-hidden="true">${escapeHtml(t("railMenu"))}</span><span class="rail-tip" aria-hidden="true">${escapeHtml(t("railExpand"))}</span></button>`;
   html += '<span class="rail-sep" aria-hidden="true"></span>';
   html += item("#/", sideIcon("home"), t("home"), route === "");
   html += item("#/neueste", sideIcon("neueste"), folderLabel("neueste"), seg[0] === "neueste", (lockOf("neueste") ? " is-locked" : "") + " rail-opt");
@@ -1659,8 +1655,8 @@ function renderRail() {
   html += item("#/programme", sideIcon("programs"), t("programsLabel"), seg[0] === "programme", " rail-opt");
   html += item("newsletter.html", sideIcon("newsletter"), t("newsletterLabel"), false, " rail-opt");
   html += '<span class="rail-sep" aria-hidden="true"></span>';
-  html += `<button type="button" class="rail-btn${isSearchOpen() ? " is-active" : ""}" data-rail="search" aria-label="${escapeHtml(t("railSearch"))}">${SEARCH_GLYPH}<span class="rail-tip" aria-hidden="true">${escapeHtml(t("railSearch"))}</span></button>`;
-  html += `<button type="button" class="rail-btn${isLookOpen() ? " is-active" : ""}" data-rail="look" aria-controls="look-panel" aria-expanded="${isLookOpen()}" aria-label="${escapeHtml(t("railLook"))}">${LOOK_GLYPH}<span class="rail-tip" aria-hidden="true">${escapeHtml(t("railLook"))}</span></button>`;
+  html += `<button type="button" class="rail-btn${isSearchOpen() ? " is-active" : ""}" data-rail="search" aria-label="${escapeHtml(t("railSearch"))}">${SEARCH_GLYPH}<span class="rail-name" aria-hidden="true">${escapeHtml(t("railSearch"))}</span><span class="rail-tip" aria-hidden="true">${escapeHtml(t("railSearch"))}</span></button>`;
+  html += `<button type="button" class="rail-btn rail-opt${isLookOpen() ? " is-active" : ""}" data-rail="look" aria-controls="look-panel" aria-expanded="${isLookOpen()}" aria-label="${escapeHtml(t("railLook"))}">${LOOK_GLYPH}<span class="rail-tip" aria-hidden="true">${escapeHtml(t("railLook"))}</span></button>`;
   rail.innerHTML = html;
 }
 
@@ -1669,10 +1665,11 @@ function initRail() {
   if (!rail) return;
   /* Liquid-Glass-Bewegung wie im Referenzvideo (liquid-nav.js): Glas-Kapsel gleitet als Tropfen
      zum aktiven Eintrag, ein Hinweisschild folgt dem Zeiger, die Seitenleiste wächst aus der Leiste. */
+  if (window.GlasLinse) GlasLinse.anbringen(rail, { item: ".rail-btn", aktiv: ".is-active" });
   if (window.LiquidNav) {
     const html = document.documentElement;
     LiquidNav.attach(rail, {
-      item: ".rail-btn", active: ".rail-btn.is-active", collapsed: () => true,
+      item: ".rail-btn", active: ".lens-uebernimmt", hover: false, collapsed: () => true,
       tip: (el) => (el.querySelector(".rail-tip") || {}).textContent || el.getAttribute("aria-label") || ""
     });
     LiquidNav.attach(document.getElementById("sidebar-nav"), {
@@ -1725,6 +1722,8 @@ function openSidebar() {
   if (toggle) toggle.setAttribute("aria-expanded", "true");
   renderSidebarNav();
   setTimeout(() => sidebarEl.focus({ preventScroll: true }), 60);
+  /* Kapsel erst nach dem Aufklappen genau ausrichten (vorher ist die Leiste noch skaliert). */
+  setTimeout(() => sidebarNavEl._lq && sidebarNavEl._lq.sync(false), 720);
 }
 
 function closeSidebar(returnFocus) {

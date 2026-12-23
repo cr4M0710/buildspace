@@ -1,8 +1,8 @@
 /* Orbi – das Maskottchen von buildspace (Marc Stroh)
    Die Figur selbst zeichnet orbi-figur.js live in 3D. Dieses Skript sagt ihr,
    wo sie steht und was sie tut:
-   - Orte: Willkommensfenster (protect.js) → Hero vor dem Planeten → Ecke unten
-     rechts, sobald der Hero aus dem Bild ist → Oberkante des Tool-Finders.
+   - Orte: Willkommensfenster (protect.js) → Ecke unten rechts → Oberkante des
+     Tool-Finders.
      Es gibt nur EINE Zeichenfläche, sie zieht jeweils um.
    - Verhalten: schaut dem Zeiger nach, blinzelt, winkt zur Begrüßung, hüpft bei
      einem neuen Favoriten.
@@ -18,10 +18,10 @@
   var weniger = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : { matches: false };
 
   var TEXT = {
-    de: { on: "An", off: "Aus", ruf: "Orbi fragen", hit: "Orbi fragen: passendes Tool finden", titel: "Was suchst du?",
+    de: { on: "An", off: "Aus", hit: "Orbi fragen: passendes Tool finden", titel: "Was suchst du?",
       jg: "Jahrgang", fach: "Fach", art: "Art", spiel: "Spiel", tool: "Tool", andere: "Andere zeigen", aus: "Orbi ausblenden", zu: "Schließen",
       leer: "Dazu gibt es noch nichts. Wähle etwas ab, dann finde ich mehr." },
-    en: { on: "On", off: "Off", ruf: "Ask Orbi", hit: "Ask Orbi: find a matching tool", titel: "What are you looking for?",
+    en: { on: "On", off: "Off", hit: "Ask Orbi: find a matching tool", titel: "What are you looking for?",
       jg: "Year", fach: "Subject", art: "Type", spiel: "Game", tool: "Tool", andere: "Show others", aus: "Hide Orbi", zu: "Close",
       leer: "Nothing here yet. Remove a choice and I'll find more." }
   };
@@ -38,10 +38,9 @@
   var figur = window.OrbiFigur ? window.OrbiFigur.erstellen(flaeche) : null;
   if (!figur) flaeche = el("img", "orbi-figur", { src: "assets/orbi/orbi.webp", alt: "" });
 
-  var hero = document.getElementById("orbi-hero");
   var ecke = el("button", "orbi-ecke", { type: "button", "aria-haspopup": "dialog" });
   ecke.hidden = true;
-  var ort = "", heroSichtbar = true, finderOffen = false, begruesst = false;
+  var ort = "", finderOffen = false, begruesst = false;
 
   function fenster() {
     var alle = document.querySelectorAll("#protect-overlay .protect-icon");
@@ -50,12 +49,10 @@
 
   /* Entscheidet, wo Orbi gerade hingehört, und zieht ihn bei Bedarf um. */
   function platzieren() {
-    var an = istAn() && !gesperrt(), home = doc.classList.contains("is-home");
+    var an = istAn() && !gesperrt();
     var tor = fenster(), neu = "", ziel = null;
-    if (hero) hero.hidden = !(an && home);
     if (an && tor) { neu = "tor"; ziel = tor; }
     else if (an && finderOffen) { neu = "finder"; ziel = buehne; }
-    else if (an && home && heroSichtbar && hero) { neu = "hero"; ziel = hero; }
     else if (an) { neu = "ecke"; ziel = ecke; }
     ecke.hidden = neu !== "ecke";
     if (!ziel) { ort = ""; if (figur) figur.stop(); flaeche.remove(); return; }
@@ -65,37 +62,13 @@
     }
     var wechsel = ort !== neu;
     ort = neu;
-    if (hero && !hero.hidden) heroLage();
     if (!figur) return;
-    figur.modus({ hell: doc.getAttribute("data-theme") === "light" && (neu === "ecke" || neu === "finder"), boden: neu === "hero" });
+    figur.modus({ hell: doc.getAttribute("data-theme") === "light" && neu !== "tor" });
     laufen();
     if (wechsel && !still()) {
-      if (neu === "tor" || (neu === "hero" && !begruesst)) { begruesst = neu === "hero"; setTimeout(function () { if (ort === neu) figur.geste("winken"); }, 500); }
+      if (neu === "tor" || (neu === "ecke" && !begruesst)) { begruesst = neu === "ecke"; setTimeout(function () { if (ort === neu) figur.geste("winken"); }, 500); }
       else if (neu === "finder") figur.geste("nicken");
     }
-  }
-
-  /* Lage im Hero: mittig vor dem Planeten, Füße knapp vor dem Horizont.
-     Rechnet nach, wie style.css das Bild (1672 × 941) in .hero::before legt. */
-  function heroLage() {
-    var h = hero.parentNode, W = h.clientWidth, H = h.clientHeight;
-    if (!W || !H) return;
-    var bildW, links, oben;
-    if (W <= 760) { bildW = 400 * 1672 / 941; links = (W - bildW) * 0.77; oben = H - 400; }
-    else { bildW = Math.max(W, H * 1672 / 941); links = W - bildW; oben = H * 0.11; }
-    var bildH = bildW * 941 / 1672;
-    var hoehe = W <= 760 ? 218 : Math.max(250, Math.min(470, bildH * 0.52));
-    var x = links + bildW * 0.76, y = oben + bildH * (W <= 760 ? 0.68 : 0.665);
-    var text = document.getElementById("hero-search");
-    if (W > 760 && text) {
-      var r = text.getBoundingClientRect(), hr = h.getBoundingClientRect();
-      x = Math.max(x, r.right - hr.left + hoehe * 0.33);
-    }
-    x = Math.min(x, W - hoehe * 0.34);
-    y = Math.min(y, H - hoehe * 0.187 - 6);
-    hero.style.setProperty("--ox", Math.round(x) + "px");
-    hero.style.setProperty("--oy", Math.round(y) + "px");
-    hero.style.setProperty("--oh", Math.round(hoehe) + "px");
   }
 
   /* ---------- Laufen und Ruhen: Nach einer Minute ohne Eingabe steht das Bild (spart Akku) ---------- */
@@ -207,8 +180,7 @@
     if (!finderOffen) return;
     finderOffen = false; finder.hidden = grund.hidden = true;
     platzieren();
-    var z = ort === "hero" ? hero : ecke;
-    if (fokus) (rueck && rueck !== document.body && rueck.offsetParent !== null ? rueck : z).focus({ preventScroll: true });
+    if (fokus) (rueck && rueck !== document.body && rueck.offsetParent !== null ? rueck : ecke).focus({ preventScroll: true });
   }
   innen.addEventListener("click", function (e) {
     var b = e.target.closest("button");
@@ -234,8 +206,7 @@
     if (e.shiftKey && (a === f[0] || a === finder)) { e.preventDefault(); f[f.length - 1].focus(); }
     else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   });
-  [hero, ecke].forEach(function (b) {
-    if (!b) return;
+  [ecke].forEach(function (b) {
     b.addEventListener("click", oeffnen);
     b.addEventListener("pointerenter", function (e) { if (figur && e.pointerType === "mouse") figur.froh(true); });
     b.addEventListener("pointerleave", function () { if (figur) figur.froh(false); });
@@ -249,7 +220,6 @@
       b.setAttribute("aria-pressed", String(w === an)); b.textContent = w ? tx.on : tx.off;
     });
     ecke.setAttribute("aria-label", tx.hit);
-    if (hero) { hero.setAttribute("aria-label", tx.hit); hero.querySelector(".orbi-ruf").textContent = tx.ruf; }
   }
   function setzen(an) { merken(KEY, an ? "on" : "off"); texte(); platzieren(); }
 
@@ -260,11 +230,8 @@
     document.querySelectorAll("[data-orbi-set]").forEach(function (b) { b.addEventListener("click", function () { setzen(b.getAttribute("data-orbi-set") === "on"); }); });
     new MutationObserver(function () { texte(); platzieren(); }).observe(doc, { attributes: true, attributeFilter: ["lang", "class", "data-theme"] });
     new MutationObserver(function () { if (!!fenster() !== (ort === "tor") || !flaeche.isConnected) platzieren(); }).observe(document.body, { childList: true });
-    if (hero && "IntersectionObserver" in window) {
-      new IntersectionObserver(function (es) { heroSichtbar = es[es.length - 1].isIntersecting; platzieren(); }, { rootMargin: "-90px 0px 0px 0px" }).observe(hero.parentNode);
-    }
     window.addEventListener("hashchange", function () { schliessen(false); });
-    window.addEventListener("resize", function () { if (hero && !hero.hidden) heroLage(); laufen(); });
+    window.addEventListener("resize", function () { laufen(); });
     document.addEventListener("visibilitychange", laufen);
     platzieren();
   }
