@@ -171,8 +171,12 @@ main.spiel{padding-top:2px}
 .dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#111;font-size:.95rem;flex:none}
 .pchip.act{background:var(--bg2);color:var(--txt);box-shadow:inset 0 0 0 2px var(--act)}
 .pchip small{display:flex;align-items:center;gap:7px;font-size:.8rem;line-height:1.2;font-variant-numeric:tabular-nums}
-.tok{display:inline-flex;gap:3px;align-items:center}.tok i{width:9px;height:9px;border-radius:50%;background:#ffc93a;box-shadow:inset 0 0 0 1.5px #b17b00}
+.tok{display:inline-flex;gap:3px;align-items:center}.tok i{width:13px;height:13px;border-radius:50%;background:radial-gradient(circle,#ffc93a 0 20%,#17141f 26% 54%,#ffc93a 60%);box-shadow:0 0 0 .5px rgba(23,20,31,.45)}
 .tok i.aus{background:transparent;box-shadow:inset 0 0 0 1.5px var(--mut)}
+.tklink{display:flex;align-items:center;gap:14px;background:var(--bg2);border-radius:var(--r);padding:12px 16px;margin:14px 0;color:var(--txt);text-decoration:none}
+.tklink:active{background:var(--bg3)}.tklink .tksvg{width:52px;height:52px;flex:none}.tklink>span{flex:1;min-width:0}.tklink span span{display:block}
+.tkreihe{display:flex;margin:4px 0 18px;padding-left:2px}.tkreihe .tksvg{width:clamp(56px,20vw,96px);flex:0 1 auto;min-width:0;margin-right:-10px;filter:drop-shadow(0 3px 5px var(--shade))}
+.tkbogen{width:100%;display:block;background:#fff;border-radius:4px;box-shadow:0 5px 16px var(--shade)}
 .pchip.me b:after{content:" (du)";font-weight:400}
 #g-stage{flex:1 1 auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative;padding:4px 0}
 .turnname{font-size:1.5rem;font-weight:800;letter-spacing:-.02em;line-height:1.12;text-align:center;min-height:1.12em;text-wrap:balance}
@@ -2941,7 +2945,7 @@ var qrcode = function() {
   const W = root.HW_WIDTHS;           // {chars, w:{font:[...]}}
   const ICONS = root.HWIcons.ICONS;
   const charIdx = {}; for (let i = 0; i < W.chars.length; i++) charIdx[W.chars[i]] = i;
-  const FONTS = { bold: 'Helvetica-Bold', obl: 'Helvetica-BoldOblique', reg: 'Helvetica' };
+  const FONTS = { bold: 'Helvetica-Bold', reg: 'Helvetica' };
 
   function normText(s) {
     return String(s || '').normalize('NFC').replace(/[‘’‛]/g, "'").replace(/\s+/g, ' ').trim();
@@ -3068,9 +3072,27 @@ var qrcode = function() {
     const yf = fit(ys, 'bold', 31, 14, 86, 1);
     P.push({ t: 'text', x: 50, y: 50 + yf.size * 0.36, str: yf.lines[0], font: 'bold', size: yf.size, fill: fg });
     // Titel unten
-    const tt = fit(card.title, 'obl', 7.4, 3.8, maxW, 3);
-    textBlock(P, tt, 'obl', 70, 95, fg);
+    const tt = fit(card.title, 'reg', 7.4, 3.8, maxW, 3);
+    textBlock(P, tt, 'reg', 70, 95, fg);
     return P;
+  }
+  // Hitwerk-Token: farbiger Rand mit Schriftzug, in der Mitte eine Platte mit Klangbalken. rand = Farbzugabe über die Schnittkante hinaus
+  function token(farbe, rand) {
+    const P = [], dunkel = '#111216', fg = lum(farbe) > 0.33 ? dunkel : '#ffffff';
+    P.push({ t: 'circle', cx: 50, cy: 50, r: 50 + (rand || 0), fill: farbe });
+    bogen(P, 'HITWERK', -90, 38.2, 12.4, 2.4, fg, false);
+    bogen(P, 'TOKEN', 90, 46.6, 12.4, 2.4, fg, true);
+    [0, 180].forEach(w => { const a = w * Math.PI / 180; P.push({ t: 'circle', cx: 50 + 42.4 * Math.cos(a), cy: 50 + 42.4 * Math.sin(a), r: 2.4, fill: fg }); });
+    P.push({ t: 'circle', cx: 50, cy: 50, r: 34, fill: dunkel });
+    [30.5, 27.5].forEach(r => P.push({ t: 'circle', cx: 50, cy: 50, r, stroke: '#44464f', sw: 0.8 }));
+    [14, 27, 38, 22, 31].forEach((h, i) => P.push({ t: 'rect', x: 50 + (i - 2) * 7.6 - 2.5, y: 50 - h / 2, w: 5, h, r: 2.5, fill: farbe }));
+    return P;
+  }
+  // Schrift auf einem Kreisbogen, um den Winkel mitte (Grad) zentriert. unten = von innen lesbar, damit sie nicht auf dem Kopf steht
+  function bogen(P, str, mitte, r, size, sperr, fill, unten) {
+    const br = [...str].map(c => textWidth(c, 'bold', size) + sperr), ganz = br.reduce((a, b) => a + b, 0), dir = unten ? -1 : 1, rm = r + (unten ? -1 : 1) * size * 0.36;
+    let s = -ganz / 2;
+    [...str].forEach((c, i) => { const w = mitte + dir * (s + br[i] / 2) / rm * 180 / Math.PI, a = w * Math.PI / 180; P.push({ t: 'text', x: 50 + r * Math.cos(a), y: 50 + r * Math.sin(a), rot: w + (unten ? -90 : 90), str: c, font: 'bold', size, fill }); s += br[i]; });
   }
   function textBlock(P, f, font, top, bottom, fill) {
     const lh = f.size * 1.13; const total = lh * (f.lines.length - 1) + f.size * 0.72;
@@ -3096,7 +3118,7 @@ var qrcode = function() {
         const sc = p.s / 24;
         o += '<g transform="translate(' + p.x + ' ' + p.y + ') scale(' + sc + ')"' + op + '>' + iconPaths(p.key, p.stroke, p.sw) + '</g>';
       } else if (p.t === 'text') {
-        o += '<text x="' + p.x + '" y="' + p.y.toFixed(2) + '" text-anchor="middle" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-weight="700"' + (p.font === 'obl' ? ' font-style="italic"' : '') + ' font-size="' + p.size + '" fill="' + p.fill + '"' + op + '>' + esc(p.str) + '</text>';
+        o += '<text x="' + +p.x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" text-anchor="middle" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-weight="' + (p.font === 'reg' ? 400 : 700) + '"' + (p.rot ? ' transform="rotate(' + p.rot.toFixed(2) + ' ' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ')"' : '') + ' font-size="' + p.size + '" fill="' + p.fill + '"' + op + '>' + esc(p.str) + '</text>';
       } else if (p.t === 'qr') {
         const n = p.m.length, q = p.size / n; let d = '';
         for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
@@ -3204,7 +3226,7 @@ var qrcode = function() {
   // ctx.gs(op) liefert Namen eines ExtGState für Deckkraft
   function toPDF(P, X, Y, S, pageH, ctx) {
     const pt = 72 / 25.4, k = S / 100 * pt;
-    let o = 'q ' + [k, 0, 0, -k, X * pt, (pageH - Y) * pt].map(f2).join(' ') + ' cm 0 0 100 100 re W n ';
+    let o = 'q ' + [k, 0, 0, -k, X * pt, (pageH - Y) * pt].map(f2).join(' ') + ' cm ' + (ctx.rand ? '' : '0 0 100 100 re W n ');
     for (const p of P) {
       const gs = p.op != null && p.op < 1 ? '/' + ctx.gs(p.op) + ' gs ' : '';
       if (p.t === 'rect') { if (p.fillOp === 0) continue; o += 'q ' + gs + rgb(p.fill) + ' rg ' + rrectPath(p.x, p.y, p.w, p.h, p.r) + 'f Q '; }
@@ -3219,9 +3241,12 @@ var qrcode = function() {
         o += 'q ' + gs + [sc, 0, 0, sc, p.x, p.y].map(f2).join(' ') + ' cm ' + rgb(p.stroke) + ' RG ' + rgb(p.stroke) + ' rg ' + f2(p.sw) + ' w 1 J 1 j ';
         if (i.f) o += 'q /' + ctx.gs((p.op != null ? p.op : 1) * ZART) + ' gs ' + pfad(i.f) + 'f Q ';
         o += pfad(i.d) + 'S ' + (i.s ? pfad(i.s) + 'f ' : '') + 'Q ';
+      } else if (p.t === 'text' && p.rot) {
+        const w = textWidth(p.str, p.font, p.size), a = p.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+        o += 'q ' + gs + rgb(p.fill) + ' rg BT ' + (p.font === 'reg' ? '/F3' : '/F1') + ' 1 Tf ' + [p.size * c, p.size * s, p.size * s, -p.size * c, p.x - w / 2 * c, p.y - w / 2 * s].map(v => v.toFixed(4)).join(' ') + ' Tm (' + pdfText(p.str) + ') Tj ET Q ';
       } else if (p.t === 'text') {
         const w = textWidth(p.str, p.font, p.size);
-        const fname = p.font === 'obl' ? '/F2' : p.font === 'reg' ? '/F3' : '/F1';
+        const fname = p.font === 'reg' ? '/F3' : '/F1';
         o += 'q ' + gs + rgb(p.fill) + ' rg BT ' + fname + ' 1 Tf ' + [p.size, 0, 0, -p.size, p.x - w / 2, p.y].map(f2).join(' ') + ' Tm (' + pdfText(p.str) + ') Tj ET Q ';
       } else if (p.t === 'qr') {
         const n = p.m.length, q = p.size / n;
@@ -3236,7 +3261,7 @@ var qrcode = function() {
     return o + 'Q\n';
   }
 
-  const api = { front, back, toSVG, toPDF, fit, textWidth, cardColor, cardLink, qrMatrix, parsePath, iconPaths, hash, lum, normText };
+  const api = { front, back, token, toSVG, toPDF, fit, textWidth, cardColor, cardLink, qrMatrix, parsePath, iconPaths, hash, lum, normText };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HWRender = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -3298,6 +3323,7 @@ var qrcode = function() {
       let s = '';
       for (const sl of pg.slots) {
         const x = G.x0 + sl.c * (opts.size + opts.gap), y = G.y0 + sl.r * (opts.size + opts.gap);
+        if (sl.item.token) { ctx.rand = true; s += R.toPDF(R.token(sl.item.token, pg.side === 'back' ? 4 : 0), x, y, opts.size, PH, ctx); continue; }
         const key = pg.side + '|' + sl.item.deck.id + '|' + sl.item.card.id;
         let prims = cache.get(key);
         if (!prims) { prims = pg.side === 'front' ? R.front(sl.item.card, sl.item.deck) : R.back(sl.item.card, sl.item.deck); }
@@ -3305,7 +3331,8 @@ var qrcode = function() {
       }
       if (opts.cutMarks) s += cutMarks(G, opts, pt);
       // Fußzeile
-      const label = 'Hitwerk · Seite ' + (pi + 1) + '/' + pages.length + ' · ' + (pg.side === 'front' ? 'Vorderseiten (QR)' : 'Rückseiten (Jahr)');
+      const tk = pg.slots.some(q => q.item.token);
+      const label = (tk ? 'Hitwerk-Tokens' : 'Hitwerk') + ' · Seite ' + (pi + 1) + '/' + pages.length + ' · ' + (tk ? (pg.side === 'front' ? 'Vorderseiten' : 'Rückseiten') : pg.side === 'front' ? 'Vorderseiten (QR)' : 'Rückseiten (Jahr)');
       s += 'q 0.55 0.55 0.55 rg BT /F3 6.5 Tf ' + (8 * pt).toFixed(2) + ' ' + (3.2 * pt).toFixed(2) + ' Td (' + label.replace(/·/g, '\\267') + ') Tj ET Q\n';
       streams.push(s);
       if (onProgress) onProgress((pi + 1) / pages.length);
@@ -3316,11 +3343,10 @@ var qrcode = function() {
     const add = (body) => { objs.push(body); return objs.length; };
     const catalogId = add(null), pagesId = add(null);
     const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-    const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-BoldOblique /Encoding /WinAnsiEncoding >>');
     const f3 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     let gsDict = '';
     for (const [op, name] of Object.entries(gsNames)) { const id = add('<< /Type /ExtGState /ca ' + op + ' /CA ' + op + ' >>'); gsDict += '/' + name + ' ' + id + ' 0 R '; }
-    const res = '<< /Font << /F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R /F3 ' + f3 + ' 0 R >> /ExtGState << ' + gsDict + '>> >>';
+    const res = '<< /Font << /F1 ' + f1 + ' 0 R /F3 ' + f3 + ' 0 R >> /ExtGState << ' + gsDict + '>> >>';
     const kids = [];
     for (const s of streams) {
       const raw = enc(s);
@@ -4416,6 +4442,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       return '<div class="row b" style="margin-bottom:14px"><h1 style="margin:0">Decks</h1><button class="btn pri" data-act="newDeck">' + ic('plus') + 'Neues Deck</button></div>' +
         (decks.length ? '<div class="covers">' + decks.map(d => '<a class="cover" href="#/deck/' + esc(d.id) + '">' + coverSVG(d) + '<b>' + esc(d.name) + '</b><span class="mut small">' + n1(d.cards.length, 'Karte', 'Karten') + (d.cards.length ? ' · ' + spanne(d.cards) : '') + '</span></a>').join('') + '</div>' : '<p class="mut">Du hast noch kein Deck. Nimm ein fertiges von unten oder erstelle ein eigenes.</p>') +
         (frei.length ? '<h2 style="margin-top:34px">Fertige Decks</h2><p class="mut small" style="margin-top:-4px">Sofort spielbar und druckbar. Du kannst sie danach beliebig ändern.</p><div class="libs">' + frei.map(l => { const d = Object.assign(newDeck(l.name, l.genre), { cards: l.cards }); return '<div class="lib"><div class="pv">' + coverSVG(d) + '</div><div class="info"><b>' + esc(l.name) + '</b><div class="mut small">' + l.cards.length + ' Karten · ' + spanne(l.cards) + '</div></div><button class="btn sm" data-act="libAdd" data-k="' + l.key + '" aria-label="' + esc(l.name) + ' hinzufügen">Hinzufügen</button></div>'; }).join('') + '</div>' : '') +
+        '<a class="tklink" href="#/tokens">' + tokenSVG(PCOLORS[0]) + '<span><b>Tokens drucken</b><span class="mut small">Zum Überspringen, Kaufen und für Einsprüche</span></span>' + ic('right') + '</a>' +
         '<div class="row" style="margin-top:22px"><button class="btn sm ghost" data-act="importFile">Deck-Datei laden</button><button class="btn sm ghost" data-act="tonCheck" data-id="*" data-ruhe="Alle Hörproben prüfen">' + tpText('*', 'Alle Hörproben prüfen') + '</button></div>';
     }
   };
@@ -4781,7 +4808,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         '<li><b>iPhone/iPad:</b> PDF erstellen → Teilen → Drucken → „Beidseitig“ einschalten.</li>' +
         '<li><b>Von Hand wenden:</b> erst alle QR-Seiten drucken, Stapel wenden (lange Kante), dann die Jahres-Seiten.</li>' +
         '<li>Erst einen Bogen testen. Etwas dickeres Papier (160–250 g/m²) macht die Karten stabil.</li></ul></div></div>' +
-        '<div class="panel"><h3>Vorschau Bogen 1</h3><div class="grid2" id="pr-pv"></div></div>';
+        '' + '<a class="tklink" href="#/tokens">' + tokenSVG(PCOLORS[0]) + '<span><b>Tokens drucken</b><span class="mut small">Zum Überspringen, Kaufen und für Einsprüche</span></span>' + ic('right') + '</a>' + '<div class="panel"><h3>Vorschau Bogen 1</h3><div class="grid2" id="pr-pv"></div></div>';
     },
     mount(id) {
       const d = deckById(id); if (!d) return;
@@ -4796,6 +4823,33 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     }
   };
   ACT.prSet = (el) => { const v = el.dataset.v; pr[el.dataset.k] = /^\d+$/.test(v) ? +v : v; store.set('hw.print', pr); rerender(); };
+  // Tokens: 5 Stück je Farbe, so viele kann jeder höchstens haben. Farben wie die Spielerfarben.
+  const tkp = Object.assign({ size: 30, layout: 'long', n: 4 }, store.get('hw.tokenprint', {}));
+  const TKO = () => ({ size: tkp.size, layout: tkp.layout, gap: 4, margin: 8, cutMarks: false });
+  const tkItems = () => PCOLORS.slice(0, tkp.n).flatMap(f => Array.from({ length: 5 }, () => ({ token: f })));
+  VIEWS.tokens = {
+    html() {
+      const G = P.grid(tkp.size, 4, 8), zahl = tkp.n * 5, bogen = Math.ceil(zahl / G.per), seg = (k, liste, cls) => '<div class="seg ' + cls + '">' + liste.map(([v, t]) => '<button data-act="tkSet" data-k="' + k + '" data-v="' + v + '" aria-pressed="' + (tkp[k] === v) + '" class="' + (tkp[k] === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div>';
+      return '<a href="#/decks" class="btn sm ghost" style="margin-bottom:10px">' + ic('left') + 'Decks</a><h1>Tokens drucken</h1>' +
+        '<div class="tkreihe" aria-hidden="true">' + PCOLORS.slice(0, tkp.n).map(f => tokenSVG(f)).join('') + '</div>' +
+        '<div class="grid2"><div class="panel col">' +
+        '<div><div class="mut small">Spieler</div>' + seg('n', [2, 3, 4, 5, 6, 7, 8].map(n => [n, n]), 'wide') + '</div>' +
+        '<div><div class="mut small">Durchmesser</div>' + seg('size', [25, 30, 35].map(s => [s, s + ' mm']), 'wide') + '</div>' +
+        '<div><div class="mut small">Druckart</div>' + seg('layout', [['long', 'Beidseitig (lange Kante)'], ['short', 'Beidseitig (kurze Kante)'], ['fronts', 'Einseitig']], 'stack') + '</div>' +
+        '<p class="small mut">' + zahl + ' Tokens, 5 je Farbe · ' + n1(bogen, 'Bogen', 'Bögen') + ' A4</p>' +
+        '<button class="btn pri big" data-act="makeTokens">PDF erstellen</button><div id="pdf-out"></div>' +
+        '</div><div class="panel"><h3>So werden sie gut</h3><ul class="small mut steps"><li>Mit <b>100 % / Originalgröße</b> auf festes Papier (200–300 g/m²) drucken.</li><li>Für dickere Tokens einseitig drucken, auf Pappe kleben und dann ausschneiden. Ein Kreisstanzer in der passenden Größe spart Zeit.</li><li>Die Rückseiten haben etwas Farbe über den Rand hinaus, damit beim Schneiden nichts Weißes stehen bleibt.</li></ul>' +
+        '<h3>So spielt ihr damit</h3><ul class="small mut steps"><li>Jeder startet mit 2 Tokens und hat höchstens 5.</li><li>Titel und Interpret gewusst: 1 Token dazu.</li><li>Song überspringen oder Einspruch erheben: 1 Token.</li><li>Karte kaufen: 3 Tokens.</li></ul></div></div>' +
+        '<div class="panel"><h3>Vorschau Bogen 1</h3><div class="grid2" id="pr-pv"></div></div>';
+    },
+    mount() {
+      const pl = P.plan(tkItems(), TKO()), G = pl.G;
+      $('#pr-pv').innerHTML = pl.pages.slice(0, tkp.layout === 'fronts' ? 1 : 2).map(pg => '<div><div class="small mut" style="margin-bottom:6px">' + (pg.side === 'front' ? 'Vorderseiten' : 'Rückseiten (gespiegelt)') + '</div><svg class="tkbogen" viewBox="0 0 210 297" role="img" aria-label="Vorschau">' + pg.slots.map(s => tokenSVG(s.item.token).replace('<svg ', '<svg x="' + (G.x0 + s.c * (tkp.size + 4)) + '" y="' + (G.y0 + s.r * (tkp.size + 4)) + '" width="' + tkp.size + '" height="' + tkp.size + '" ')).join('') + '</svg></div>').join('');
+    }
+  };
+  function tokenSVG(f) { return R.toSVG(R.token(f), 'tksvg'); }
+  ACT.tkSet = (el) => { const v = el.dataset.v; tkp[el.dataset.k] = /^\d+$/.test(v) ? +v : v; store.set('hw.tokenprint', tkp); rerender(); };
+  ACT.makeTokens = async (el) => { el.disabled = true; try { const res = await P.build(tkItems(), TKO()); pdfFertig(res, 'Hitwerk_Tokens.pdf'); } finally { el.disabled = false; } };
   ACT.makePdf = async (el, ev, force) => {
     const d = deckById(el.dataset.id); if (!d.cards.length) return toast('Das Deck hat noch keine Karten.', true);
     const missing = d.cards.filter(c => !c.sid).length;
@@ -4809,17 +4863,20 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     }
     el.disabled = true; const out = $('#pdf-out'); out.innerHTML = '<div class="progress" style="margin-top:10px"><i></i></div>';
     const res = await P.build(d.cards.map(c => ({ card: c, deck: d })), Object.assign({ margin: 6 }, pr), (p) => { const b = $('#pdf-out i'); if (b) b.style.width = Math.round(p * 100) + '%'; });
-    const blob = new Blob([res.bytes], { type: 'application/pdf' });
-    const name = safeName(d.name) + '_Karten.pdf';
-    const url = URL.createObjectURL(blob);
     el.disabled = false;
+    pdfFertig(res, safeName(d.name) + '_Karten.pdf');
+  };
+  function pdfFertig(res, name) {
+    const out = $('#pdf-out'); if (!out) return;
+    const blob = new Blob([res.bytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
     const file = new File([blob], name, { type: 'application/pdf' });
     const canShare = navigator.canShare && navigator.canShare({ files: [file] });
-    out.innerHTML = '<p class="small" style="color:var(--grn)">✓ PDF fertig (' + res.pages + ' Seiten, ' + Math.round(res.bytes.length / 1024) + ' KB)</p><div class="row">' +
+    out.innerHTML = '<p class="small" style="color:var(--grn)">✓ PDF fertig (' + n1(res.pages, 'Seite', 'Seiten') + ', ' + Math.round(res.bytes.length / 1024) + ' KB)</p><div class="row">' +
       (canShare ? '<button class="btn pri" id="pdf-share">Teilen / Drucken</button>' : '') +
       '<a class="btn" href="' + url + '" target="_blank" rel="noopener">Öffnen</a><a class="btn ghost" href="' + url + '" download="' + esc(name) + '">Herunterladen</a></div>';
     const sh = $('#pdf-share'); if (sh) sh.onclick = () => navigator.share({ files: [file], title: name }).catch(() => { });
-  };
+  }
 
   // ================= EINSTELLUNGEN =================
   VIEWS.settings = {
