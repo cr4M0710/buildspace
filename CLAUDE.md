@@ -95,6 +95,15 @@ Jede Seite lädt im `<head>` (nicht `defer`) `<script src="knopf.js"></script>` 
 - Automatisch erkannt (nichts zu tun): Kopieren (sobald die Seite etwas in die Zwischenablage legt), Buttons „Prüfen“/„Antwort abgeben“/„Beitreten“, `data-fav`, Hell/Dunkel (`#themeBtn`, `#theme-btn`) und Ton-Knöpfe, Checkbox-Schalter (`.switch`, `.toggle` …).
 - Bestehende Seiten: Zuordnungen stehen in `REGELN` in `knopf.js` (Datei → Selektor → Muster). Bei „halten“ wird ein `confirm()` oder ein eigenes Ja/Nein-Fenster der Seite automatisch bestätigt; Seiten, die „Nochmal tippen“ verlangen, bekommen `{ taps: 2 }`.
 
+## Mehrere Geräte in einer Lobby (`lobby.js`)
+
+Marc möchte, dass bei den Spielen in **Freizeit** jeder am eigenen Gerät in derselben Lobby mitspielen kann. Für neue Spiele (und alte ohne eigenen Online-Teil) gibt es dafür `lobby.js`: Raumcode, QR-Code, Link `?raum=CODE`, Spitzname, Spielerliste, Teams, Host-Einstellungen, Nachzügler, automatisches Wiederverbinden, Raum-Menü im Spiel. PeerJS lädt erst beim Öffnen eines Raums. Aufbau und Funktionen stehen oben in der Datei; Beispiele: `minispiele.html` (Züge), `lueckenlos.html` (Rennen mit durchscheinenden Mitspielern), `sprudelsturm.html` (Echtzeit, Klasse `Net`).
+- Im `<head>` `<script src="lobby.js"></script>`, Seite in `MULTIPLAYER_FILES` (`protect.js`), Tag `mehrgeraete`.
+- Der Host ist die Zentrale und entscheidet (Ergebnis, Schaden, Punkte); Nachrichten von anderen Geräten immer prüfen, Namen nur als Text ausgeben, einzelne Nachrichten unter 16 KB.
+- Ohne `lobby.js` muss das Spiel allein weiterlaufen (`window.BuildspaceLobby ? … : null`).
+- Testen mit mindestens drei Browser-Fenstern: beitreten, Runde zu Ende spielen, Gerät neu laden, Host schließt den Raum.
+- Eigene, ältere Online-Teile haben: Wizard, Nachtwache (bis 4), Pummelparty, Kart Krawall, Blockwerk, Jelly Rush, Turnier-Arena, Spielesalon, Hitwerk.
+
 ## Gemeinsamer Look für Grafiken (`szene.js` 3D, `stil.js` 2D)
 
 Damit Spiele und Tools nicht aus einzelnen flachen Teilen bestehen, gibt es zwei gemeinsame Stil-Dateien (wie `knopf.js` als lokale Datei eingebunden; `tools/schulspace.py` bettet sie ein):

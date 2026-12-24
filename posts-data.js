@@ -130,7 +130,7 @@ const posts = [
    },
    {
     title: "Nachtwache",
-    excerpt: "Fünf Nächte allein auf einer Fernmeldestelle im Wald: Tore vernageln, Aggregat am Laufen halten, Meldung machen und bis zum Morgen durchhalten. Allein oder zu zweit.",
+    excerpt: "Fünf Nächte allein auf einer Fernmeldestelle im Wald: Tore vernageln, Aggregat am Laufen halten, Meldung machen und bis zum Morgen durchhalten. Allein oder zu viert, jeder am eigenen Gerät.",
     date: "2026-09-18",
     category: "freizeit",
     subcategory: null,
@@ -138,7 +138,7 @@ const posts = [
     emoji: "🌙",
     tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Night Watch",
-    excerptEn: "Five nights alone at a radio station in the woods: board up the gates, keep the generator running, report in and hold out until morning. Solo or for two."
+    excerptEn: "Five nights alone at a radio station in the woods: board up the gates, keep the generator running, report in and hold out until morning. Solo or with up to four players, each on their own device."
    },
    {
     title: "Zahlen-Werkstatt",
@@ -397,15 +397,15 @@ const posts = [
    },
    {
     title: "Minispiele",
-    excerpt: "Fünf Klassiker für zwischendurch: Mühle, Dame, MiniGolf, Billard und Sudoku.",
+    excerpt: "Fünf Klassiker für zwischendurch: Mühle, Dame, MiniGolf, Billard und Sudoku. Allein gegen den Computer oder mit bis zu 8 Geräten im selben Raum, Beitritt per QR-Code.",
     date: "2026-09-29",
     category: "freizeit",
     subcategory: null,
     url: "minispiele.html",
     emoji: "🎯",
-    tags: ["spiel"],
+    tags: ["spiel", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Mini Games",
-    excerptEn: "Five classics for a quick break: Nine Men's Morris, Checkers, Mini Golf, Billiards and Sudoku."
+    excerptEn: "Five classics for a quick break: Nine Men's Morris, Checkers, Mini Golf, Billiards and Sudoku. Solo against the computer or with up to 8 devices in one room, join by QR code."
    },
    {
     title: "Klecks-Wache",
@@ -663,15 +663,15 @@ const posts = [
    },
    {
     title: "Lückenlos",
-    excerpt: "Einparken ohne Kratzer: 30 Lücken in vier Stufen, vom Kompaktwagen bis zum Gespann mit Anhänger. Wer etwas berührt, fängt von vorn an.",
+    excerpt: "Einparken ohne Kratzer: 50 Lücken in sechs Stufen, vom Kompaktwagen bis zum Lieferwagen im Stadtverkehr. Wer etwas berührt, fängt von vorn an. Allein oder mit bis zu 12 Geräten um die Wette, Beitritt per QR-Code.",
     date: "2026-10-07",
     category: "freizeit",
     subcategory: null,
     url: "lueckenlos.html",
     emoji: "🚗",
-    tags: ["spiel", "einzelarbeit"],
+    tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Gapless",
-    excerptEn: "Parking without a scratch: 30 spaces in four stages, from a compact car to a rig with a trailer. Touch anything and you start over."
+    excerptEn: "Parking without a scratch: 50 spaces in six stages, from a compact car to a delivery van in city traffic. Touch anything and you start over. Solo or as a race on up to 12 devices, join by QR code."
    },
    {
     title: "Kochfaul",
@@ -1785,14 +1785,14 @@ const posts = [
    },
    {
     title: "Sprudelsturm",
-    excerpt: "3D-Teamshooter im Cartoon-Look: Als lebende Limoflasche Zapfstellen erobern, mit vier Klassen, Panzer, Buggy und Flugzeug, drei Karten und Computergegnern. Für iPhone, iPad und Computer.",
+    excerpt: "3D-Teamshooter im Cartoon-Look: Als lebende Limoflasche Zapfstellen erobern, mit vier Klassen, Panzer, Buggy und Flugzeug, drei Karten und Computergegnern. Allein oder im Team mit bis zu 8 Geräten, Beitritt per QR-Code. Für iPhone, iPad und Computer.",
     date: "2026-12-23",
     category: "freizeit",
     subcategory: null,
     url: "sprudelsturm.html",
     emoji: "🥤",
-    tags: ["spiel", "einzelarbeit"],
+    tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Soda Storm",
-    excerptEn: "Cartoon 3D team shooter: play as a living soda bottle and capture taps, with four classes, a tank, a buggy and a plane, three maps and computer opponents. For iPhone, iPad and computer."
+    excerptEn: "Cartoon 3D team shooter: play as a living soda bottle and capture taps, with four classes, a tank, a buggy and a plane, three maps and computer opponents. Solo or in teams on up to 8 devices, join by QR code. For iPhone, iPad and computer."
    },
 ];

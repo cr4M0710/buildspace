@@ -968,7 +968,10 @@
     "kritzelei.html",
     "hitwerk.html",
     "placemat.html",
-    "stundenblick.html"
+    "stundenblick.html",
+    "minispiele.html",
+    "lueckenlos.html",
+    "sprudelsturm.html"
   ];
   function isMultiplayerPage_() { return MULTIPLAYER_FILES.indexOf(currentPageFile()) !== -1; }
   function joinKey_() { return "buildspace_join_" + currentPageFile(); }
