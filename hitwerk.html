@@ -139,7 +139,7 @@ details.panel{padding:6px 16px}details.panel[open]{padding-bottom:16px}
 .trow .yr{font-weight:800;font-size:1.05rem;width:56px;text-align:center;border-radius:9px;padding:8px 0;flex:none;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .trow .tt{flex:1;min-width:0;cursor:pointer}
 .trow .tt b,.trow .tt>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.trow .tt b{font-weight:600}.trow .tt>span{color:var(--mut);font-size:.88rem}
+.trow .tt b{font-weight:500;transform:skewX(-12deg)}.trow .tt>span{color:var(--mut);font-size:.88rem}
 .trow .fix{flex:1 0 100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:2px 0 6px 68px;font-size:.88rem}
 .trow .icb{margin:0 -6px 0 -8px;color:var(--mut)}
 .iconpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px}
@@ -206,7 +206,7 @@ main.spiel{padding-top:2px}
 .tlin:before{content:"";position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:4px;background:var(--line)}
 .mini{flex:none;width:96px;height:96px;border-radius:11px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 6px;text-align:center;position:relative;box-shadow:0 3px 9px var(--shade);margin:0 3px}
 .mini .a,.mini .t{font-size:.72rem;line-height:1.1;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;width:100%;overflow-wrap:anywhere}
-.mini .t{font-weight:400;font-style:italic}
+.mini .t{font-weight:400;font-style:normal;transform:skewX(-12deg)}
 .mini .y{font-size:1.75rem;font-weight:800;letter-spacing:-.045em;line-height:.95;font-variant-numeric:tabular-nums}
 .mini.new{animation:pop .5s .62s var(--feder) both}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
@@ -2948,6 +2948,7 @@ var qrcode = function() {
   const charIdx = {}; for (let i = 0; i < W.chars.length; i++) charIdx[W.chars[i]] = i;
   const FONTS = { bold: 'Helvetica-Bold', kur: 'Helvetica', reg: 'Helvetica' };
 
+  const SCHRAEG = Math.tan(12 * Math.PI / 180);   // kursive Titel: Neigung selbst rechnen, unabhängig von den Schriften des Geräts
   function normText(s) {
     return String(s || '').normalize('NFC').replace(/[‘’‛]/g, "'").replace(/\s+/g, ' ').trim();
   }
@@ -3119,7 +3120,7 @@ var qrcode = function() {
         const sc = p.s / 24;
         o += '<g transform="translate(' + p.x + ' ' + p.y + ') scale(' + sc + ')"' + op + '>' + iconPaths(p.key, p.stroke, p.sw) + '</g>';
       } else if (p.t === 'text') {
-        o += '<text x="' + +p.x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" text-anchor="middle" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-weight="' + (p.font === 'bold' ? 700 : 400) + '"' + (p.font === 'kur' ? ' font-style="italic"' : '') + (p.rot ? ' transform="rotate(' + p.rot.toFixed(2) + ' ' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ')"' : '') + ' font-size="' + p.size + '" fill="' + p.fill + '"' + op + '>' + esc(p.str) + '</text>';
+        o += '<text x="' + +p.x.toFixed(2) + '" y="' + p.y.toFixed(2) + '" text-anchor="middle" font-family="Helvetica Neue,Helvetica,Arial,sans-serif" font-weight="' + (p.font === 'bold' ? 700 : 400) + '"' + (p.font === 'kur' ? ' transform="translate(' + (p.y * SCHRAEG).toFixed(2) + ' 0) skewX(-12)"' : '') + (p.rot ? ' transform="rotate(' + p.rot.toFixed(2) + ' ' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ')"' : '') + ' font-size="' + p.size + '" fill="' + p.fill + '"' + op + '>' + esc(p.str) + '</text>';
       } else if (p.t === 'qr') {
         const n = p.m.length, q = p.size / n; let d = '';
         for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
@@ -3247,8 +3248,8 @@ var qrcode = function() {
         o += 'q ' + gs + rgb(p.fill) + ' rg BT ' + (p.font === 'reg' ? '/F3' : '/F1') + ' 1 Tf ' + [p.size * c, p.size * s, p.size * s, -p.size * c, p.x - w / 2 * c, p.y - w / 2 * s].map(v => v.toFixed(4)).join(' ') + ' Tm (' + pdfText(p.str) + ') Tj ET Q ';
       } else if (p.t === 'text') {
         const w = textWidth(p.str, p.font, p.size);
-        const fname = p.font === 'kur' ? '/F2' : p.font === 'reg' ? '/F3' : '/F1';
-        o += 'q ' + gs + rgb(p.fill) + ' rg BT ' + fname + ' 1 Tf ' + [p.size, 0, 0, -p.size, p.x - w / 2, p.y].map(f2).join(' ') + ' Tm (' + pdfText(p.str) + ') Tj ET Q ';
+        const fname = p.font === 'bold' ? '/F1' : '/F3', kx = p.font === 'kur' ? SCHRAEG : 0;
+        o += 'q ' + gs + rgb(p.fill) + ' rg BT ' + fname + ' 1 Tf ' + [p.size, 0, p.size * kx, -p.size, p.x - w / 2, p.y].map(f2).join(' ') + ' Tm (' + pdfText(p.str) + ') Tj ET Q ';
       } else if (p.t === 'qr') {
         const n = p.m.length, q = p.size / n;
         o += 'q ' + rgb(p.fill) + ' rg ';
@@ -3344,11 +3345,10 @@ var qrcode = function() {
     const add = (body) => { objs.push(body); return objs.length; };
     const catalogId = add(null), pagesId = add(null);
     const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
-    const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>');
     const f3 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
     let gsDict = '';
     for (const [op, name] of Object.entries(gsNames)) { const id = add('<< /Type /ExtGState /ca ' + op + ' /CA ' + op + ' >>'); gsDict += '/' + name + ' ' + id + ' 0 R '; }
-    const res = '<< /Font << /F1 ' + f1 + ' 0 R /F2 ' + f2 + ' 0 R /F3 ' + f3 + ' 0 R >> /ExtGState << ' + gsDict + '>> >>';
+    const res = '<< /Font << /F1 ' + f1 + ' 0 R /F3 ' + f3 + ' 0 R >> /ExtGState << ' + gsDict + '>> >>';
     const kids = [];
     for (const s of streams) {
       const raw = enc(s);
