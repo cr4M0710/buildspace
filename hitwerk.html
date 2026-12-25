@@ -3560,6 +3560,9 @@ var qrcode = function() {
     return j && j.tracks && j.tracks.items[0] ? trackToCard(j.tracks.items[0]) : null;
   }
 
+  // Song zu einer Karte: zuerst über die Aufnahme-Kennung (ISRC), sonst über Interpret und Titel
+  async function finde(c) { if (c.isrc) { try { const r = await search('isrc:' + c.isrc); if (r) return r; } catch (e) { if (e.auth || e.frist) throw e; } } return search(c.artist + ' ' + c.title); }
+
   // ---- Wiedergabe (Spotify Connect, Premium) ----
   async function devices() { const j = await api('/me/player/devices'); return (j && j.devices) || []; }
   // Spielt einen Song über Spotify Connect. iOS legt die Spotify-App im Hintergrund oft schlafen –
@@ -3661,7 +3664,7 @@ var qrcode = function() {
   }
   const originalYear = async (card) => (await originalYears([card]))[0];
 
-  const api_ = { redirectUri, clientId, setClientId, token, loggedIn, logout, login, handleRedirect, api, parseLink, cleanTitle, trackToCard, importLink, search, devices, play, pause, laeuft, originalYear, originalYears, MB_GRUPPE };
+  const api_ = { redirectUri, clientId, setClientId, token, loggedIn, logout, login, handleRedirect, api, parseLink, cleanTitle, trackToCard, importLink, search, finde, devices, play, pause, laeuft, originalYear, originalYears, MB_GRUPPE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api_; else root.HWSpotify = api_;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -5166,7 +5169,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   }
   function tonMerken(card, ok) { const d = deckById(card.deckId), c = d && d.cards.find(x => d.id + '|' + x.id === card.id); if (c && c.ton !== ok) { c.ton = ok; saveDecks(); } }
   async function spotifyStart(card, aktuell) {
-    if (!card.sid) { try { const r = await S.search(card.artist + ' ' + card.title); if (r) card.sid = r.sid; } catch (e) { if (e.auth) throw e; } if (!card.sid) return false; }
+    if (!card.sid) { try { const r = await S.finde(card); if (r) card.sid = r.sid; } catch (e) { if (e.auth) throw e; } if (!card.sid) return false; }
     if (!aktuell()) return false;
     const sa = setup.startAt; const pos = sa === -1 ? (20 + Math.floor(Math.random() * 40)) * 1000 : sa * 1000;
     if (play.via === 'preview') V.pause();
@@ -5222,7 +5225,30 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   // ---------- Gedruckte Karten im Spiel scannen ----------
   function deckStyle(d) { return { id: d.id, name: d.name, palette: d.palette, icons: d.icons, front: d.front, backIcons: d.backIcons, showName: d.showName, frontIcons: d.frontIcons, frontBg: d.frontBg }; }
   function gameCard(c, d) { return Object.assign({}, c, { id: c.sid ? 'sp_' + c.sid : d.id + '|' + c.id, deckId: d.id, ds: deckStyle(d) }); }
+  // ---------- Karten anderer Musikspiele ----------
+  // Ihr Code enthält nur Set und Kartennummer. Den Song dazu liefert die Liste in assets/hitwerk/sets/ (ein Set je Datei).
+  const setsDa = new Map();
+  function fremderCode(t) {
+    t = String(t || '').trim();
+    let m = t.match(/^(?:https?:\/\/)?(?:www\.)?hitstergame\.com\/([a-z0-9/_-]+?)\/0*(\d+)\/?(?:[?#].*)?$/i); if (m) return { set: m[1].toLowerCase().replace(/\//g, '-'), nr: m[2] };
+    m = t.match(/^(?:https?:\/\/)?app\.hitsternordics\.com\/resources\/songs\/0*(\d+)\/?(?:[?#].*)?$/i); return m ? { set: 'nordics', nr: m[1] } : null;
+  }
+  async function fremdeKarte(f) {
+    let l = setsDa.get(f.set);
+    if (!l) {
+      const c = new AbortController(), z = setTimeout(() => c.abort(), 9000); let q = null;
+      try { q = await fetch('assets/hitwerk/sets/' + encodeURIComponent(f.set) + '.json', { signal: c.signal }); l = q.ok ? await q.json() : null; }
+      catch (e) { throw new Error('Die Kartenliste lädt gerade nicht. Prüfe die Internetverbindung und scanne nochmal.'); } finally { clearTimeout(z); }
+      if (!l && q.status !== 404) throw new Error('Die Kartenliste lädt gerade nicht. Scanne die Karte gleich nochmal.');
+      if (l) setsDa.set(f.set, l);
+    }
+    const k = l && Object.prototype.hasOwnProperty.call(l, f.nr) && l[f.nr];
+    if (!k) throw new Error('Diese Karte kennt Hitwerk noch nicht (Set ' + f.set + ', Nummer ' + f.nr + ').');
+    return { id: 'set_' + f.set + '_' + f.nr, sid: '', artist: k[0], title: k[1], year: k[2], isrc: k[3] || null };
+  }
+  const fremdDeck = () => Object.assign(newDeck('', 'party'), { id: 'fremd' });
   async function resolveScan(text) {
+    const f = fremderCode(text); if (f) { const c = await fremdeKarte(f); return Object.assign(gameCard(c, fremdDeck()), { id: c.id }); }
     const L = S.parseLink(text);
     const pref = [...(setup.decks || []).map(deckById).filter(Boolean), ...decks];
     if (L && L.type === 'track') {
@@ -5246,7 +5272,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     const g = net.game; if (!g || g.seed !== spiel) return;
     applyAction({ type: g.phase === 'seed' ? 'seedCard' : 'scanCard', card }, by);
   }
-  const istSongCode = (t) => { const L = S.parseLink(t); return !!(L && L.type === 'track') || /^https:\/\/open\.spotify\.com\/search\/./.test(t); };
+  const istSongCode = (t) => { if (fremderCode(t)) return true; const L = S.parseLink(t); return !!(L && L.type === 'track') || /^https:\/\/open\.spotify\.com\/search\/./.test(t); };
 
   // ---------- Kamera ----------
   // Läuft nur, solange wirklich gescannt wird. Nach dem ersten Song-Code geht sie sofort aus, dann kommt onText.
@@ -5255,7 +5281,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   let camStop = null, letzter = '', gesehen = 0;
   const KAMERA = { video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 15, max: 30 } }, audio: false }, KAMERA_MAX = 30000;
   function startCamera(v, onText, onAus) {
-    let stream = null, timer = 0, ende = 0, stopped = false;
+    let stream = null, timer = 0, ende = 0, stopped = false, runde = false;
     const stop = () => {
       if (stopped) return; stopped = true; clearTimeout(timer); clearTimeout(ende); document.removeEventListener('visibilitychange', weg);
       if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); }); stream = null; try { v.pause(); v.srcObject = null; } catch (e) { }
@@ -5273,28 +5299,28 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       ende = setTimeout(() => aus('Kamera ausgeschaltet, um Akku zu sparen. Zum Scannen einfach wieder starten.'), KAMERA_MAX);
       let det = null; try { if ('BarcodeDetector' in window) det = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { }
       const cv = document.createElement('canvas'); cv.width = cv.height = 480; const cx = cv.getContext('2d', { willReadFrequently: true });
-      // Fünfmal pro Sekunde reicht und spart Akku
+      // Rund sechsmal pro Sekunde reicht und spart Akku
       const suche = async () => {
         if (stopped) return;
         try {
           if (v.readyState >= 2 && v.videoWidth) {
             let txt = null;
             if (det) { try { const r = await det.detect(v); if (r[0]) txt = r[0].rawValue; } catch (e) { det = null; } }
-            else { const s = Math.min(v.videoWidth, v.videoHeight); cx.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, 480, 480); const r = window.jsQR(cx.getImageData(0, 0, 480, 480).data, 480, 480, { inversionAttempts: 'dontInvert' }); if (r) txt = r.data; }
+            else { const s = Math.min(v.videoWidth, v.videoHeight); cx.drawImage(v, (v.videoWidth - s) / 2, (v.videoHeight - s) / 2, s, s, 0, 0, 480, 480); runde = !runde; if (!runde) { cx.globalCompositeOperation = 'difference'; cx.fillStyle = '#fff'; cx.fillRect(0, 0, 480, 480); cx.globalCompositeOperation = 'source-over'; } const r = window.jsQR(cx.getImageData(0, 0, 480, 480).data, 480, 480, { inversionAttempts: 'dontInvert' }); if (r) txt = r.data; }   // abwechselnd auch helle Codes auf dunklem Grund
             if (stopped) return;
             if (txt && txt === letzter) { const noch = Date.now() - gesehen < 1500; gesehen = Math.max(gesehen, Date.now()); if (noch) txt = null; }
             if (txt && !istSongCode(txt)) { falscherCode(); txt = null; }
             if (txt) { const f = $('.toast.err'); if (f) f.remove(); letzter = txt; gesehen = Date.now(); stop(); onText(txt); return; }
           }
         } catch (e) { console.error(e); }
-        if (!stopped) timer = setTimeout(suche, 200);
+        if (!stopped) timer = setTimeout(suche, 160);
       };
       suche();
     })();
     return stop;
   }
   let hinweisBis = 0;
-  function falscherCode() { if (Date.now() < hinweisBis) return; hinweisBis = Date.now() + 4000; toast('Das ist kein Song-Code von Hitwerk oder Spotify.', true); }
+  function falscherCode() { if (Date.now() < hinweisBis) return; hinweisBis = Date.now() + 4000; toast('Diesen Code kennt Hitwerk nicht. Halte die QR-Seite einer Musikkarte in den Rahmen.', true); }
   // Nach dem Scan: Solange der Song gesucht wird, ist der Scan-Knopf durch einen Hinweis ersetzt
   function suchen(an) { clearTimeout(ui.suchT); if (!!ui.sucht === an) return; ui.sucht = an; if (an) ui.suchT = setTimeout(() => suchen(false), 15000); if (route().v === 'game') renderGame(); }
   ACT.scanTurn = () => {
@@ -5577,7 +5603,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   VIEWS.scan = {
     html() {
       letzter = ''; Object.assign(sc, { link: '', card: null, deck: null, auf: false, fehler: '', laedt: false });
-      return '<h1>Karte scannen</h1><p class="mut">QR-Code einer gedruckten Karte in den Rahmen halten. Der Song startet verdeckt' + (S.loggedIn() ? ' in deiner Spotify-App.' : ' als Hörprobe.') + ' Danach geht die Kamera aus.</p>' +
+      return '<h1>Karte scannen</h1><p class="mut">QR-Code einer gedruckten Karte in den Rahmen halten. Der Song startet verdeckt' + (S.loggedIn() ? ' in deiner Spotify-App.' : ' als Hörprobe.') + ' Danach geht die Kamera aus. Auch viele gekaufte Musikkarten funktionieren.</p>' +
         '<div id="sc-res"></div><div id="sc-cam" class="hide"><p class="small mut center" id="sc-hint"></p><div class="scanframe"><video class="scan" id="scv" playsinline muted></video></div></div>' +
         '<div class="center" id="sc-start"><div class="mystery" style="width:min(60vw,240px);margin:8px auto 20px">' + platte(GENRES.party.pal, { act: 'scanStart', icon: 'scan', label: 'Kamera starten' }) + '</div><button class="btn pri big" data-act="scanStart">' + ic('scan') + 'Kamera starten</button></div>';
     }
@@ -5599,8 +5625,12 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   async function handleScan(txt) {
     const L = S.parseLink(txt); if (!$('#sc-res')) return;
     if (sc.an) scStopp();
-    let card = null, deck = null, link = txt;
-    if (L && L.type === 'track') { link = 'https://open.spotify.com/track/' + L.id; for (const d of decks) { const c = d.cards.find(c => c.sid === L.id); if (c) { card = c; deck = d; break; } } }
+    const f = fremderCode(txt); let card = null, deck = null, link = txt;
+    if (f) {
+      const nr = ++scNr; $('#sc-start').classList.add('hide'); $('#sc-res').innerHTML = '<p class="mut center" role="status">Karte erkannt, Song wird gesucht …</p>';
+      try { card = await fremdeKarte(f); } catch (e) { if (nr === scNr && $('#sc-res')) { letzter = ''; sc.link = ''; stopScanner(); toast(e.message, true); } return; }
+      if (nr !== scNr || !$('#sc-res')) return; deck = fremdDeck(); link = R.cardLink(card);
+    } else if (L && L.type === 'track') { link = 'https://open.spotify.com/track/' + L.id; for (const d of decks) { const c = d.cards.find(c => c.sid === L.id); if (c) { card = c; deck = d; break; } } }
     else {
       let q = ''; try { q = decodeURIComponent(txt.split('/search/')[1] || '').trim(); } catch (e) { }
       // Karten ohne Link können ihn inzwischen bekommen haben, der gedruckte Code bleibt aber gleich
@@ -5626,7 +5656,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     try {
       if (S.loggedIn()) {
         let sid = sc.sid || (c && c.sid);
-        if (!sid && c) { const r = await S.search(c.artist + ' ' + c.title); sid = r && r.sid; if (sid) { c.sid = sid; saveDecks(); } if (!da()) return; }
+        if (!sid && c) { const r = await S.finde(c); sid = r && r.sid; if (sid) { c.sid = sid; saveDecks(); } if (!da()) return; }
         if (!sid) throw new Error('Diesen Song findet Spotify nicht.');
         await S.play(sid, 0);
       } else if (!await V.play(c, da)) throw new Error('Zu diesem Song gibt es keine Hörprobe.');
