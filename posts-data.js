@@ -1795,4 +1795,16 @@ const posts = [
     titleEn: "Soda Storm",
     excerptEn: "Cartoon 3D team shooter: play as a living soda bottle and capture taps, with four classes, a tank, a buggy and a plane, three maps and computer opponents. Solo or in teams on up to 8 devices, join by QR code. For iPhone, iPad and computer."
    },
+   {
+    title: "Kalthafen",
+    excerpt: "Taktik-Shooter in einem verschneiten Hafen: Störsender aufstellen oder entschärfen, Ausrüstung kaufen, anvisieren und im Team mit Computer-Mitspielern gewinnen. Allein gegen Bots in drei Stärken, 2 gegen 2 bis 5 gegen 5. Für iPhone, iPad und Computer.",
+    date: "2026-12-25",
+    category: "freizeit",
+    subcategory: null,
+    url: "kalthafen.html",
+    emoji: "⚓",
+    tags: ["spiel", "einzelarbeit"],
+    titleEn: "Cold Harbour",
+    excerptEn: "Tactical shooter in a snowy harbour: set up or disarm the jammer, buy equipment, aim down sights and win with computer teammates. Solo against bots at three levels, 2 v 2 to 5 v 5. For iPhone, iPad and computer."
+   },
 ];
