@@ -27,7 +27,8 @@ var CONFIG = {
   PENDING_DAYS: 7,              // unbestätigte Anmeldungen danach löschen
   KEEP_MAIL_QUOTA: 5,           // so viele Mails bleiben als Reserve übrig
   GITHUB_REPO: "cr4M0710/buildspace",  // Commit-Nachrichten = „Was ist neu“ bei Updates
-  MAX_UPDATES: 10               // höchstens so viele Updates pro Ausgabe
+  MAX_UPDATES: 10,              // höchstens so viele Updates pro Ausgabe
+  CATEGORIES: ["schule"]        // nur diese Bereiche kommen in den Newsletter (kein Freizeit, kein Handball)
 };
 
 var HEAD = ["email", "status", "token", "angemeldet", "bestaetigt"];
@@ -218,7 +219,7 @@ function findUpdates_(posts, fresh, since) {
   var changed;
   try { changed = changedPages_(list); } catch (err) { console.warn("Fingerabdrücke nicht prüfbar: " + err); changed = null; }
   var notes = commitNotes_(since);   // null, wenn keine Quelle erreichbar
-  var known = allKeys_(posts);
+  var known = allKeys_(posts.concat(LEFT_OUT));
   var out = [];
   list.forEach(function (path) {
     var p = byPath[path];
@@ -415,7 +416,7 @@ function sendTestDigest() {
   var notes = commitNotes_(new Date(Date.now() - 7 * 86400000)) || [];
   var newPaths = {};
   posts.forEach(function (p) { newPaths[pagePath_(p.url)] = true; });
-  var updates = [], used = {}, known = allKeys_(all);
+  var updates = [], used = {}, known = allKeys_(all.concat(LEFT_OUT));
   all.forEach(function (p) {
     var path = pagePath_(p.url);
     if (!path || newPaths[path] || used[path]) return;
@@ -443,14 +444,20 @@ function previewFor_(previews, url) {
   return m && m.file ? CONFIG.SITE_URL + "/assets/newsletter/previews/" + m.file + (m.v ? "?v=" + m.v : "") : "";
 }
 
+/* Weggelassene Tools (Freizeit, Handball): ihre Namen bleiben bekannt, damit ihre
+   Commit-Nachrichten nicht versehentlich einem Schul-Tool zugeordnet werden */
+var LEFT_OUT = [];
+
 function loadPosts_() {
   var previews = loadPreviews_();
   var resp = UrlFetchApp.fetch(CONFIG.SITE_URL + "/posts-data.js?nocache=" + Date.now(), { muteHttpExceptions: true });
   if (resp.getResponseCode() !== 200) throw new Error("posts-data.js nicht erreichbar (" + resp.getResponseCode() + ")");
   var list = new Function(resp.getContentText() + "; return posts;")();
   var byUrl = {}, out = [];
+  LEFT_OUT = [];
   list.forEach(function (p) {
     if (!p || !p.url || p.gate) return;            // geschützte Unterrichtsmaterialien nicht verlinken
+    if (CONFIG.CATEGORIES.indexOf(p.category) === -1) { LEFT_OUT.push({ url: p.url, title: p.title }); return; }
     if (byUrl[p.url]) { byUrl[p.url].areas.push(area_(p)); return; }
     var item = { url: p.url, title: p.title, excerpt: short_(p.excerpt), icon: icon_(p), preview: previewFor_(previews, p.url), date: p.date || "", areas: [area_(p)] };
     byUrl[p.url] = item;

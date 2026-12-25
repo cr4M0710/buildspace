@@ -422,6 +422,26 @@ test("Updates: Sammel-Änderung ohne passende Nachricht wird nicht gelistet", ()
   eq(e.mails.length, before, "keine Mail ohne Neues");
 });
 
+test("Nur Schule: Freizeit und Handball erscheinen weder als neu noch als verbessert", () => {
+  postsSrc = original;
+  const e = makeEnv();
+  e.ctx.setup();
+  confirmed(e, "a@example.org");
+  const extra = (src, url, title, cat) => addPost(src, url, title).replace(new RegExp('category: "schule"(?=[^{}]*' + url + ')'), 'category: "' + cat + '"');
+  postsSrc = extra(extra(original, "nur-spass.html", "Nur Spaß", "freizeit"), "nur-ball.html", "Nur Ball", "handball");
+  ok(/category: "freizeit"[^{}]*nur-spass/.test(postsSrc) && /category: "handball"[^{}]*nur-ball/.test(postsSrc), "Testdaten falsch");
+  let n = e.mails.length;
+  eq(e.ctx.sendWeeklyDigest().sent, 0, "nur Freizeit/Handball neu: keine Mail");
+  eq(e.mails.length, n);
+  postsSrc = addPost(postsSrc, "neu-schule.html", "Neu Schule");
+  eq(e.ctx.sendWeeklyDigest().tools, 1);
+  const m = e.mails[e.mails.length - 1];
+  ok(m.htmlBody.includes("neu-schule.html"), "Schul-Tool fehlt");
+  ok(!/nur-spass|nur-ball/.test(m.htmlBody + m.body), "Freizeit/Handball darf nicht drinstehen");
+  const orte = e.ctx.loadPosts_().map((p) => p.areas.join());
+  ok(orte.length > 20 && orte.every((a) => a.indexOf("Schule") === 0), "nur Schule laden");
+});
+
 test("Updates allein: eigener Betreff, Versand auch ohne neue Tools", () => {
   postsSrc = original;
   const e = makeEnv();
