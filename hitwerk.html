@@ -69,6 +69,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--link);outline-of
 .seg.wide{display:flex;width:100%}.seg.wide button{flex:1 1 0;padding:8px 6px}
 .seg.stack{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));width:100%}.seg.stack button{text-align:left}
 .seg button.on{background:var(--bg3);color:var(--txt)}
+.seg.vier{display:grid;grid-template-columns:repeat(4,1fr);width:100%}.seg.vier button{padding:8px 4px}.clipf p{margin:8px 2px 0}.modal .clipf{margin-bottom:18px}.clipin{margin-top:10px;gap:12px}.clipin input{width:110px;font-size:1.15rem;font-weight:700}
 .chk{display:flex;align-items:center;gap:12px;cursor:pointer;min-height:44px}
 .chk input{width:24px;height:24px;accent-color:var(--pri);flex:none;margin:0}
 .opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border:0;background:var(--bg);border-radius:14px;padding:12px 14px;cursor:pointer;transition:box-shadow .2s}
@@ -4924,7 +4925,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.restoreDemo = () => { decks = decks.filter(d => d.id !== 'demo'); decks.push(demoDeck()); saveDecks(); toast('Demo-Deck wiederhergestellt'); };
 
   // ================= SPIEL-EINRICHTUNG =================
-  const setup = Object.assign({ source: 'digital', decks: [], decades: [], players: [{ name: 'Spieler 1' }, { name: 'Spieler 2' }], mode: 'classic', target: 10, tokens: true, timer: 0, devices: 'one', playback: 'preview', startAt: 0 }, store.get(LSK.setup, {}));
+  const setup = Object.assign({ source: 'digital', decks: [], decades: [], players: [{ name: 'Spieler 1' }, { name: 'Spieler 2' }], mode: 'classic', target: 10, tokens: true, timer: 0, devices: 'one', playback: 'preview', startAt: 0, clip: 0, clipEigen: false }, store.get(LSK.setup, {}));
   if (setup.playback === 'connect' && !S.loggedIn()) setup.playback = 'preview';
   const net = { role: 'local', room: null, code: null, guests: new Map(), me: null, lobby: null, game: null };
   // Karten der gewählten Decks, gefiltert nach Jahrzehnten
@@ -4964,7 +4965,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         (setup.playback === 'connect' ? (S.loggedIn() ? '<div class="field"><div class="lb">Songs starten</div>' + seg('startAt', [[0, 'am Anfang'], [30, 'ab 0:30'], [-1, 'zufällig']]) + '</div>' : '<p class="small warn" style="margin:4px 2px">Dafür zuerst <a href="#/settings">Spotify verbinden</a>.</p>') : '') + '</div></div>' +
         '<details class="panel"><summary>Regeln<span class="mut small" style="font-weight:400">' + [solo ? '' : setup.target + ' Karten', setup.timer ? setup.timer + ' s Zeit' : 'ohne Zeitlimit', setup.mode === 'classic' ? (setup.tokens ? 'mit Tokens' : 'ohne Tokens') : ''].filter(Boolean).join(' · ') + '</span><span class="chev">' + ic('chev') + '</span></summary><div class="col" style="gap:16px">' +
         (solo ? '' : '<div class="field"><div class="lb">Karten bis zum Sieg</div>' + seg('target', [5, 8, 10, 12, 15].map(n => [n, n])) + '</div>') +
-        '<div class="field"><div class="lb">Zeit zum Einordnen</div>' + seg('timer', [[0, 'offen'], [20, '20 s'], [30, '30 s'], [60, '60 s']]) + '</div>' +
+        (setup.playback === 'open' ? '' : clipFeld()) + '<div class="field"><div class="lb">Zeit zum Einordnen</div>' + seg('timer', [[0, 'offen'], [20, '20 s'], [30, '30 s'], [60, '60 s']]) + '</div>' +
         (setup.mode === 'classic' ? '<label class="chk"><input type="checkbox" id="su-tok"' + (setup.tokens ? ' checked' : '') + '><span>Mit Tokens<span class="mut small" style="display:block">überspringen (1), Einspruch (1), Karte kaufen (3)</span></span></label>' : '') +
         (solo ? '' : '<div class="field"><div class="lb">Karten</div>' + seg('source', [['digital', 'Digital ziehen'], ['scan', 'Gedruckte scannen']]) + (scan ? '<p class="small mut">Ihr zieht vom gedruckten Stapel und scannt jede Karte. Hitwerk legt sie digital an und prüft das Jahr' + (S.loggedIn() ? '.' : '. Erkannt werden Karten aus den gewählten Decks, andere nur mit verbundenem Spotify.') + '</p>' : '') + '</div>') +
         '</div></details>' +
@@ -4975,6 +4976,27 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       const t = $('#su-tok'); if (t) t.onchange = () => { setup.tokens = t.checked; saveSetup(); rerender(); };
     }
   };
+  // Ausschnitt in Sekunden (0 = ganz). Gilt, bis die Karte aufgedeckt ist.
+  const CLIPS = [5, 10, 15, 20, 25, 30];
+  const clipS = () => Math.max(0, Math.min(600, Math.round(+setup.clip) || 0));
+  function clipFeld() {
+    const s = clipS(), eigen = !!s && (setup.clipEigen || !CLIPS.includes(s)), kn = (v, n, an) => '<button data-act="clipSet" data-v="' + v + '" aria-pressed="' + an + '" class="' + (an ? 'on' : '') + '">' + n + '</button>';
+    return '<div class="field clipf"><div class="lb">Song stoppen nach</div><div class="seg vier">' + kn(0, 'Nie', !s) + CLIPS.map(v => kn(v, v + ' s', !eigen && s === v)).join('') + kn('x', 'Eigene', eigen) + '</div>' +
+      (eigen ? '<label class="row clipin">Sekunden<input type="number" inputmode="numeric" min="1" max="600" step="1" data-clip value="' + s + '"></label>' : '') +
+      (s ? '<p class="small mut">Tippst du danach auf die Platte, läuft derselbe Ausschnitt noch einmal. Nach dem Aufdecken gibt es kein Limit mehr.' + (s > 30 ? ' Hörproben sind höchstens 30 Sekunden lang, länger geht es nur mit Spotify.' : '') + '</p>' : '') + '</div>';
+  }
+  function clipNeu() { saveSetup(); document.querySelectorAll('.clipf').forEach(e => { e.outerHTML = clipFeld(); }); }
+  ACT.clipSet = (el) => { const v = el.dataset.v; setup.clipEigen = v === 'x'; setup.clip = v === 'x' ? clipS() || 12 : +v; clipNeu(); if (v === 'x') { const i = $('.modal [data-clip]') || $('[data-clip]'); if (i) { i.focus(); i.select(); } } };
+  document.addEventListener('input', (e) => { if (e.target.matches && e.target.matches('[data-clip]')) { const v = Math.round(+e.target.value); if (v >= 1 && v <= 600) { setup.clip = v; saveSetup(); } } });
+  document.addEventListener('change', (e) => { if (e.target.matches && e.target.matches('[data-clip]')) { setup.clip = Math.max(1, Math.min(600, Math.round(+e.target.value) || clipS() || 12)); clipNeu(); } });
+  // Stoppt nach dem Ausschnitt. Bei Hörproben zählt die wirklich gespielte Zeit, falls der Ton zwischendurch lädt.
+  let clipT = 0;
+  function clipAn(vorschau, gilt, stopp) {
+    clearTimeout(clipT); const s = clipS(); if (!s) return;
+    const rest = () => vorschau ? s - V.au.currentTime : 0;
+    const zu = () => { if (!gilt()) return; const r = rest(); if (vorschau && r > .12) { clipT = setTimeout(zu, r * 1000); return; } stopp(); };
+    clipT = setTimeout(zu, (vorschau ? Math.max(.05, rest()) : s) * 1000);
+  }
   function saveSetup() { store.set(LSK.setup, setup); }
   function joinURL(code) { return S.redirectUri() + '#/join/' + code; }
   function joinQR(code) { const m = R.qrMatrix(joinURL(code)); return R.toSVG([{ t: 'qr', x: 0, y: 0, size: 100, m, fill: '#000' }]); }
@@ -5152,7 +5174,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         if (!r) return ohneTon(card);
         play.info = r;
       }
-      play.id = card.id; play.playing = true;
+      play.id = card.id; play.playing = true; clipSpiel(card, tok);
       if (erst && ui.deadline && net.game.phase === 'listen') ui.deadline = Date.now() + net.game.settings.timer * 1000;   // Uhr läuft erst ab dem ersten Ton
     } catch (e) {
       if (tok !== play.tok || e.name === 'AbortError') return;
@@ -5160,6 +5182,10 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       if (e.name === 'NotAllowedError') { play.bitte = true; play.info = e.fund || null; play.id = e.fund ? card.id : null; }   // Browser will ein Tippen: Platte pulsiert
       else { play.bitte = true; toast(e.netz ? (navigator.onLine === false ? 'Keine Internetverbindung. Tippe auf die Platte, sobald du wieder online bist.' : 'Hörproben gerade nicht erreichbar. Tippe auf die Platte für einen neuen Versuch.') : 'Der Song startet nicht. Tippe auf die Platte für einen neuen Versuch.', true); }
     } finally { if (tok === play.tok) { play.busy = false; refreshPlayUI(); sendState(); } }
+  }
+  function clipSpiel(card, tok) {
+    const verdeckt = () => tok === play.tok && play.playing && net.game && net.game.current && net.game.current.id === card.id;
+    clearTimeout(clipT); if (verdeckt()) clipAn(play.via === 'preview', verdeckt, () => { play.clipAus = card.id; stopSong(); });
   }
   // Kein Ton zu diesem Song: unbemerkt gegen den nächsten tauschen
   function ohneTon(card) {
@@ -5171,7 +5197,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   async function spotifyStart(card, aktuell) {
     if (!card.sid) { try { const r = await S.finde(card); if (r) card.sid = r.sid; } catch (e) { if (e.auth) throw e; } if (!card.sid) return false; }
     if (!aktuell()) return false;
-    const sa = setup.startAt; const pos = sa === -1 ? (20 + Math.floor(Math.random() * 40)) * 1000 : sa * 1000;
+    const sa = setup.startAt; const pos = play.pos && play.pos.id === card.id && play.pos.sa === sa ? play.pos.ms : sa === -1 ? (20 + Math.floor(Math.random() * 40)) * 1000 : sa * 1000; play.pos = { id: card.id, sa, ms: pos };   // Wiederholen = dieselbe Stelle
     if (play.via === 'preview') V.pause();
     play.device = await S.play(card.sid, pos, play.device); play.via = 'connect';
     // Kurz darauf nachsehen, ob Spotify wirklich spielt, sonst einmal neu anstoßen und notfalls die Hörprobe nehmen
@@ -5189,11 +5215,11 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.playToggle = () => {
     const g = net.game, c = curCard() || (g && g.result && g.result.card); if (!c || net.role === 'guest') return;
     if (play.playing) { return stopSong(); }
-    if (play.via === 'preview' && play.id === c.id && play.info && V.au.src === play.info.url && !V.au.error) { const a = V.au; if (a.ended) a.currentTime = 0; return a.play().then(() => { play.bitte = false; play.playing = true; refreshPlayUI(); sendState(); }, () => startSong(c)); }
+    if (play.via === 'preview' && play.id === c.id && play.info && V.au.src === play.info.url && !V.au.error) { const a = V.au, s = clipS(); if (a.ended || (s && g.current && a.currentTime > s - .3)) a.currentTime = 0; return a.play().then(() => { play.bitte = false; play.playing = true; clipSpiel(c, play.tok); refreshPlayUI(); sendState(); }, () => startSong(c)); }
     return startSong(c);
   };
   let ringT = 0;
-  V.au.addEventListener('timeupdate', () => { if (Date.now() - ringT < 450) return; ringT = Date.now(); const p = $('#g-disc .platte') || $('#sc-res .platte'); if (p && V.au.duration > 1) p.style.setProperty('--p', (V.au.currentTime / V.au.duration * 100).toFixed(1)); });
+  V.au.addEventListener('timeupdate', () => { if (Date.now() - ringT < 450) return; ringT = Date.now(); const p = $('#g-disc .platte') || $('#sc-res .platte'); if (p && V.au.duration > 1) { const s = clipS(), offen = p.closest('#sc-res') ? sc.auf : !(net.game && net.game.current); p.style.setProperty('--p', Math.min(100, V.au.currentTime / (s && !offen ? Math.min(s, V.au.duration) : V.au.duration) * 100).toFixed(1)); } });
   ['ended', 'pause'].forEach(n => V.au.addEventListener(n, () => { if (hoer.id) { if (n === 'ended') hoerStopp(); return; } if (play.playing && play.via === 'preview' && net.role !== 'guest' && V.au.src === (play.info || {}).url) { play.playing = false; refreshPlayUI(); sendState(); } if (sc.an) { sc.an = false; scUI(); } }));
   function refreshPlayUI() {
     const p = $('#g-disc .platte'); if (!p) return;
@@ -5586,7 +5612,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     const g = net.game;
     modal('<h2>Spiel</h2>' + (g ? '<div class="col" style="gap:16px;margin-bottom:20px">' + g.players.map(p => '<div><div class="prow"><span class="dot" style="background:' + p.color + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><b>' + esc(p.name) + '</b><span class="mut small">' + n1(p.timeline.length, 'Karte', 'Karten') + '</span></div><div class="row" style="gap:4px;margin-top:8px">' + p.timeline.map(c => { const k = R.cardColor(c, deckOfCard(c)); return '<span style="background:' + k + ';color:' + (R.lum(k) > 0.33 ? '#111' : '#fff') + ';border-radius:7px;padding:3px 7px;font-weight:700;font-size:.85rem">' + esc(c.year) + '</span>'; }).join('') + '</div></div>').join('') + '</div>' : '') +
       (net.role === 'host' ? '<p class="mut">Raumcode <b style="color:var(--txt);letter-spacing:.12em">' + net.code + '</b></p>' : '') +
-      '<div class="col"><button class="btn pri" ' + CLOSE + '>Weiterspielen</button>' +
+      (net.role !== 'guest' && pbMode() !== 'open' ? clipFeld() : '') + '<div class="col"><button class="btn pri" ' + CLOSE + '>Weiterspielen</button>' +
       (net.role !== 'guest' && curCard() ? '<a class="btn ghost" href="' + esc(R.cardLink(curCard())) + '" target="_blank" rel="noopener">Song in Spotify öffnen (verrät den Titel)</a>' : '') + (net.role !== 'guest' ? '<a class="btn ghost" href="#/">Pause, später weiterspielen</a><button class="btn danger" data-act="endGame">Spiel beenden</button>' : '<button class="btn danger" data-act="leaveRoom">Raum verlassen</button>') + '</div>');
   };
   ACT.endGame = async () => { closeModal(); if (!await ask('Spiel wirklich beenden? Der Spielstand geht verloren.', 'Beenden')) return; stopSong(); store.del(LSK.game); net.game = null; sendState(); go('#/'); };
@@ -5605,7 +5631,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       letzter = ''; Object.assign(sc, { link: '', card: null, deck: null, auf: false, fehler: '', laedt: false });
       return '<h1>Karte scannen</h1><p class="mut">QR-Code einer gedruckten Karte in den Rahmen halten. Der Song startet verdeckt' + (S.loggedIn() ? ' in deiner Spotify-App.' : ' als Hörprobe.') + ' Danach geht die Kamera aus. Auch viele gekaufte Musikkarten funktionieren.</p>' +
         '<div id="sc-res"></div><div id="sc-cam" class="hide"><p class="small mut center" id="sc-hint"></p><div class="scanframe"><video class="scan" id="scv" playsinline muted></video></div></div>' +
-        '<div class="center" id="sc-start"><div class="mystery" style="width:min(60vw,240px);margin:8px auto 20px">' + platte(GENRES.party.pal, { act: 'scanStart', icon: 'scan', label: 'Kamera starten' }) + '</div><button class="btn pri big" data-act="scanStart">' + ic('scan') + 'Kamera starten</button></div>';
+        '<div class="center" id="sc-start"><div class="mystery" style="width:min(60vw,240px);margin:8px auto 20px">' + platte(GENRES.party.pal, { act: 'scanStart', icon: 'scan', label: 'Kamera starten' }) + '</div><button class="btn pri big" data-act="scanStart">' + ic('scan') + 'Kamera starten</button><div style="margin-top:30px;text-align:left">' + clipFeld() + '</div></div>';
     }
   };
   ACT.scanStart = () => kameraAn();
@@ -5664,6 +5690,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     } catch (e) { if (e.name !== 'NotAllowedError' && e.name !== 'AbortError') fehler = e.message; }
     if (!da()) return;
     Object.assign(sc, { an, fehler, laedt: false }); scUI();
+    clearTimeout(clipT); const verdeckt = () => da() && sc.an && !sc.auf; if (verdeckt()) clipAn(!S.loggedIn(), verdeckt, () => { scStopp(); scUI(); });
   }
   const scStopp = () => { scNr++; sc.an = false; sc.laedt = false; if (S.loggedIn()) S.pause().catch(() => { }); else V.pause(); };
   ACT.scToggle = () => { if (sc.an || sc.laedt) { scStopp(); scUI(); } else return scPlay(); };
