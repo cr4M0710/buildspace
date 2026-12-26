@@ -1797,7 +1797,7 @@ const posts = [
    },
    {
     title: "Kalthafen",
-    excerpt: "Taktik-Shooter auf vier eigenen Karten (Hafen, Ziegelei, Almhof, Palmenhaus): Störsender aufstellen oder entschärfen, Ausrüstung kaufen, anvisieren und im Team gewinnen. Allein mit Bots in drei Stärken oder zusammen mit bis zu 8 Geräten, Beitritt per QR-Code. Für iPhone, iPad und Computer.",
+    excerpt: "Taktik-Shooter auf vier eigenen Karten (Hafen, Ziegelei, Almhof, Palmenhaus): Störsender aufstellen oder entschärfen, Ausrüstung kaufen, dem Team Befehle geben und gemeinsam gewinnen, dazu Gefecht und Waffenlauf. Allein mit Bots in drei Stärken oder zusammen mit bis zu 8 Geräten, Beitritt per QR-Code. Für iPhone, iPad und Computer.",
     date: "2026-12-25",
     category: "freizeit",
     subcategory: null,
@@ -1805,6 +1805,6 @@ const posts = [
     emoji: "⚓",
     tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Cold Harbour",
-    excerptEn: "Tactical shooter on four original maps (harbour, brickworks, alpine village, palm house): set up or disarm the jammer, buy equipment, aim down sights and win as a team. Solo with bots at three levels or together on up to 8 devices, join by QR code. For iPhone, iPad and computer."
+    excerptEn: "Tactical shooter on four original maps (harbour, brickworks, alpine village, palm house): set up or disarm the jammer, buy equipment, give your team orders and win together, plus skirmish and weapon run modes. Solo with bots at three levels or together on up to 8 devices, join by QR code. For iPhone, iPad and computer."
    },
 ];
