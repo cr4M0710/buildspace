@@ -306,6 +306,10 @@ button.dot{border:0;padding:0;cursor:pointer;width:38px;height:38px}.dot{box-sha
 .bs{display:flex;gap:5px;align-items:center;font-weight:700;font-size:.92rem;color:var(--red)}.bs svg{width:20px;height:20px}.bs.s1,.bs.s2{color:var(--grn)}
 .linkb{border:0;background:none;padding:6px;font:inherit;color:var(--txt);text-decoration:underline;cursor:pointer}
 @media(prefers-reduced-motion:reduce){.bf.kann,.bf.neu{animation:none}}
+
+.bkmini{width:52px;height:52px;flex:none!important;display:grid;grid-template-columns:repeat(3,1fr);gap:3px;padding:5px;background:#fff;border-radius:8px}.bkmini i{border-radius:3px}
+#bd-set{gap:20px}#bd-set .lb{margin-bottom:8px}.bkat.klein{font-size:.95rem;padding:6px 14px}.bfrage .chip.on{background:var(--txt);color:var(--bg)}
+#bingo-set .tklink{background:var(--bg3);margin:10px 0 0}
 </style>
   <script src="knopf.js"></script>
 </head>
@@ -3064,12 +3068,12 @@ var qrcode = function() {
     return b;
   }
   // Noch ein Feld zu setzen?
-  const wartet = (g, p) => { const u = g.phase === 'reveal' && g.result && g.result.urteil[p.id]; return !!u && u.ok > 0 && u.feld == null && !u.voll && !g.stechen && frei(p, g.result.kat).length > 0; };
+  const wartet = (g, p) => { const u = g.phase === 'reveal' && g.result && g.result.urteil[p.id]; return !g.settings.gedruckt && !!u && u.ok > 0 && u.feld == null && !u.voll && !g.stechen && frei(p, g.result.kat).length > 0; };
   const loeschbar = (g, pid) => g.players.flatMap(p => p.id === pid ? [] : p.karte.m.map((m, i) => m && !(g.result && g.result.urteil[p.id] && g.result.urteil[p.id].feld === i) ? { pid: p.id, i } : null).filter(Boolean));
-  const darfLoeschen = (g, p) => { const u = g.phase === 'reveal' && g.result && g.result.urteil[p.id]; return !!u && u.ok === 2 && !u.geloescht && g.settings.loeschen && !g.stechen && loeschbar(g, p.id).length > 0; };
+  const darfLoeschen = (g, p) => { const u = g.phase === 'reveal' && g.result && g.result.urteil[p.id]; return !g.settings.gedruckt && !!u && u.ok === 2 && !u.geloescht && g.settings.loeschen && !g.stechen && loeschbar(g, p.id).length > 0; };
 
   function newGame(opts) {
-    const s = Object.assign({ groesse: 4, papier: false, loeschen: true, timer: 0 }, opts.settings, { mode: 'bingo', tokens: false });
+    const s = Object.assign({ groesse: 4, papier: false, gedruckt: false, loeschen: true, timer: 0 }, opts.settings, { mode: 'bingo', tokens: false });
     s.kats = [...new Set(s.kats || [])].filter(k => Object.prototype.hasOwnProperty.call(KATS, k)); if (s.kats.length < 2) s.kats = PAKETE.leicht.slice();
     s.groesse = [3, 4, 5].includes(s.groesse) ? s.groesse : 4;
     const seed = opts.seed != null ? opts.seed : Math.floor(Math.random() * 2 ** 31), rand = E().rng(seed);
@@ -3079,7 +3083,7 @@ var qrcode = function() {
     // Alle bekommen gleich viele Felder je Farbe, nur anders verteilt
     const n2 = s.groesse * s.groesse, reihum = E().shuffle(s.kats.slice(), rand), felder = Array.from({ length: n2 }, (_, i) => reihum[i % reihum.length]);
     const players = opts.players.map((p, i) => ({ id: p.id || 'p' + i, name: p.name, color: p.color, device: p.device || null, timeline: [], tokens: 0, karte: { k: E().shuffle(felder.slice(), rand), m: Array(n2).fill(false) }, stats: { ok: 0, no: 0, streak: 0, best: 0, genau: 0, named: 0, stolen: 0, worst: null } }));
-    return { v: 1, seed, step: 0, runde: 0, settings: s, players, pile: scan ? [] : cards, discard: [], turn: 0, phase: 'draw', kat: null, vorher: [], current: null, antworten: {}, placeIdx: null, challenges: [], named: false, result: null, winner: null, lost: false, log: ['Bingo gestartet: ' + players.length + (players.length > 1 ? ' Personen, ' : ' Person, ') + s.groesse + ' × ' + s.groesse + ' Felder'] };
+    return { v: 1, seed, step: 0, runde: 0, settings: s, players, pile: scan ? [] : cards, discard: [], turn: 0, phase: 'draw', kat: null, vorher: [], current: null, antworten: {}, placeIdx: null, challenges: [], named: false, result: null, winner: null, lost: false, log: ['Bingo gestartet: ' + players.length + (players.length > 1 ? ' Personen, ' : ' Person, ') + (s.gedruckt ? 'gedruckte Karten' : s.groesse + ' × ' + s.groesse + ' Felder')] };
   }
   function ziehe(g) {
     if (!g.pile.length) { if (!g.discard.length) return false; g.pile = E().shuffle(g.discard, E().rng(g.seed + g.step)); g.discard = []; g.log.push('Ablagestapel neu gemischt'); }
@@ -3141,7 +3145,7 @@ var qrcode = function() {
         u.ok = w; if (!w && u.feld != null) { p.karte.m[u.feld] = false; u.feld = null; } r.correct = Object.keys(r.urteil).some(i => r.urteil[i].ok); break;
       }
       case 'bFeld': {
-        const p = wer(action.pid), u = r && r.urteil[p.id], i = action.i | 0; if (g.phase !== 'reveal' || !u || !u.ok || u.voll || g.stechen) err('Gerade kannst du kein Feld setzen.');
+        const p = wer(action.pid), u = r && r.urteil[p.id], i = action.i | 0; if (g.phase !== 'reveal' || !u || !u.ok || u.voll || g.stechen || g.settings.gedruckt) err('Gerade kannst du kein Feld setzen.');
         if (p.karte.k[i] !== r.kat || p.karte.m[i]) err('Das Feld passt nicht zur Kategorie.'); setze(g, p, i); break;
       }
       case 'bLoesch': {
@@ -3159,7 +3163,8 @@ var qrcode = function() {
         const sieg = (p) => { g.winner = p.id; g.phase = 'over'; g.log.push(p.name + ' hat Bingo!'); };
         if (g.stechen) { if (gut.length === 1) sieg(gut[0]); else if (gut.length) g.stechen = gut.map(p => p.id); }
         else {
-          const L = g.players.filter(p => voll(g, p).length);
+          // Gedruckte Karten kennt das Programm nicht: Die Runde sagt an, wer Bingo hat
+          const an = g.settings.gedruckt, L = an ? g.players.filter(p => Array.isArray(action.bingo) && action.bingo.includes(p.id)) : g.players.filter(p => voll(g, p).length);
           if (L.length === 1) sieg(L[0]);
           else if (L.length) { const mx = Math.max(...L.map(anzahl)), top = L.filter(p => anzahl(p) === mx); if (top.length === 1) sieg(top[0]); else { g.stechen = top.map(p => p.id); g.neueRunde = true; g.log.push('Bingo bei ' + top.map(p => p.name).join(' und ') + ': Stechen'); } }
         }
@@ -3345,7 +3350,7 @@ var qrcode = function() {
   // Symbol: zarte Fläche + Linien + kräftige Flächen
   const ZART = 0.3;
   function iconPaths(key, col, sw) {
-    const i = ICONS[key];
+    const i = typeof key === 'string' ? ICONS[key] : key;
     return (i.f ? '<path d="' + i.f + '" fill="' + col + '" stroke="none" opacity="' + ZART + '"/>' : '') + '<path d="' + i.d + '" fill="none" stroke="' + col + '" stroke-width="' + sw + '" stroke-linecap="round" stroke-linejoin="round"/>' + (i.s ? '<path d="' + i.s + '" fill="' + col + '" stroke="none"/>' : '');
   }
   function toSVG(P, cls) {
@@ -3476,7 +3481,7 @@ var qrcode = function() {
         if (p.stroke) o += rgb(p.stroke) + ' RG ' + f2(p.sw) + ' w ' + circlePath(p.cx, p.cy, p.r) + 'S ';
         o += 'Q ';
       } else if (p.t === 'icon') {
-        const i = ICONS[p.key], sc = p.s / 24;
+        const i = typeof p.key === 'string' ? ICONS[p.key] : p.key, sc = p.s / 24;
         const pfad = (d) => (pathCache[d] || (pathCache[d] = parsePath(d))).map(s => s[0] === 'M' ? f2(s[1]) + ' ' + f2(s[2]) + ' m ' : s[0] === 'L' ? f2(s[1]) + ' ' + f2(s[2]) + ' l ' : s[0] === 'C' ? s.slice(1).map(f2).join(' ') + ' c ' : 'h ').join('');
         o += 'q ' + gs + [sc, 0, 0, sc, p.x, p.y].map(f2).join(' ') + ' cm ' + rgb(p.stroke) + ' RG ' + rgb(p.stroke) + ' rg ' + f2(p.sw) + ' w 1 J 1 j ';
         if (i.f) o += 'q /' + ctx.gs((p.op != null ? p.op : 1) * ZART) + ' gs ' + pfad(i.f) + 'f Q ';
@@ -3578,7 +3583,10 @@ var qrcode = function() {
       if (onProgress) onProgress((pi + 1) / pages.length);
       if (pi % 2 === 1) await new Promise(r => setTimeout(r, 0));
     }
-    // PDF zusammensetzen
+    return Object.assign(await montiere(streams, gsNames, PW, PH, 'Hitwerk Karten'), { grid: G });
+  }
+  async function montiere(streams, gsNames, W, H, titel) {
+    const pt = 72 / 25.4;
     const objs = [];
     const add = (body) => { objs.push(body); return objs.length; };
     const catalogId = add(null), pagesId = add(null);
@@ -3593,7 +3601,7 @@ var qrcode = function() {
       const comp = await deflate(raw);
       const data = comp || raw;
       const sid = add({ dict: '<< /Length ' + data.length + (comp ? ' /Filter /FlateDecode' : '') + ' >>', data });
-      kids.push(add('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + (PW * pt).toFixed(2) + ' ' + (PH * pt).toFixed(2) + '] /Resources ' + res + ' /Contents ' + sid + ' 0 R >>'));
+      kids.push(add('<< /Type /Page /Parent ' + pagesId + ' 0 R /MediaBox [0 0 ' + (W * pt).toFixed(2) + ' ' + (H * pt).toFixed(2) + '] /Resources ' + res + ' /Contents ' + sid + ' 0 R >>'));
     }
     objs[catalogId - 1] = '<< /Type /Catalog /Pages ' + pagesId + ' 0 R /ViewerPreferences << /PrintScaling /None >> >>';
     objs[pagesId - 1] = '<< /Type /Pages /Kids [' + kids.map(k => k + ' 0 R').join(' ') + '] /Count ' + kids.length + ' >>';
@@ -3608,10 +3616,10 @@ var qrcode = function() {
     const xref = len;
     let x = 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n';
     offs.forEach(o => { x += String(o).padStart(10, '0') + ' 00000 n \n'; });
-    x += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalogId + ' 0 R /Info << /Producer (Hitwerk) /Title (Hitwerk Karten) >> >>\nstartxref\n' + xref + '\n%%EOF';
+    x += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root ' + catalogId + ' 0 R /Info << /Producer (Hitwerk) /Title (' + titel + ') >> >>\nstartxref\n' + xref + '\n%%EOF';
     push(enc(x));
     const out = new Uint8Array(len); let p = 0; for (const b of parts) { out.set(b, p); p += b.length; }
-    return { bytes: out, pages: pages.length, grid: G };
+    return { bytes: out, pages: streams.length };
   }
   function cutMarks(G, opts, pt) {
     const L = 4; let s = 'q 0.45 0.45 0.45 RG 0.25 w ';
@@ -3625,7 +3633,7 @@ var qrcode = function() {
     uy.forEach(y => { line(left - 1, y, Math.max(0.5, left - 1 - L), y); line(right + 1, y, Math.min(PW - 0.5, right + 1 + L), y); });
     return s + 'Q\n';
   }
-  const api = { build, plan, grid };
+  const api = { build, montiere, plan, grid };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HWPdf = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -4686,7 +4694,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         lnk('#/decks', 'cards', 'Decks', n1(decks.length, 'Deck', 'Decks') + ' · zusammenstellen, gestalten, drucken') +
         lnk('#/join', 'phone', 'Raum beitreten', 'Mit dem eigenen Handy mitspielen') +
         lnk('#/scan', 'scan', 'Karte scannen', 'Gedruckte Karte verdeckt abspielen') + '</nav>' +
-        '<details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'Spielregeln<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Alle starten mit einer offenen Karte in ihrer Zeitleiste.</li><li>Wer dran ist, hört einen Song und legt ihn dorthin, wo er zeitlich hingehört: davor, dazwischen oder danach.</li><li>Beim Aufdecken zählt nur die Reihenfolge, nicht das genaue Jahr. Liegt die Karte richtig, bleibt sie liegen.</li><li>Mit Tokens kannst du einen Song überspringen (1), eine Karte kaufen (3) oder Einspruch erheben, wenn jemand falsch liegt (1). Einen neuen Token gibt es, wenn du Titel und Interpret nennen kannst: vor dem Aufdecken „Song erkannt“ antippen.</li><li>Wer zuerst 10 Karten hat, gewinnt. Alle, die in dieser Runde noch nicht dran waren, dürfen aber noch nachziehen. Bei Gleichstand gibt es ein Stechen.</li></ol></details><details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'So geht Bingo<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Unter „Neues Spiel“ Bingo wählen und die Kategorien aussuchen.</li><li>Wer dran ist, dreht das Rad. Es bestimmt, was alle zum Song erraten: Jahr, Jahrzehnt, Titel, Interpret und mehr.</li><li>Alle antworten, bevor die Zeit um ist. Am Handy tippt jeder für sich, an einem Gerät reihum oder auf Zettel.</li><li>Wer richtig liegt, setzt auf seiner Bingokarte ein freies Feld in der Farbe der Kategorie.</li><li>Wer ein geschätztes Jahr genau trifft, darf bei jemand anderem ein Feld löschen.</li><li>Die erste volle Reihe gewinnt. Schaffen es mehrere gleichzeitig, zählen die meisten Felder, danach gibt es ein Stechen.</li></ol></details>';
+        '<details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'Spielregeln<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Alle starten mit einer offenen Karte in ihrer Zeitleiste.</li><li>Wer dran ist, hört einen Song und legt ihn dorthin, wo er zeitlich hingehört: davor, dazwischen oder danach.</li><li>Beim Aufdecken zählt nur die Reihenfolge, nicht das genaue Jahr. Liegt die Karte richtig, bleibt sie liegen.</li><li>Mit Tokens kannst du einen Song überspringen (1), eine Karte kaufen (3) oder Einspruch erheben, wenn jemand falsch liegt (1). Einen neuen Token gibt es, wenn du Titel und Interpret nennen kannst: vor dem Aufdecken „Song erkannt“ antippen.</li><li>Wer zuerst 10 Karten hat, gewinnt. Alle, die in dieser Runde noch nicht dran waren, dürfen aber noch nachziehen. Bei Gleichstand gibt es ein Stechen.</li></ol></details><details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'So geht Bingo<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Unter „Neues Spiel“ Bingo wählen und die Kategorien aussuchen.</li><li>Wer dran ist, dreht das Rad. Es bestimmt, was alle zum Song erraten: Jahr, Jahrzehnt, Titel, Interpret und mehr.</li><li>Alle antworten, bevor die Zeit um ist. Am Handy tippt jeder für sich, an einem Gerät reihum oder auf Zettel.</li><li>Wer richtig liegt, setzt auf seiner Bingokarte ein freies Feld in der Farbe der Kategorie. Die Karten gibt es auf dem Bildschirm oder unter „Decks“ zum Ausdrucken.</li><li>Wer ein geschätztes Jahr genau trifft, darf bei jemand anderem ein Feld löschen.</li><li>Die erste volle Reihe gewinnt. Schaffen es mehrere gleichzeitig, zählen die meisten Felder, danach gibt es ein Stechen.</li></ol></details>';
     }
   };
   ACT.neu = () => go('#/play'); ACT.weiter = () => go('#/game');
@@ -4699,7 +4707,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       return '<div class="row b" style="margin-bottom:14px"><h1 style="margin:0">Decks</h1><button class="btn pri" data-act="newDeck">' + ic('plus') + 'Neues Deck</button></div>' +
         (decks.length ? '<div class="covers">' + decks.map(d => '<a class="cover" href="#/deck/' + esc(d.id) + '">' + coverSVG(d) + '<b>' + esc(d.name) + '</b><span class="mut small">' + n1(d.cards.length, 'Karte', 'Karten') + (d.cards.length ? ' · ' + spanne(d.cards) : '') + '</span></a>').join('') + '</div>' : '<p class="mut">Du hast noch kein Deck. Nimm ein fertiges von unten oder erstelle ein eigenes.</p>') +
         (frei.length ? '<h2 style="margin-top:34px">Fertige Decks</h2><p class="mut small" style="margin-top:-4px">Sofort spielbar und druckbar. Du kannst sie danach beliebig ändern.</p><div class="libs">' + frei.map(l => { const d = Object.assign(newDeck(l.name, l.genre), { cards: l.cards }); return '<div class="lib"><div class="pv">' + coverSVG(d) + '</div><div class="info"><b>' + esc(l.name) + '</b><div class="mut small">' + l.cards.length + ' Karten · ' + spanne(l.cards) + '</div></div><button class="btn sm" data-act="libAdd" data-k="' + l.key + '" aria-label="' + esc(l.name) + ' hinzufügen">Hinzufügen</button></div>'; }).join('') + '</div>' : '') +
-        '<a class="tklink" href="#/tokens">' + tokenSVG(PCOLORS[0]) + '<span><b>Tokens drucken</b><span class="mut small">Zum Überspringen, Kaufen und für Einsprüche</span></span>' + ic('right') + '</a>' +
+        '<a class="tklink" href="#/tokens">' + tokenSVG(PCOLORS[0]) + '<span><b>Tokens drucken</b><span class="mut small">Zum Überspringen, Kaufen und für Einsprüche</span></span>' + ic('right') + '</a>' + bkLink() +
         '<div class="row" style="margin-top:22px"><button class="btn sm ghost" data-act="importFile">Deck-Datei laden</button><button class="btn sm ghost" data-act="tonCheck" data-id="*" data-ruhe="Alle Hörproben prüfen">' + tpText('*', 'Alle Hörproben prüfen') + '</button></div>';
     }
   };
@@ -5065,7 +5073,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         '<li><b>iPhone/iPad:</b> PDF erstellen → Teilen → Drucken → „Beidseitig“ einschalten.</li>' +
         '<li><b>Von Hand wenden:</b> erst alle QR-Seiten drucken, Stapel wenden (lange Kante), dann die Jahres-Seiten.</li>' +
         '<li>Erst einen Bogen testen. Etwas dickeres Papier (160–250 g/m²) macht die Karten stabil.</li></ul></div></div>' +
-        '' + '<a class="tklink" href="#/tokens">' + tokenSVG(PCOLORS[0]) + '<span><b>Tokens drucken</b><span class="mut small">Zum Überspringen, Kaufen und für Einsprüche</span></span>' + ic('right') + '</a>' + '<div class="panel"><h3>Vorschau Bogen 1</h3><div class="grid2" id="pr-pv"></div></div>';
+        '' + '<a class="tklink" href="#/tokens">' + tokenSVG(PCOLORS[0]) + '<span><b>Tokens drucken</b><span class="mut small">Zum Überspringen, Kaufen und für Einsprüche</span></span>' + ic('right') + '</a>' + bkLink() + '<div class="panel"><h3>Vorschau Bogen 1</h3><div class="grid2" id="pr-pv"></div></div>';
     },
     mount(id) {
       const d = deckById(id); if (!d) return;
@@ -5166,7 +5174,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.restoreDemo = () => { decks = decks.filter(d => d.id !== 'demo'); decks.push(demoDeck()); saveDecks(); toast('Demo-Deck wiederhergestellt'); };
 
   // ================= SPIEL-EINRICHTUNG =================
-  const setup = Object.assign({ source: 'digital', decks: [], decades: [], players: [{ name: 'Spieler 1' }, { name: 'Spieler 2' }], mode: 'classic', target: 10, tokens: true, timer: 0, devices: 'one', playback: 'preview', startAt: 0, clip: 0, clipEigen: false, nachziehen: true, folge: [], bKats: ['gruppe', 'vor2000', 'jahr4', 'dekade', 'jahr2'], bGroesse: 4, bPapier: 0, bZeit: 25, bLoeschen: true }, store.get(LSK.setup, {}));
+  const setup = Object.assign({ source: 'digital', decks: [], decades: [], players: [{ name: 'Spieler 1' }, { name: 'Spieler 2' }], mode: 'classic', target: 10, tokens: true, timer: 0, devices: 'one', playback: 'preview', startAt: 0, clip: 0, clipEigen: false, nachziehen: true, folge: [], bKats: ['gruppe', 'vor2000', 'jahr4', 'dekade', 'jahr2'], bGroesse: 4, bPapier: 0, bGedruckt: 0, bZeit: 25, bLoeschen: true }, store.get(LSK.setup, {}));
   if (setup.playback === 'connect' && !S.loggedIn()) setup.playback = 'preview';
   const net = { role: 'local', room: null, code: null, guests: new Map(), farben: new Map(), me: null, lobby: null, game: null };
   // Karten der gewählten Decks, gefiltert nach Jahrzehnten
@@ -5881,11 +5889,10 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   // ---------- Einstellungen ----------
   const katsJetzt = () => { const k = (setup.bKats || []).filter(x => Object.prototype.hasOwnProperty.call(KATS, x)); return k.length ? k : B.PAKETE.leicht.slice(); };
   function bingoSetupHTML(seg) {
-    const k = katsJetzt(), gleich = (p) => p.length === k.length && p.every(x => k.includes(x)), pk = gleich(B.PAKETE.leicht) ? 'leicht' : gleich(B.PAKETE.schwer) ? 'schwer' : '';
-    return '<div class="panel" id="bingo-set"><h3>Kategorien</h3><div class="seg wide">' + [['leicht', 'Einsteiger'], ['schwer', 'Profi'], ['alle', 'Alle']].map(([v, n]) => { const an = v === 'alle' ? k.length === Object.keys(KATS).length : pk === v; return '<button data-act="bPaket" data-v="' + v + '" aria-pressed="' + an + '" class="' + (an ? 'on' : '') + '">' + n + '</button>'; }).join('') + '</div>' +
-      '<div class="katwahl">' + Object.keys(KATS).map(x => { const an = k.includes(x); return '<button data-act="bKat" data-k="' + x + '" aria-pressed="' + an + '" class="' + (an ? 'on' : '') + '" style="' + katFarbe(x) + '"><span class="kz">' + katZ(x) + '</span><span class="kn">' + KATS[x].n + '</span><span class="kh">' + (an ? ic('check') : '') + '</span></button>'; }).join('') + '</div>' +
+    const k = katsJetzt();
+    return '<div class="panel" id="bingo-set"><h3>Kategorien</h3>' + katWahlHTML() +
       '<p class="small mut">' + n1(k.length, 'Kategorie', 'Kategorien') + ' gewählt. Rad und Bingokarten passen sich an.</p>' +
-      '<div class="col" style="gap:16px;margin-top:16px"><div class="field"><div class="lb">Bingokarte</div>' + seg('bGroesse', [[3, '3 × 3 kurz'], [4, '4 × 4'], [5, '5 × 5 lang']]) + '</div>' +
+      '<div class="col" style="gap:16px;margin-top:16px"><div class="field"><div class="lb">Bingokarten</div>' + seg('bGedruckt', [[0, 'Auf dem Bildschirm'], [1, 'Ausgedruckt']]) + (setup.bGedruckt ? '<p class="small mut">Ihr kreuzt auf Papier an und meldet hier, wer Bingo hat. Rad und Karten müssen die gleichen Kategorien haben.</p>' + bkLink() : '<div style="height:8px"></div>' + seg('bGroesse', [[3, '3 × 3 kurz'], [4, '4 × 4'], [5, '5 × 5 lang']])) + '</div>' +
       '<div class="field"><div class="lb">Antworten</div>' + seg('bPapier', [[0, 'Hier eintippen'], [1, 'Auf Zettel']]) + '<p class="small mut">' + (setup.bPapier ? 'Alle schreiben auf Papier. Nach dem Aufdecken tippt ihr an, wer richtig lag.' : setup.devices === 'multi' ? 'Jeder tippt am eigenen Handy. Hitwerk wertet aus.' : 'Ihr gebt das Gerät reihum weiter. Hitwerk wertet aus.') + '</p></div>' +
       '<div class="field"><div class="lb">Zeit zum Antworten</div>' + seg('bZeit', [[0, 'offen'], [15, '15 s'], [25, '25 s'], [40, '40 s'], [60, '60 s']]) + (setup.bZeit && !setup.bPapier && setup.players.length > 1 ? '<p class="small mut">Gilt pro Person an diesem Gerät.</p>' : '') + '</div>' +
       '<label class="chk"><input type="checkbox" id="su-bl"' + (setup.bLoeschen ? ' checked' : '') + '><span>Volltreffer dürfen löschen<span class="mut small" style="display:block">Wer bei ± 2, 3 oder 4 das Jahr genau trifft, darf bei jemand anderem ein Feld löschen.</span></span></label></div></div>';
@@ -5894,7 +5901,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.bKat = (el) => { const x = el.dataset.k, k = katsJetzt(); if (k.includes(x) && k.length <= 2) return toast('Mindestens zwei Kategorien braucht das Rad.'); setup.bKats = Object.keys(KATS).filter(y => y === x ? !k.includes(x) : k.includes(y)); saveSetup(); rerender(); };
   function bingoSettings() {
     const lokal = setup.players.filter(p => p.name.trim()).length || 1;
-    return { mode: 'bingo', kats: katsJetzt(), groesse: setup.bGroesse, papier: !!setup.bPapier, loeschen: !!setup.bLoeschen, timer: setup.bZeit * (setup.bPapier ? 1 : lokal), tokens: false, target: 0, source: setup.source === 'scan' ? 'scan' : 'digital' };
+    return { mode: 'bingo', kats: katsJetzt(), groesse: setup.bGroesse, papier: !!setup.bPapier, gedruckt: !!setup.bGedruckt, loeschen: !!setup.bLoeschen, timer: setup.bZeit * (setup.bPapier ? 1 : lokal), tokens: false, target: 0, source: setup.source === 'scan' ? 'scan' : 'digital' };
   }
 
   // ---------- Glücksrad ----------
@@ -5950,8 +5957,11 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.bVerzicht = (el) => { ui.bZiel = null; dispatch({ type: 'bLoesch', pid: el.dataset.p, verzicht: true }); };
   ACT.bZiel = (el) => { ui.bZiel = { von: el.dataset.p, bei: el.dataset.z }; renderGame(); };
   ACT.bHin = () => { const k = $('#b-karte'); if (k) k.scrollIntoView({ block: 'center', behavior: ruhig() ? 'auto' : 'smooth' }); const f = [...document.querySelectorAll('.bf.kann')][0]; if (f) f.scrollIntoView({ block: 'center', behavior: ruhig() ? 'auto' : 'smooth' }); };
+  const bRuf = (g) => ui.bRuf && ui.bRuf.k === g.seed + '|' + g.runde ? ui.bRuf.wer : [];
+  ACT.bRufHin = () => { const g = net.game, e = $('#b-ruf'); if (g.players.length < 2) return ACT.bRuf({ dataset: { p: g.players[0].id } }); if (e) e.scrollIntoView({ block: 'center', behavior: ruhig() ? 'auto' : 'smooth' }); };
+  ACT.bRuf = (el) => { const g = net.game, w = bRuf(g), p = el.dataset.p; ui.bRuf = { k: g.seed + '|' + g.runde, wer: w.includes(p) ? w.filter(x => x !== p) : w.concat(p) }; renderGame(); };
   ACT.bAuto = () => zuFrueh() || dispatch({ type: 'bAuto' });
-  ACT.bNext = () => { const g = net.game; if (!g || g.phase !== 'reveal' || zuFrueh()) return; ui.view = null; ui.bZiel = null; dispatch({ type: 'next' }); window.scrollTo({ top: 0, behavior: ruhig() ? 'auto' : 'smooth' }); };
+  ACT.bNext = () => { const g = net.game; if (!g || g.phase !== 'reveal' || zuFrueh()) return; ui.view = null; ui.bZiel = null; dispatch(g.settings.gedruckt ? { type: 'next', bingo: bRuf(g) } : { type: 'next' }); window.scrollTo({ top: 0, behavior: ruhig() ? 'auto' : 'smooth' }); };
 
   // Solo oder Gruppe: im Hintergrund nachschlagen, Ergebnis merken
   async function gruppeSuchen(card) {
@@ -5974,7 +5984,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     const ichSetz = setzt.filter(p => canAct(p.id))[0], ichLoe = !ichSetz && loescht.filter(p => canAct(p.id))[0];
     if (ui.bZiel && (!ichLoe || ichLoe.id !== ui.bZiel.von)) ui.bZiel = null;
     const wahl = ui.bZiel ? g.players.find(p => p.id === ui.bZiel.bei) : ui.view && g.players.find(p => p.id === ui.view), view = wahl || ichSetz || dran || (gast && g.players.find(p => p.id === net.me)) || act;
-    setHTML('g-players', g.players.map(p => '<button class="pchip' + (p.id === act.id ? ' act' : '') + (gast && p.id === net.me ? ' me' : '') + '" data-act="viewPlayer" data-p="' + p.id + '" aria-label="Bingokarte von ' + esc(p.name) + ' ansehen"><span class="dot" style="' + dotS(p.color) + '">' + (g.phase === 'listen' && hatAntwort(g, p) ? ic('check') : esc(p.name.slice(0, 1).toUpperCase())) + '</span><span><b>' + esc(p.name) + '</b><small>' + 'Reihe ' + B.beste(g, p) + ' von ' + g.settings.groesse + '</small></span></button>').join(''));
+    setHTML('g-players', g.players.map(p => '<button class="pchip' + (p.id === act.id ? ' act' : '') + (gast && p.id === net.me ? ' me' : '') + '" data-act="viewPlayer" data-p="' + p.id + '" aria-label="Bingokarte von ' + esc(p.name) + ' ansehen"><span class="dot" style="' + dotS(p.color) + '">' + (g.phase === 'listen' && hatAntwort(g, p) ? ic('check') : esc(p.name.slice(0, 1).toUpperCase())) + '</span><span><b>' + esc(p.name) + '</b><small>' + (g.settings.gedruckt ? p.stats.ok + ' richtig' : 'Reihe ' + B.beste(g, p) + ' von ' + g.settings.groesse) + '</small></span></button>').join(''));
     const L = $('#g-letzte');
     if (over) { L.classList.add('hide'); setHTML('g-ende', bingoEnde(g)); setHTML('g-log', berichtHTML(g, true)); setHTML('g-bar', gast ? '' : '<div class="bar"><div class="in"><button class="btn pri big" data-act="rematch">Revanche</button><a class="btn ghost" href="#/play">Einstellungen ändern</a></div></div>'); barMessen(); if (prev && prev.phase !== 'over') { window.scrollTo(0, 0); confetti(); } return; }
     setHTML('g-ende', ''); { const l = g.stechen ? '<b>Stechen</b> zwischen ' + T.map(p => esc(p.name)).join(' und ') + '. Wer als Einziges richtig liegt, gewinnt.' : ''; if (L.innerHTML !== l) L.innerHTML = l; L.classList.toggle('hide', !l); }
@@ -6025,18 +6035,24 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       }
     }
     const ul = ui.bZiel ? 'Feld bei ' + esc(view.name) + ' löschen' : ichSetz && view.id === ichSetz.id ? (gast || g.players.length < 2 ? 'Setz dein Feld' : esc(view.name) + ', setz dein Feld') : g.players.length < 2 ? 'Deine Bingokarte' : (gast && view.id === net.me ? 'Deine Bingokarte' : 'Bingokarte von ' + esc(view.name));
-    h += '<div class="bkopf" id="b-karte"><b>' + ul + '</b></div>' + karteHTML(g, view, { setzen: r && !r.frage && canAct(view.id) && B.wartet(g, view), loeschen: ui.bZiel ? ui.bZiel.von : null });
+    if (g.settings.gedruckt) {
+      if (r && !r.frage && !g.stechen) {
+        const ok = T.filter(p => r.urteil[p.id].ok), gen = ok.filter(p => r.urteil[p.id].ok === 2), nn = '<span class="bkat klein" style="' + katFarbe(r.kat) + '">' + katZ(r.kat) + ' ' + KATS[r.kat].n + '</span>';
+        h += '<div class="bfrage"><b>' + (ok.length ? ok.map(p => esc(p.name)).join(', ') + ': ein Feld ankreuzen' : 'Diesmal kreuzt niemand an') + '</b>' + (ok.length ? nn : '') + (gen.length && g.settings.loeschen && g.players.length > 1 ? '<span class="small mut">Volltreffer! ' + gen.map(p => esc(p.name)).join(' und ') + (gen.length > 1 ? ' dürfen' : ' darf') + ' bei jemand anderem ein Feld löschen.</span>' : '') + '</div>';
+        if (mine || !gast) h += '<div class="bfrage" id="b-ruf"><b>Hat jemand eine volle Reihe?</b><div class="chips" style="justify-content:center">' + g.players.map(p => { const an = bRuf(g).includes(p.id); return '<button class="chip' + (an ? ' on' : '') + '" aria-pressed="' + an + '" data-act="bRuf" data-knopf="kein" data-p="' + p.id + '">' + esc(p.name) + '</button>'; }).join('') + '</div></div>';
+      }
+    } else h += '<div class="bkopf" id="b-karte"><b>' + ul + '</b></div>' + karteHTML(g, view, { setzen: r && !r.frage && canAct(view.id) && B.wartet(g, view), loeschen: ui.bZiel ? ui.bZiel.von : null });
     setHTML('g-tl', '<div class="bingo">' + h + '</div>');
     if (dran && prev && !gast && document.activeElement === document.body && lok.length > 1 && prev.phase === 'listen') { const i = $('#b-ein'); if (i) i.focus({ preventScroll: true }); }
 
     // Leiste unten
-    const b = [], bingo = r && g.players.some(p => B.voll(g, p).length);
+    const b = [], bingo = r && (g.settings.gedruckt ? bRuf(g).length : g.players.some(p => B.voll(g, p).length));
     if (rad) b.push(mine ? '<button class="btn pri big" data-act="bDreh">Rad drehen</button>' : '<span class="sum">' + wer + ' dreht gleich das Rad</span>');
     else if (g.phase === 'draw' && !dreht) b.push(ui.sucht ? '<span class="sum" role="status">Karte erkannt, Song wird gesucht …</span>' : mine ? '<button class="btn pri big" data-act="scanTurn">' + ic('scan') + 'Karte scannen</button>' : '<span class="sum">' + wer + ' scannt die Karte</span>');
     else if (g.phase === 'listen' && !dreht) { if (g.settings.papier) b.push(mine ? '<button class="btn pri big" data-act="bReveal">Aufdecken</button>' : '<span class="sum">Schreib deine Antwort auf</span>'); else if (!gast && !dran) b.push('<button class="btn ghost" data-act="bReveal">Ohne die anderen aufdecken</button>'); }
     else if (r && !r.frage) {
       if (setzt.length && !gast) b.push((ichSetz ? '' : '<span class="sum">' + setzt.map(p => esc(p.name)).join(', ') + (setzt.length > 1 ? ' setzen' : ' setzt') + ' noch</span>') + (ichSetz ? '<button class="btn ghost" data-act="bAuto">Automatisch</button><button class="btn pri big" data-act="bHin">' + (gast || g.players.length < 2 ? 'Feld setzen' : esc(ichSetz.name) + ' setzt') + '</button>' : '<button class="btn ghost" data-act="bAuto">Automatisch setzen</button>'));
-      else if (!setzt.length && (mine || !gast)) b.push('<button class="btn pri big" data-act="bNext">' + (bingo ? 'Bingo!' : g.players.length > 1 ? 'Weiter mit ' + esc(g.players[E.naechster(g)].name) : 'Nächste Runde') + '</button>');
+      else if (!setzt.length && (mine || !gast)) b.push((g.settings.gedruckt && !g.stechen && !bingo ? '<button class="btn ghost" data-act="bRufHin">Jemand hat Bingo</button>' : '') + '<button class="btn pri big" data-act="bNext">' + (bingo ? 'Bingo!' : g.players.length > 1 ? 'Weiter mit ' + esc(g.players[E.naechster(g)].name) : 'Nächste Runde') + '</button>');
       else if (gast && ichSetz) b.push('<button class="btn pri big" data-act="bHin">Feld setzen</button>');
       else if (gast) b.push('<span class="sum">Gleich geht es weiter</span>');
     }
@@ -6044,13 +6060,83 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     setHTML('g-log', berichtHTML(g));
   }
   function bingoEnde(g) {
-    const w = g.players.find(p => p.id === g.winner) || g.players[0], alle = g.players.slice().sort((a, b) => (b.id === w.id) - (a.id === w.id) || B.anzahl(b) - B.anzahl(a)), mx = Math.max(1, ...alle.map(B.anzahl)), einer = alle.length < 2;
-    let h = '<div class="ende"><div class="sieg">' + (einer || (net.role === 'guest' && w.id === net.me) ? 'Bingo!' : esc(w.name) + ' hat Bingo!') + '</div><div class="bingo" style="margin-bottom:22px">' + karteHTML(g, w) + '</div>';
-    if (!einer) h += alle.map(p => '<div class="rang"><span class="dot" style="' + dotS(p.color) + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><b>' + esc(p.name) + '</b><span class="z">' + n1(B.anzahl(p), 'Feld', 'Felder') + '</span><div class="bk"><i style="width:' + B.anzahl(p) / mx * 100 + '%;background:' + p.color + '"></i></div></div>').join('');
+    const w = g.players.find(p => p.id === g.winner) || g.players[0], wert = (p) => g.settings.gedruckt ? p.stats.ok : B.anzahl(p), alle = g.players.slice().sort((a, b) => (b.id === w.id) - (a.id === w.id) || wert(b) - wert(a)), mx = Math.max(1, ...alle.map(wert)), einer = alle.length < 2;
+    let h = '<div class="ende"><div class="sieg">' + (einer || (net.role === 'guest' && w.id === net.me) ? 'Bingo!' : esc(w.name) + ' hat Bingo!') + '</div>' + (g.settings.gedruckt ? '' : '<div class="bingo" style="margin-bottom:22px">' + karteHTML(g, w) + '</div>');
+    if (!einer) h += alle.map(p => '<div class="rang"><span class="dot" style="' + dotS(p.color) + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><b>' + esc(p.name) + '</b><span class="z">' + (g.settings.gedruckt ? wert(p) + ' richtig' : n1(wert(p), 'Feld', 'Felder')) + '</span><div class="bk"><i style="width:' + wert(p) / mx * 100 + '%;background:' + p.color + '"></i></div></div>').join('');
     const f = [['Gespielte Runden', g.runde]], ok = alle.reduce((s, p) => s + p.stats.ok, 0), no = alle.reduce((s, p) => s + p.stats.no, 0), top = (k) => alle.slice().sort((a, b) => b.stats[k] - a.stats[k])[0], von = (p) => einer ? '' : esc(p.name) + ', ';
     f.push(['Richtige Antworten', ok + ' von ' + (ok + no)]); if (top('best').stats.best > 1) f.push(['Längste Serie', von(top('best')) + top('best').stats.best + ' in Folge']); if (top('genau').stats.genau) f.push(['Jahr genau getroffen', von(top('genau')) + top('genau').stats.genau + '-mal']);
     return h + '<div class="fakten">' + f.map(([a, b]) => '<div><span>' + a + '</span><b>' + b + '</b></div>').join('') + '</div></div>';
   }
+
+  // ================= BINGOKARTEN DRUCKEN =================
+  // Eine Karte wird immer im A-Format gezeichnet (100 breit, 141,43 hoch) und je nach Blattaufteilung vergrößert.
+  const BKH = 141.43, LEUTE = { d: 'M12.400 8a3.400 3.400 0 1 1 -6.800 0a3.400 3.400 0 1 1 6.800 0 M2.800 20c0 -3.600 2.700 -6 6.200 -6s6.200 2.400 6.200 6 M16 5.200a3.300 3.300 0 0 1 0 6 M18 14.600c2 .8 3.300 2.700 3.300 5.400' };
+  const BDRUCK = { gruppe: ['Solo / Gruppe', 'Solo oder Gruppe?'], vor2000: ['Vor 2000?', 'Vor 2000 oder später?'], dekade: ['Jahrzehnt', 'Welches Jahrzehnt?'], jahr4: ['Jahr', 'Jahr, bis zu 4 daneben'], jahr3: ['Jahr', 'Jahr, bis zu 3 daneben'], jahr2: ['Jahr', 'Jahr, bis zu 2 daneben'], jahr0: ['Genau', 'Jahr ganz genau'], titel: ['Songtitel', 'Wie heißt der Song?'], interpret: ['Interpret', 'Von wem ist der Song?'] };
+  const BBILD = { gruppe: LEUTE, titel: 'note', interpret: 'mic' };
+  const bdp = Object.assign({ zahl: 8, blatt: 4, farbe: 'voll', seed: 1 + Math.floor(Math.random() * 1e8) }, store.get('hw.bingoprint', {}));
+  // Alle Karten haben gleich viele Felder je Farbe, keine kommt doppelt vor und keine Reihe hat nur eine Farbe
+  function bingoKarten() {
+    const kats = katsJetzt(), n = setup.bGroesse, rand = E.rng(bdp.seed), reihum = E.shuffle(kats.slice(), rand), felder = Array.from({ length: n * n }, (_, i) => reihum[i % kats.length]), da = new Set(), L = B.linien(n), out = [];
+    for (let v = 0; out.length < bdp.zahl && v < 6000; v++) { const k = E.shuffle(felder.slice(), rand), s = k.join(); if (da.has(s) || (v < 5000 && L.some(l => l.every(i => k[i] === k[l[0]])))) continue; da.add(s); out.push({ k, n, kats, nr: out.length + 1 }); }
+    return out;
+  }
+  function bingoKarte(c) {
+    const Z = [], dunkel = '#111216', voll = bdp.farbe === 'voll', hell = (f) => R.lum(f) > .2 ? dunkel : '#ffffff';
+    const text = (str, x, y, size, o) => { o = o || {}; const font = o.font || 'bold', g = o.max ? Math.min(size, size * o.max / R.textWidth(str, font, size)) : size, w = R.textWidth(str, font, g); Z.push({ t: 'text', x: o.links ? x + w / 2 : o.rechts ? x - w / 2 : x, y, str, font, size: +g.toFixed(3), fill: o.fill || dunkel }); };
+    const kachel = (x, y, s, f, r, rand) => { Z.push({ t: 'rect', x, y, w: s, h: s, r, fill: f }); if (!voll) Z.push({ t: 'rect', x: x + rand, y: y + rand, w: s - 2 * rand, h: s - 2 * rand, r: Math.max(.2, r - rand), fill: '#ffffff' }); };
+    // Kopf
+    [...'BINGO'].forEach((b, i) => { const f = KATS[c.kats[i % c.kats.length]].f; kachel(7 + i * 8.6, 7, 7.8, f, 1.8, .7); text(b, 10.9 + i * 8.6, 12.95, 5.8, { fill: voll ? hell(f) : dunkel }); });
+    text('Name', 53.500, 14.4, 3, { font: 'reg', links: true, fill: '#5c5e68' }); Z.push({ t: 'rect', x: 62.5, y: 14.6, w: 30.5, h: .3, fill: '#5c5e68' });
+    // Felder
+    const lu = c.n > 4 ? 1.6 : 2, s = (86 - lu * (c.n - 1)) / c.n;
+    c.k.forEach((k, i) => {
+      const K = KATS[k], x = 7 + (i % c.n) * (s + lu), y = 19.5 + Math.floor(i / c.n) * (s + lu), f = voll ? hell(K.f) : dunkel, b = BBILD[k], q = s * .44;
+      kachel(x, y, s, K.f, s * .12, s * .055);
+      if (b) Z.push({ t: 'icon', key: b, x: x + s / 2 - q / 2, y: y + s * .17, s: q, stroke: f, sw: 1.8 }); else text(K.k, x + s / 2, y + s * .53, s * .33, { max: s * .8, fill: f });
+      text(BDRUCK[k][0], x + s / 2, y + s * .82, s * .15, { max: s * .84, fill: f });
+    });
+    // Erklärung der Farben
+    const hz = Math.ceil(c.kats.length / 2), zh = Math.min(5.2, 24 / hz), y0 = 110.500 + (24 - hz * zh) / 2;
+    c.kats.forEach((k, i) => { const K = KATS[k], x = i < hz ? 7 : 51.5, y = y0 + (i % hz) * zh, h = zh - 1.1; Z.push({ t: 'rect', x, y, w: 9.5, h, r: 1, fill: K.f }); if (!voll) Z.push({ t: 'rect', x: x + .5, y: y + .5, w: 8.5, h: h - 1, r: .6, fill: '#ffffff' }); if (BBILD[k]) Z.push({ t: 'icon', key: BBILD[k], x: x + 4.75 - h * .42, y: y + h * .08, s: h * .84, stroke: voll ? hell(K.f) : dunkel, sw: 1.8 }); else text(K.k, x + 4.75, y + h * .5 + .98, 2.7, { fill: voll ? hell(K.f) : dunkel }); text(BDRUCK[k][1], x + 11.2, y + h * .5 + 1.05, 2.95, { font: 'reg', links: true, max: 30.5 }); });
+    text('Hitwerk · ' + c.n + ' × ' + c.n, 7, 136.4, 2.3, { font: 'reg', links: true, fill: '#777983' }); text('Karte ' + c.nr, 93, 136.4, 2.3, { font: 'reg', rechts: true, fill: '#777983' });
+    return Z;
+  }
+  // Blattaufteilung: 1 = A4 hoch, 2 = zwei A5 auf A4 quer, 4 = vier A6 auf A4 hoch
+  const BLATT = { 1: { w: 210, h: 297, sp: 1, b: 210 }, 2: { w: 297, h: 210, sp: 2, b: 148.5 }, 4: { w: 210, h: 297, sp: 2, b: 105 } };
+  const bdPlatz = (i) => { const b = BLATT[bdp.blatt], j = i % bdp.blatt; return { x: (j % b.sp) * b.b, y: Math.floor(j / b.sp) * b.b * Math.SQRT2 }; };
+  const schnitte = () => { const b = BLATT[bdp.blatt], l = []; if (b.sp > 1) l.push([b.w / 2, 0, b.w / 2, b.h]); if (bdp.blatt === 4) l.push([0, b.h / 2, b.w, b.h / 2]); return l; };
+  function bingoPdf() {
+    const pt = 72 / 25.4, b = BLATT[bdp.blatt], k = bingoKarten(), gs = {}; let ng = 0, seiten = []; const ctx = { rand: true, gs: (op) => gs[op] || (gs[op] = 'GS' + (++ng)) };
+    for (let i = 0; i < k.length; i += bdp.blatt) {
+      let s = k.slice(i, i + bdp.blatt).map((c, j) => { const p = bdPlatz(j); return R.toPDF(bingoKarte(c), p.x, p.y, b.b, b.h, ctx); }).join('');
+      schnitte().forEach(l => { s += 'q 0.6 0.6 0.6 RG 0.4 w [4 4] 0 d ' + [l[0] * pt, l[1] * pt].map(v => v.toFixed(2)).join(' ') + ' m ' + [l[2] * pt, l[3] * pt].map(v => v.toFixed(2)).join(' ') + ' l S Q\n'; }); seiten.push(s);
+    }
+    return P.montiere(seiten, gs, b.w, b.h, 'Hitwerk Bingokarten');
+  }
+  const katWahlHTML = () => { const k = katsJetzt(), gleich = (p) => p.length === k.length && p.every(x => k.includes(x)), pk = gleich(B.PAKETE.leicht) ? 'leicht' : gleich(B.PAKETE.schwer) ? 'schwer' : k.length === Object.keys(KATS).length ? 'alle' : '';
+    return '<div class="seg wide">' + [['leicht', 'Einsteiger'], ['schwer', 'Profi'], ['alle', 'Alle']].map(([v, n]) => '<button data-act="bPaket" data-v="' + v + '" aria-pressed="' + (pk === v) + '" class="' + (pk === v ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' +
+      '<div class="katwahl">' + Object.keys(KATS).map(x => { const an = k.includes(x); return '<button data-act="bKat" data-k="' + x + '" aria-pressed="' + an + '" class="' + (an ? 'on' : '') + '" style="' + katFarbe(x) + '"><span class="kz">' + katZ(x) + '</span><span class="kn">' + KATS[x].n + '</span><span class="kh">' + (an ? ic('check') : '') + '</span></button>'; }).join('') + '</div>'; };
+  const bkSVG = (c, attr) => R.toSVG(bingoKarte(c), 'bksvg').replace('viewBox="0 0 100 100"', 'viewBox="0 0 100 ' + BKH + '" ' + (attr || ''));
+  const bkLink = () => '<a class="tklink" href="#/bingokarten"><span class="bkmini" aria-hidden="true">' + ['gruppe', 'vor2000', 'jahr4', 'jahr2', 'dekade', 'titel', 'vor2000', 'jahr4', 'gruppe'].map(k => '<i style="background:' + KATS[k].f + '"></i>').join('') + '</span><span><b>Bingokarten drucken</b><span class="mut small">Mit deinen Kategorien, jede Karte anders</span></span>' + ic('right') + '</a>';
+  VIEWS.bingokarten = {
+    html() {
+      const s = (k, wert, liste, cls) => '<div class="seg ' + (cls || 'wide') + '">' + liste.map(([v, t]) => '<button data-act="bdSet" data-k="' + k + '" data-v="' + v + '" aria-pressed="' + (wert === v) + '" class="' + (wert === v ? 'on' : '') + '">' + t + '</button>').join('') + '</div>', bl = Math.ceil(bdp.zahl / bdp.blatt);
+      return '<a href="#/decks" class="btn sm ghost" style="margin-bottom:10px">' + ic('left') + 'Decks</a><h1>Bingokarten drucken</h1>' +
+        '<div class="grid2"><div class="panel col" id="bd-set"><div class="field"><div class="lb">Kategorien</div>' + katWahlHTML() + '<p class="small mut">Die gleiche Auswahl gilt fürs Rad im Spiel.</p></div>' +
+        '<div class="field"><div class="lb">Felder</div>' + s('bGroesse', setup.bGroesse, [[3, '3 × 3'], [4, '4 × 4'], [5, '5 × 5']]) + '</div>' +
+        '<div class="field"><div class="lb">Wie viele Karten?</div>' + s('zahl', bdp.zahl, [2, 4, 8, 12, 16, 24, 32].map(n => [n, n])) + '</div>' +
+        '<div class="field"><div class="lb">Größe</div>' + s('blatt', bdp.blatt, [[4, '4 pro Blatt'], [2, '2 pro Blatt'], [1, 'Ganzes Blatt']], 'stack') + '</div>' +
+        '<div class="field"><div class="lb">Farbe</div>' + s('farbe', bdp.farbe, [['voll', 'Kräftig'], ['spar', 'Tinte sparen']]) + '</div></div>' +
+        '<div class="col"><div class="panel"><div class="row b" style="margin-bottom:12px"><h3 style="margin:0">Vorschau Blatt 1</h3><button class="btn sm ghost" data-act="bdMisch">' + ic('dreh') + 'Neu mischen</button></div><div id="bd-pv"></div>' +
+        '<p class="small mut">' + bdp.zahl + ' Karten, alle verschieden · ' + n1(bl, 'Blatt', 'Blätter') + ' A4</p><button class="btn pri big" data-act="bdPdf">PDF erstellen</button><div id="pdf-out"></div></div>' +
+        '<div class="panel"><h3>So spielt ihr damit</h3><ul class="small mut steps"><li>Mit <b>100 % / Originalgröße</b> drucken und an der gestrichelten Linie schneiden.</li><li>Beim Spielstart unter „Bingokarten“ <b>Ausgedruckt</b> wählen.</li><li>Felder ankreuzen oder Münzen und Tokens darauf legen. Dann lassen sich die Karten wieder verwenden und Felder auch löschen.</li><li>Laminiert oder in einer Klarsichthülle hält ein abwischbarer Stift.</li></ul><button class="btn" data-act="bdSpiel">Bingo mit gedruckten Karten starten</button></div></div></div>';
+    },
+    mount() { const b = BLATT[bdp.blatt]; $('#bd-pv').innerHTML = '<svg class="tkbogen" viewBox="0 0 ' + b.w + ' ' + b.h + '" role="img" aria-label="Vorschau: ' + bdp.blatt + ' Bingokarten auf einem Blatt">' + bingoKarten().slice(0, bdp.blatt).map((c, i) => { const p = bdPlatz(i); return bkSVG(c, 'x="' + p.x + '" y="' + p.y.toFixed(2) + '" width="' + b.b + '" height="' + (b.b * Math.SQRT2).toFixed(2) + '"'); }).join('') + schnitte().map(l => '<path d="M' + l[0] + ' ' + l[1] + 'L' + l[2] + ' ' + l[3] + '" stroke="#999" stroke-width=".3" stroke-dasharray="1.4 1.4" fill="none"/>').join('') + '</svg>'; }
+  };
+  ACT.bdSet = (el) => { const k = el.dataset.k, v = /^\d+$/.test(el.dataset.v) ? +el.dataset.v : el.dataset.v; if (k === 'bGroesse') { setup.bGroesse = v; saveSetup(); } else { bdp[k] = v; store.set('hw.bingoprint', bdp); } rerender(); };
+  ACT.bdMisch = () => { bdp.seed = 1 + Math.floor(Math.random() * 1e8); store.set('hw.bingoprint', bdp); rerender(); };
+  ACT.bdPdf = async (el) => { el.disabled = true; try { store.set('hw.bingoprint', bdp); pdfFertig(await bingoPdf(), 'Hitwerk_Bingokarten.pdf'); } finally { el.disabled = false; } };
+  ACT.bdSpiel = () => { setup.mode = 'bingo'; setup.bGedruckt = 1; saveSetup(); location.hash = '#/play'; };
 
   // ---------- Karte ziehen und ablegen ----------
   let drag = null, dragEnde = 0;
