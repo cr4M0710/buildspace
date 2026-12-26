@@ -279,6 +279,7 @@ body:has(#protect-back-link) header.top .in{padding-left:64px}
 #yearchip.yc-mini{width:auto;padding:0;border-radius:999px;z-index:25}
 #yearchip.yc-mini button{border:0;background:transparent;color:var(--txt);font-size:.84rem;font-weight:650;padding:8px 13px;display:flex;align-items:center;gap:7px;cursor:pointer;min-height:38px;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}.platte .disc svg{animation:none!important}.confetti{display:none}}
+#g-letzte{max-width:520px;margin:10px auto 0;padding:10px 14px;border-radius:14px;background:var(--bg2);text-align:center;font-size:.92rem;line-height:1.4}
 </style>
   <script src="knopf.js"></script>
 </head>
@@ -2824,7 +2825,7 @@ var qrcode = function() {
         g.discard.push(card); g.log.push(mitSong(active.name + ': Zeit abgelaufen', card));
         g.result = { correct: false, timeout: true, card, placeIdx: -1, stolenBy: null, tokenGained: false, lostToken: false, miss: 0 };
         active.stats.no++; active.stats.streak = 0; g.current = null; g.challenges = [];
-        g.phase = 'reveal'; if (coop) loseToken(g, active);
+        g.phase = 'reveal'; if (coop) loseToken(g, active); else checkWin(g);
         break;
       }
       case 'confirmNamed': { // Nach dem Aufdecken: Stimmten Titel und Interpret?
@@ -2917,7 +2918,7 @@ var qrcode = function() {
       case 'next': {
         if (g.phase !== 'reveal') err('Runde ist noch nicht vorbei.');
         if (!mayAct(g, by, active.id) && by !== '*') err('Nicht dein Zug.');
-        g.turn = (g.turn + 1) % g.players.length;
+        g.turn = naechster(g); g.neueRunde = false;
         g.phase = 'draw'; g.placeIdx = null; g.named = false; g.result = null;
         break;
       }
@@ -2931,10 +2932,19 @@ var qrcode = function() {
     p.tokens--; g.result.lostToken = true;
     if (p.tokens <= 0) { g.lost = true; g.phase = 'over'; g.log.push(g.settings.mode === 'solo' ? 'Keine Leben mehr' : 'Keine Tokens mehr, verloren'); }
   }
+  // Wer kommt als Nächstes? Im Stechen nur die mit Gleichstand. Eine neue Runde beginnt beim ersten.
+  const dabei = (g) => g.players.map((p, i) => i).filter(i => !g.stechen || g.stechen.includes(g.players[i].id));
+  function naechster(g) { const d = dabei(g); const i = g.neueRunde ? d[0] : d.find(k => k > g.turn); return i == null ? d[0] : i; }
+  // Noch nicht dran gewesen in dieser Runde
+  const offen = (g) => g.neueRunde ? dabei(g) : dabei(g).filter(k => k > g.turn);
   function checkWin(g) {
-    if (!g.settings.target) return;
-    const w = g.players.find(p => p.timeline.length >= g.settings.target);
-    if (w) { g.winner = w.id; g.phase = 'over'; g.log.push(w.name + ' gewinnt!'); }
+    const s = g.settings; if (!s.target) return;
+    const w = g.players.find(p => p.timeline.length >= s.target); if (!w) return;
+    if (!s.nachziehen || isTeam(s) || g.players.length < 2) { g.winner = w.id; g.phase = 'over'; g.log.push(w.name + ' gewinnt!'); return; }
+    if (offen(g).length) { if (!g.letzte) { g.letzte = w.id; g.log.push(w.name + ' hat ' + s.target + ' Karten, die Runde wird zu Ende gespielt'); } return; }
+    const max = Math.max(...g.players.map(p => p.timeline.length)), top = g.players.filter(p => p.timeline.length === max);
+    if (top.length === 1) { g.winner = top[0].id; g.phase = 'over'; g.log.push(top[0].name + ' gewinnt!'); return; }
+    g.letzte = g.letzte || w.id; g.stechen = top.map(p => p.id); g.neueRunde = true; g.log.push('Gleichstand mit ' + max + ' Karten: Stechen zwischen ' + top.map(p => p.name).join(' und '));
   }
   // Ansicht für Mitspieler-Geräte: verdeckte Infos entfernen
   function publicView(g) {
@@ -2943,7 +2953,7 @@ var qrcode = function() {
     if (v.current) v.current = { hidden: true, id: v.current.id };
     return v;
   }
-  const api = { newGame, reduce, fits, correctIndex, publicView, rng, shuffle, DEFAULTS };
+  const api = { newGame, reduce, naechster, offen, fits, correctIndex, publicView, rng, shuffle, DEFAULTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HWEngine = api;
 })(this);
 
@@ -4449,7 +4459,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         lnk('#/decks', 'cards', 'Decks', n1(decks.length, 'Deck', 'Decks') + ' · zusammenstellen, gestalten, drucken') +
         lnk('#/join', 'phone', 'Raum beitreten', 'Mit dem eigenen Handy mitspielen') +
         lnk('#/scan', 'scan', 'Karte scannen', 'Gedruckte Karte verdeckt abspielen') + '</nav>' +
-        '<details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'Spielregeln<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Alle starten mit einer offenen Karte in ihrer Zeitleiste.</li><li>Wer dran ist, hört einen Song und legt ihn dorthin, wo er zeitlich hingehört: davor, dazwischen oder danach.</li><li>Beim Aufdecken zählt nur die Reihenfolge, nicht das genaue Jahr. Liegt die Karte richtig, bleibt sie liegen.</li><li>Mit Tokens kannst du einen Song überspringen (1), eine Karte kaufen (3) oder Einspruch erheben, wenn jemand falsch liegt (1). Einen neuen Token gibt es, wenn du Titel und Interpret nennen kannst: vor dem Aufdecken „Song erkannt“ antippen.</li><li>Wer zuerst 10 Karten hat, gewinnt.</li></ol></details>';
+        '<details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'Spielregeln<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Alle starten mit einer offenen Karte in ihrer Zeitleiste.</li><li>Wer dran ist, hört einen Song und legt ihn dorthin, wo er zeitlich hingehört: davor, dazwischen oder danach.</li><li>Beim Aufdecken zählt nur die Reihenfolge, nicht das genaue Jahr. Liegt die Karte richtig, bleibt sie liegen.</li><li>Mit Tokens kannst du einen Song überspringen (1), eine Karte kaufen (3) oder Einspruch erheben, wenn jemand falsch liegt (1). Einen neuen Token gibt es, wenn du Titel und Interpret nennen kannst: vor dem Aufdecken „Song erkannt“ antippen.</li><li>Wer zuerst 10 Karten hat, gewinnt. Alle, die in dieser Runde noch nicht dran waren, dürfen aber noch nachziehen. Bei Gleichstand gibt es ein Stechen.</li></ol></details>';
     }
   };
   ACT.neu = () => go('#/play'); ACT.weiter = () => go('#/game');
@@ -4929,7 +4939,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.restoreDemo = () => { decks = decks.filter(d => d.id !== 'demo'); decks.push(demoDeck()); saveDecks(); toast('Demo-Deck wiederhergestellt'); };
 
   // ================= SPIEL-EINRICHTUNG =================
-  const setup = Object.assign({ source: 'digital', decks: [], decades: [], players: [{ name: 'Spieler 1' }, { name: 'Spieler 2' }], mode: 'classic', target: 10, tokens: true, timer: 0, devices: 'one', playback: 'preview', startAt: 0, clip: 0, clipEigen: false }, store.get(LSK.setup, {}));
+  const setup = Object.assign({ source: 'digital', decks: [], decades: [], players: [{ name: 'Spieler 1' }, { name: 'Spieler 2' }], mode: 'classic', target: 10, tokens: true, timer: 0, devices: 'one', playback: 'preview', startAt: 0, clip: 0, clipEigen: false, nachziehen: true }, store.get(LSK.setup, {}));
   if (setup.playback === 'connect' && !S.loggedIn()) setup.playback = 'preview';
   const net = { role: 'local', room: null, code: null, guests: new Map(), me: null, lobby: null, game: null };
   // Karten der gewählten Decks, gefiltert nach Jahrzehnten
@@ -4970,13 +4980,14 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         '<details class="panel"><summary>Regeln<span class="mut small" style="font-weight:400">' + [solo ? '' : setup.target + ' Karten', setup.timer ? setup.timer + ' s Zeit' : 'ohne Zeitlimit', setup.mode === 'classic' ? (setup.tokens ? 'mit Tokens' : 'ohne Tokens') : ''].filter(Boolean).join(' · ') + '</span><span class="chev">' + ic('chev') + '</span></summary><div class="col" style="gap:16px">' +
         (solo ? '' : '<div class="field"><div class="lb">Karten bis zum Sieg</div>' + seg('target', [5, 8, 10, 12, 15].map(n => [n, n])) + '</div>') +
         (setup.playback === 'open' ? '' : clipFeld()) + '<div class="field"><div class="lb">Zeit zum Einordnen</div>' + seg('timer', [[0, 'offen'], [20, '20 s'], [30, '30 s'], [60, '60 s']]) + '</div>' +
-        (setup.mode === 'classic' ? '<label class="chk"><input type="checkbox" id="su-tok"' + (setup.tokens ? ' checked' : '') + '><span>Mit Tokens<span class="mut small" style="display:block">überspringen (1), Einspruch (1), Karte kaufen (3)</span></span></label>' : '') +
+        (setup.mode === 'classic' ? '<label class="chk"><input type="checkbox" id="su-tok"' + (setup.tokens ? ' checked' : '') + '><span>Mit Tokens<span class="mut small" style="display:block">überspringen (1), Einspruch (1), Karte kaufen (3)</span></span></label><label class="chk"><input type="checkbox" id="su-nach"' + (setup.nachziehen ? ' checked' : '') + '><span>Nachziehen erlaubt<span class="mut small" style="display:block">Hat jemand genug Karten, sind alle noch dran, die in der Runde fehlen. Bei Gleichstand gibt es ein Stechen.</span></span></label>' : '') +
         (solo ? '' : '<div class="field"><div class="lb">Karten</div>' + seg('source', [['digital', 'Digital ziehen'], ['scan', 'Gedruckte scannen']]) + (scan ? '<p class="small mut">Ihr zieht vom gedruckten Stapel und scannt jede Karte. Hitwerk legt sie digital an und prüft das Jahr' + (S.loggedIn() ? '.' : '. Erkannt werden Karten aus den gewählten Decks, andere nur mit verbundenem Spotify.') + '</p>' : '') + '</div>') +
         '</div></details>' +
         '<div class="bar"><div class="in">' + (scan ? '' : '<div class="sum">' + n1(nCards, 'Song', 'Songs') + ' im Stapel</div>') + '<button class="btn pri big" data-act="startGame"' + (genug ? '' : ' disabled') + ' data-knopf-warum="Zu wenige Songs. Wähle ein weiteres Deck oder mehr Jahrzehnte.">Spiel starten</button></div></div>';
     },
     mount() {
       app.querySelectorAll('[data-pname]').forEach(i => { i.oninput = () => { setup.players[+i.dataset.pname].name = i.value; saveSetup(); }; i.onfocus = () => { if (/^Spieler \d+$/.test(i.value)) i.select(); }; });
+      const nz = $('#su-nach'); if (nz) nz.onchange = () => { setup.nachziehen = nz.checked; saveSetup(); };
       const t = $('#su-tok'); if (t) t.onchange = () => { setup.tokens = t.checked; saveSetup(); rerender(); };
     }
   };
@@ -5118,7 +5129,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     }
     if (!players.length) return toast('Trag mindestens eine Person ein.', true);
     if (setup.playback === 'connect' && !S.loggedIn()) return spotifyNeeded('Für die verdeckte Wiedergabe muss Hitwerk mit Spotify verbunden sein. Ohne Konto kannst du „Hörproben“ wählen.');
-    const g = E.newGame({ cards: pool, players, recent: store.get('hw.recent', []), settings: { mode: setup.mode, target: solo ? 0 : setup.target, tokens: setup.mode !== 'classic' ? true : setup.tokens, timer: setup.timer, source: scanMode ? 'scan' : 'digital' } });
+    const g = E.newGame({ cards: pool, players, recent: store.get('hw.recent', []), settings: { mode: setup.mode, target: solo ? 0 : setup.target, tokens: setup.mode !== 'classic' ? true : setup.tokens, timer: setup.timer, nachziehen: setup.mode === 'classic' && setup.nachziehen !== false, source: scanMode ? 'scan' : 'digital' } });
     gemerkt(g.players.flatMap(p => p.timeline.map(c => c.id)));
     net.game = g; net.pb = setup.playback; if (net.role !== 'host') net.role = 'local';
     Object.assign(play, { spotifyAus: 0, id: null, info: null, bitte: false }); Object.assign(ui, { hold: false, view: null, challenger: null, deadline: null, stage: null });
@@ -5379,7 +5390,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         if (saved && saved.game && saved.role !== 'guest') { net.game = saved.game; net.pb = saved.playback === 'connect' && !S.loggedIn() ? 'preview' : saved.playback; if (saved.role === 'host' && !net.room) net.role = 'local'; }
         else return '<h1>Kein laufendes Spiel</h1><a class="btn pri" href="#/play">Neues Spiel</a>';
       }
-      return '<div id="gameview"><div id="g-lost"></div><div class="players" id="g-players"></div><div id="g-stage"><div id="g-head" aria-live="polite"></div><div class="mystery" id="g-disc"></div><div class="uhr hide" id="g-uhr"><i></i></div><div id="g-note"></div></div><div id="g-tl"></div><div id="g-ende"></div><div id="g-log"></div><div id="g-bar"></div></div>';
+      return '<div id="gameview"><div id="g-lost"></div><div class="players" id="g-players"></div><p id="g-letzte" class="hide" role="status"></p><div id="g-stage"><div id="g-head" aria-live="polite"></div><div class="mystery" id="g-disc"></div><div class="uhr hide" id="g-uhr"><i></i></div><div id="g-note"></div></div><div id="g-tl"></div><div id="g-ende"></div><div id="g-log"></div><div id="g-bar"></div></div>';
     },
     mount() { ui.stage = null; if (net.game) { renderGame(null); wach(); } }
   };
@@ -5402,8 +5413,9 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     ['g-stage', 'g-tl', 'g-players'].forEach(i => { const e = $('#' + i); if (e) e.classList.toggle('hide', over); });
     setHTML('g-lost', net.role === 'guest' && net.lost ? '<div class="panel row b"><b>Verbindung getrennt. Verbinde neu …</b><button class="btn sm" data-act="rejoin">Jetzt verbinden</button></div>' : '');
     setHTML('g-players', g.players.map(p => '<button class="pchip' + (p.id === act.id ? ' act' : '') + (net.role === 'guest' && p.id === net.me ? ' me' : '') + '" data-act="viewPlayer" data-p="' + p.id + '"><span class="dot" style="background:' + p.color + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><span><b>' + esc(p.name) + '</b><small>' + (solo ? n1(p.stats.ok, 'Treffer', 'Treffer') : p.timeline.length + ' von ' + g.settings.target) + (g.settings.tokens || team ? tokHTML(p.tokens, solo ? 3 : team ? g.settings.coopTokens : 0) : '') + '</small></span></button>').join(''));
-    if (over) { setHTML('g-ende', endeHTML(g)); setHTML('g-log', berichtHTML(g, true)); setHTML('g-bar', net.role === 'guest' ? '' : '<div class="bar"><div class="in"><button class="btn pri big" data-act="rematch">' + (solo ? 'Nochmal' : 'Revanche') + '</button><a class="btn ghost" href="#/play">Einstellungen ändern</a></div></div>'); barMessen(); return; }
+    if (over) { $('#g-letzte').classList.add('hide'); setHTML('g-ende', endeHTML(g)); setHTML('g-log', berichtHTML(g, true)); setHTML('g-bar', net.role === 'guest' ? '' : '<div class="bar"><div class="in"><button class="btn pri big" data-act="rematch">' + (solo ? 'Nochmal' : 'Revanche') + '</button><a class="btn ghost" href="#/play">Einstellungen ändern</a></div></div>'); barMessen(); return; }
     setHTML('g-ende', '');
+    { const l = letzteHTML(g, ph), e = $('#g-letzte'); if (e) { if (e.innerHTML !== l) e.innerHTML = l; e.classList.toggle('hide', !l); } }
 
     // Kopfzeile und Hinweis
     const r = ph === 'reveal' ? g.result : null; const thief = r && r.stolenBy && g.players.find(p => p.id === r.stolenBy);
@@ -5511,9 +5523,17 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       const darf = mine || net.role !== 'guest';
       if (ui.hold) b.push('<button class="btn pri big" data-act="zumErgebnis">Zum Ergebnis</button>');
       else if (g.result && g.result.namedAsk && tokens) b.push('<div class="frage">Hat ' + wer + ' Titel und Interpret richtig genannt?</div><button class="btn halb big" data-act="namedNo">Nein</button><button class="btn halb big pri" data-act="namedYes">Ja, +1 Token</button>');
-      else if (darf) b.push('<button class="btn pri big" data-act="' + (team && !scanMode ? 'nextDraw' : 'next') + '">' + (scanSelbst(g, g.players[(g.turn + 1) % g.players.length]) ? ic('scan') + (g.players.length > 1 ? 'Weiter: ' + esc(g.players[(g.turn + 1) % g.players.length].name) + ' scannt' : 'Nächste Karte scannen') : team ? 'Nächster Song' : g.players.length > 1 ? 'Weiter mit ' + esc(g.players[(g.turn + 1) % g.players.length].name) : 'Weiter') + '</button>');
+      else if (darf) b.push('<button class="btn pri big" data-act="' + (team && !scanMode ? 'nextDraw' : 'next') + '">' + (scanSelbst(g, g.players[E.naechster(g)]) ? ic('scan') + (g.players.length > 1 ? 'Weiter: ' + esc(g.players[E.naechster(g)].name) + ' scannt' : 'Nächste Karte scannen') : team ? 'Nächster Song' : g.players.length > 1 ? 'Weiter mit ' + esc(g.players[E.naechster(g)].name) : 'Weiter') + '</button>');
     }
     return b.length ? '<div class="bar"><div class="in">' + b.join('') + '</div></div>' : '';
+  }
+  // Hinweis, wenn die letzte Runde läuft
+  function letzteHTML(g, ph) {
+    if (!g.letzte || ph === 'over' || g.phase === 'over') return '';
+    const namen = (l) => { const n = l.map(p => esc(p.name)); return n.length > 1 ? n.slice(0, -1).join(', ') + ' und ' + n[n.length - 1] : n[0]; };
+    if (g.stechen) return '<b>Stechen</b> zwischen ' + namen(g.players.filter(p => g.stechen.includes(p.id))) + '. Wer nach der Runde mehr Karten hat, gewinnt.';
+    const l = E.offen(g).map(i => g.players[i]); if (ph !== 'reveal') l.unshift(g.players[g.turn]);
+    return '<b>Letzte Runde.</b> ' + esc(g.players.find(p => p.id === g.letzte).name) + ' hat ' + g.settings.target + ' Karten. ' + (l.length ? namen(l) + (l.length > 1 ? ' dürfen' : ' darf') + ' noch nachziehen.' : '');
   }
   // Song als Zeile: Jahr, Titel, Interpret
   const songZeile = (c, oben) => { const k = c.id ? R.cardColor(c, deckOfCard(c)) : ''; return '<div class="sz"><span class="j"' + (k ? ' style="background:' + k + ';color:' + (R.lum(k) > 0.33 ? '#111' : '#fff') + '"' : '') + '>' + esc(c.year) + '</span><div>' + (oben ? '<span class="was">' + esc(oben) + '</span>' : '') + '<i>' + esc(c.title) + '</i><span>' + esc(c.artist) + '</span></div></div>'; };
