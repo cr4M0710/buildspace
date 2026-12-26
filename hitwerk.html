@@ -239,7 +239,10 @@ body.zieht{cursor:grabbing;overscroll-behavior:none}body.zieht .timeline .slot:n
 .eq i{width:3px;background:currentColor;border-radius:2px;animation:eq .9s infinite ease-in-out}
 .eq i:nth-child(2){animation-delay:.2s}.eq i:nth-child(3){animation-delay:.4s}.eq i:nth-child(4){animation-delay:.1s}
 @keyframes eq{0%,100%{height:4px}50%{height:16px}}
-.log{font-size:.88rem;color:var(--mut);max-height:150px;overflow:auto}
+.log{font-size:.9rem;color:var(--mut);max-height:46vh;overflow:auto;margin-top:6px}.log .nur{padding:9px 0}.log>*+*{border-top:1px solid var(--line)}
+.sz{display:flex;gap:12px;align-items:center;padding:8px 0;min-width:0;text-align:left}.sz .j{flex:none;width:50px;text-align:center;border-radius:8px;padding:5px 0;font-weight:700;font-variant-numeric:tabular-nums;background:var(--bg3);color:var(--txt)}
+.sz>div{min-width:0;line-height:1.35}.sz i,.sz div>span{display:block;overflow-wrap:anywhere}.sz i{font-style:normal;color:var(--txt);transform:skewX(-12deg)}.sz div>span{color:var(--mut);font-size:.88rem}
+.karten{margin-top:6px;max-height:34vh;overflow:auto}
 .confetti{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
 .confetti i{position:absolute;top:-20px;width:10px;height:14px;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
@@ -2701,6 +2704,7 @@ var qrcode = function() {
 
   const DEFAULTS = { mode: 'classic', target: 10, tokens: true, startTokens: 2, coopTokens: 5, maxTokens: 5, lives: 3, timer: 0 };
   const isTeam = (s) => s.mode !== 'classic';              // Team und Allein: eine gemeinsame Zeitleiste
+  const mitSong = (t, c) => [t, c.artist, c.title, c.year].map(v => String(v == null ? '' : v).replace(/\u0001/g, ' ')).join('\u0001');
   const newStats = () => ({ ok: 0, no: 0, streak: 0, best: 0, named: 0, stolen: 0, worst: null });
   // Wie viele Jahre liegt y neben dem gewählten Platz?
   function missBy(timeline, idx, y) {
@@ -2785,7 +2789,7 @@ var qrcode = function() {
         const c = action.card; if (!c || !Number.isFinite(+c.year)) err('Karte ohne Jahr.');
         if (inPlay(g, c.id)) err('Diese Karte liegt schon im Spiel.');
         active.timeline.push(Object.assign({}, c, { year: +c.year }));
-        g.log.push(active.name + ' bekommt die Startkarte ' + c.year);
+        g.log.push(mitSong(active.name + ' bekommt die Startkarte', c));
         if (g.turn + 1 < g.players.length) g.turn++; else { g.turn = 0; g.phase = 'draw'; }
         break;
       }
@@ -2804,7 +2808,7 @@ var qrcode = function() {
         if (!s.tokens && !coop) err('Ohne Tokens kein Überspringen.');
         if (active.tokens < (coop ? 2 : 1)) err(coop ? 'Mit dem letzten Token geht kein Überspringen.' : 'Kein Token übrig.');
         active.tokens--; g.discard.push(g.current);
-        g.log.push(active.name + ' überspringt (−1 Token)');
+        g.log.push(mitSong(active.name + ' überspringt (−1 Token)', g.current));
         if (s.source === 'scan') { g.current = null; g.phase = 'draw'; }
         else if (!drawCard(g)) { g.current = null; endByEmptyDeck(g); }
         break;
@@ -2817,7 +2821,7 @@ var qrcode = function() {
       case 'timeout': { // Zeitlimit abgelaufen, bevor die Karte lag
         if (by !== '*' || g.phase !== 'listen') err('Zeitlimit gilt gerade nicht.');
         const card = g.current;
-        g.discard.push(card); g.log.push(active.name + ': Zeit abgelaufen (' + card.year + ')');
+        g.discard.push(card); g.log.push(mitSong(active.name + ': Zeit abgelaufen', card));
         g.result = { correct: false, timeout: true, card, placeIdx: -1, stolenBy: null, tokenGained: false, lostToken: false, miss: 0 };
         active.stats.no++; active.stats.streak = 0; g.current = null; g.challenges = [];
         g.phase = 'reveal'; if (coop) loseToken(g, active);
@@ -2870,7 +2874,7 @@ var qrcode = function() {
         const card = g.current;
         insertSorted(active.timeline, card);
         g.result = { correct: true, bought: true, card, placeIdx: active.timeline.indexOf(card), stolenBy: null, tokenGained: false };
-        g.log.push(active.name + ' tauscht 3 Tokens gegen die Karte');
+        g.log.push(mitSong(active.name + ' tauscht 3 Tokens gegen die Karte', card));
         g.current = null; g.phase = 'reveal';
         checkWin(g);
         break;
@@ -2886,18 +2890,18 @@ var qrcode = function() {
           tl.splice(g.placeIdx, 0, card);
           st.ok++; st.streak++; st.best = Math.max(st.best, st.streak);
           if (s.mode === 'solo' && st.streak % 5 === 0 && active.tokens < s.lives) { active.tokens++; res.lifeGained = true; g.log.push('5 in Folge: ein Leben zurück'); }
-          g.log.push(active.name + ': richtig! (' + card.year + ')');
+          g.log.push(mitSong(active.name + ': richtig!', card));
         } else {
           st.no++; st.streak = 0;
-          if (!st.worst || res.miss > st.worst.miss) st.worst = { miss: res.miss, title: card.title, year: card.year };
+          if (!st.worst || res.miss > st.worst.miss) st.worst = { miss: res.miss, title: card.title, artist: card.artist, year: card.year };
           const winC = g.challenges.find(c => fits(tl, c.idx, card.year));
           if (winC) {
             const thief = g.players.find(p => p.id === winC.pid);
             insertSorted(thief.timeline, card); res.stolenBy = thief.id; thief.stats.stolen++;
-            g.log.push(thief.name + ' schnappt sich die Karte (' + card.year + ')');
+            g.log.push(mitSong(thief.name + ' schnappt sich die Karte', card));
           } else {
             g.discard.push(card);
-            g.log.push(active.name + ': leider falsch (' + card.year + ')');
+            g.log.push(mitSong(active.name + ': leider falsch', card));
           }
           if (coop) {
             loseToken(g, active);
@@ -2920,7 +2924,7 @@ var qrcode = function() {
       default: err('Unbekannte Aktion: ' + action.type);
     }
     g.step++;
-    if (g.log.length > 60) g.log = g.log.slice(-60);
+    if (g.log.length > 250) g.log = g.log.slice(-250);
     return g;
   }
   function loseToken(g, p) {
@@ -5398,7 +5402,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     ['g-stage', 'g-tl', 'g-players'].forEach(i => { const e = $('#' + i); if (e) e.classList.toggle('hide', over); });
     setHTML('g-lost', net.role === 'guest' && net.lost ? '<div class="panel row b"><b>Verbindung getrennt. Verbinde neu …</b><button class="btn sm" data-act="rejoin">Jetzt verbinden</button></div>' : '');
     setHTML('g-players', g.players.map(p => '<button class="pchip' + (p.id === act.id ? ' act' : '') + (net.role === 'guest' && p.id === net.me ? ' me' : '') + '" data-act="viewPlayer" data-p="' + p.id + '"><span class="dot" style="background:' + p.color + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><span><b>' + esc(p.name) + '</b><small>' + (solo ? n1(p.stats.ok, 'Treffer', 'Treffer') : p.timeline.length + ' von ' + g.settings.target) + (g.settings.tokens || team ? tokHTML(p.tokens, solo ? 3 : team ? g.settings.coopTokens : 0) : '') + '</small></span></button>').join(''));
-    if (over) { setHTML('g-ende', endeHTML(g)); setHTML('g-log', ''); setHTML('g-bar', net.role === 'guest' ? '' : '<div class="bar"><div class="in"><button class="btn pri big" data-act="rematch">' + (solo ? 'Nochmal' : 'Revanche') + '</button><a class="btn ghost" href="#/play">Einstellungen ändern</a></div></div>'); barMessen(); return; }
+    if (over) { setHTML('g-ende', endeHTML(g)); setHTML('g-log', berichtHTML(g, true)); setHTML('g-bar', net.role === 'guest' ? '' : '<div class="bar"><div class="in"><button class="btn pri big" data-act="rematch">' + (solo ? 'Nochmal' : 'Revanche') + '</button><a class="btn ghost" href="#/play">Einstellungen ändern</a></div></div>'); barMessen(); return; }
     setHTML('g-ende', '');
 
     // Kopfzeile und Hinweis
@@ -5452,7 +5456,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       if (prev && g.phase === 'placed' && (prev.phase !== 'placed' || prev.placeIdx !== g.placeIdx)) fliege(tl);
     }
     if (setHTML('g-bar', actionsHTML(g, act, mine, ph))) barMessen();
-    setHTML('g-log', '<details><summary class="small mut">Spielverlauf<span class="chev">' + ic('chev') + '</span></summary><div class="log">' + g.log.slice().reverse().map(esc).join('<br>') + '</div></details>');
+    setHTML('g-log', berichtHTML(g));
   }
   function zumErgebnis() { clearTimeout(ui.holdT); if (!ui.hold) return; ui.hold = false; if (route().v !== 'game') return; renderGame(null); window.scrollTo(0, 0); const g = net.game; if (g && !g.lost && (g.settings.mode !== 'solo')) confetti(); }
   ACT.zumErgebnis = () => zuFrueh() || zumErgebnis();
@@ -5511,6 +5515,11 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     }
     return b.length ? '<div class="bar"><div class="in">' + b.join('') + '</div></div>' : '';
   }
+  // Song als Zeile: Jahr, Titel, Interpret
+  const songZeile = (c, oben) => { const k = c.id ? R.cardColor(c, deckOfCard(c)) : ''; return '<div class="sz"><span class="j"' + (k ? ' style="background:' + k + ';color:' + (R.lum(k) > 0.33 ? '#111' : '#fff') + '"' : '') + '>' + esc(c.year) + '</span><div>' + (oben ? '<span class="was">' + esc(oben) + '</span>' : '') + '<i>' + esc(c.title) + '</i><span>' + esc(c.artist) + '</span></div></div>'; };
+  function berichtHTML(g, offen) {
+    return '<details' + (offen ? ' open' : '') + '><summary class="small mut">Spielverlauf<span class="chev">' + ic('chev') + '</span></summary><div class="log">' + g.log.slice().reverse().map(z => { const [t, artist, title, year] = String(z).split('\u0001'); return title == null ? '<div class="nur">' + esc(t) + '</div>' : songZeile({ artist, title, year }, t); }).join('') + '</div></details>';
+  }
   function endeHTML(g) {
     const solo = g.settings.mode === 'solo', coop = g.settings.mode === 'coop'; const P0 = g.players[0]; const w = g.players.find(p => p.id === g.winner);
     const alle = g.players.slice().sort((a, b) => b.timeline.length - a.timeline.length || b.stats.ok - a.stats.ok); const mx = Math.max(1, ...alle.map(p => p.timeline.length));
@@ -5526,7 +5535,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     const f = [], top = (k) => alle.slice().sort((a, b) => b.stats[k] - a.stats[k])[0], von = (p) => alle.length > 1 ? esc(p.name) + ', ' : '';
     const ok = alle.reduce((s, p) => s + p.stats.ok, 0), no = alle.reduce((s, p) => s + p.stats.no, 0); if (ok + no) f.push(['Richtig eingeordnet', ok + ' von ' + (ok + no)]);
     if (top('best').stats.best > 1) f.push(['Längste Serie', von(top('best')) + top('best').stats.best + ' in Folge']);
-    const irr = alle.filter(p => p.stats.worst).sort((a, b) => b.stats.worst.miss - a.stats.worst.miss)[0]; if (irr) f.push(['Größter Irrtum', von(irr) + esc(irr.stats.worst.title) + ' (' + esc(irr.stats.worst.year) + '), ' + n1(irr.stats.worst.miss, 'Jahr', 'Jahre') + ' daneben']);
+    const irr = alle.filter(p => p.stats.worst).sort((a, b) => b.stats.worst.miss - a.stats.worst.miss)[0]; if (irr) f.push(['Größter Irrtum', von(irr) + esc(irr.stats.worst.title) + (irr.stats.worst.artist ? ' von ' + esc(irr.stats.worst.artist) : '') + ' (' + esc(irr.stats.worst.year) + '), ' + n1(irr.stats.worst.miss, 'Jahr', 'Jahre') + ' daneben']);
     if (top('named').stats.named) f.push(['Titel erkannt', von(top('named')) + top('named').stats.named]); if (top('stolen').stats.stolen) f.push(['Karten geschnappt', von(top('stolen')) + top('stolen').stats.stolen]);
     if (f.length) h += '<div class="fakten">' + f.map(([a, b]) => '<div><span>' + a + '</span><b>' + b + '</b></div>').join('') + '</div>';
     const z = w || alle[0]; h += '<h3 style="margin-top:26px">' + (alle.length > 1 ? 'Zeitleiste von ' + esc(z.name) : 'Zeitleiste') + '</h3><div class="timeline"><div class="tlin">' + z.timeline.map(c => miniHTML(c, deckOfCard(c))).join('') + '</div></div>';
@@ -5610,7 +5619,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.rejoin = async () => { clearTimeout(net.nv); await verbinde(net.code, store.get('hw.myname', 'Gast')); renderGame(); };
   ACT.gameMenu = () => {
     const g = net.game;
-    modal('<h2>Spiel</h2>' + (g ? '<div class="col" style="gap:16px;margin-bottom:20px">' + g.players.map(p => '<div><div class="prow"><span class="dot" style="background:' + p.color + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><b>' + esc(p.name) + '</b><span class="mut small">' + n1(p.timeline.length, 'Karte', 'Karten') + '</span></div><div class="row" style="gap:4px;margin-top:8px">' + p.timeline.map(c => { const k = R.cardColor(c, deckOfCard(c)); return '<span style="background:' + k + ';color:' + (R.lum(k) > 0.33 ? '#111' : '#fff') + ';border-radius:7px;padding:3px 7px;font-weight:700;font-size:.85rem">' + esc(c.year) + '</span>'; }).join('') + '</div></div>').join('') + '</div>' : '') +
+    modal('<h2>Spiel</h2>' + (g ? '<div class="col" style="gap:16px;margin-bottom:20px">' + g.players.map(p => '<div><div class="prow"><span class="dot" style="background:' + p.color + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><b>' + esc(p.name) + '</b><span class="mut small">' + n1(p.timeline.length, 'Karte', 'Karten') + '</span></div><div class="karten">' + p.timeline.map(c => songZeile(c)).join('') + '</div></div>').join('') + '</div>' : '') +
       (net.role === 'host' ? '<p class="mut">Raumcode <b style="color:var(--txt);letter-spacing:.12em">' + net.code + '</b></p>' : '') +
       (net.role !== 'guest' && pbMode() !== 'open' ? clipFeld() : '') + '<div class="col"><button class="btn pri" ' + CLOSE + '>Weiterspielen</button>' +
       (net.role !== 'guest' && curCard() ? '<a class="btn ghost" href="' + esc(R.cardLink(curCard())) + '" target="_blank" rel="noopener">Song in Spotify öffnen (verrät den Titel)</a>' : '') + (net.role !== 'guest' ? '<a class="btn ghost" href="#/">Pause, später weiterspielen</a><button class="btn danger" data-act="endGame">Spiel beenden</button>' : '<button class="btn danger" data-act="leaveRoom">Raum verlassen</button>') + '</div>');
