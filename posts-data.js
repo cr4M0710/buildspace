@@ -1746,7 +1746,7 @@ const posts = [
    },
    {
     title: "Holzkunde-Werkstatt",
-    excerpt: "Interaktive Holzkunde für die Holzwerkstatt: 15 Bäume mit Blatt, Frucht, Holzbild und Steckbrief, ein Schnitt-Labor, in dem beim Verschieben des Sägeschnitts die Maserung entsteht, Stammaufbau, Jahrringe und Holztrocknung, Holzwerkstoffe und ein Finder für das passende Holz. Dazu Übungen in Basis, Profi und Experte und druckbare Arbeitsblätter mit Lösungen und Holz-Steckbrief.",
+    excerpt: "Interaktive Holzkunde für die Holzwerkstatt: 15 Bäume mit Blatt, Frucht, Holzbild und Steckbrief, ein Schnitt-Labor, in dem beim Verschieben des Sägeschnitts die Maserung entsteht, ein Härtetest als Spiel, bei dem man mit dem Hammer Nägel einschlägt, Stammaufbau, Jahrringe und Holztrocknung, Holzwerkstoffe und ein Finder für das passende Holz. Dazu Übungen in Basis, Profi und Experte und druckbare Arbeitsblätter mit Lösungen und Holz-Steckbrief.",
     date: "2026-12-22",
     category: "schule",
     subcategory: "arbeitslehre",
@@ -1755,7 +1755,7 @@ const posts = [
     tags: ["tool", "werkstatt", "einzelarbeit", "partnerarbeit", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
     related: ["werkstatt-check.html", "zuschnitt-optimierer.html", "bumerang-werkstatt.html"],
     titleEn: "Wood Science Workshop",
-    excerptEn: "Interactive wood science for the woodworking shop: 15 trees with leaf, fruit, grain picture and profile, a cutting lab where the grain changes as you move the saw cut, trunk structure, growth rings and drying, wood-based panels and a finder for the right wood. Plus exercises on three levels and printable worksheets with solutions."
+    excerptEn: "Interactive wood science for the woodworking shop: 15 trees with leaf, fruit, grain picture and profile, a cutting lab where the grain changes as you move the saw cut, a hardness test game where you hammer nails into the wood, trunk structure, growth rings and drying, wood-based panels and a finder for the right wood. Plus exercises on three levels and printable worksheets with solutions."
    },
    {
     title: "Holzwerkstatt",
