@@ -1809,7 +1809,7 @@ const posts = [
    },
    {
     title: "Fünfer und Einser Block",
-    excerpt: "Punkteblock für das Würfelspiel Fünfer und Einser in Tandems: Würfel antippen oder nur die Anzahl der Einser und Fünfer eingeben – Punkte, Plus und Minus werden gezählt.",
+    excerpt: "Punkteblock für das Würfelspiel Fünfer und Einser in Tandems: Würfel antippen oder nur die Einser und Fünfer zählen, pro Wurf oder fürs ganze Tandem – Punkte, Plus und Minus werden gezählt.",
     date: "2026-12-27",
     category: "freizeit",
     subcategory: null,
@@ -1817,6 +1817,6 @@ const posts = [
     emoji: "🎲",
     tags: ["tool", "gruppenarbeit"],
     titleEn: "Fives and Ones Scorepad",
-    excerptEn: "Scorepad for the pairs dice game Fives and Ones: tap the dice or just enter how many ones and fives were rolled – points, plus and minus marks are counted."
+    excerptEn: "Scorepad for the pairs dice game Fives and Ones: tap the dice or just count the ones and fives, per throw or for the whole pair – points, plus and minus marks are counted."
    },
 ];
