@@ -2,7 +2,7 @@
 <html lang="de"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fünfer und Einser Block</title>
-<meta name="description" content="Punkteblock für das Würfelspiel Fünfer und Einser in Tandems: Würfel antippen oder nur die Anzahl der Einser und Fünfer eingeben.">
+<meta name="description" content="Punkteblock für das Würfelspiel Fünfer und Einser in Tandems: Würfel antippen oder pro Wurf nur die Anzahl der Einser und Fünfer eingeben.">
 <script src="knopf.js"></script>
 <link rel="stylesheet" href="assets/fonts/nunito.css">
 <link rel="stylesheet" href="assets/fonts/kalam.css">
@@ -57,21 +57,16 @@ input{min-height:44px;border:2px solid var(--line);border-radius:12px;background
 #msg{font-weight:700;font-size:14px;margin:0}
 #msg:empty{display:none}
 .shake{animation:sh .4s}@keyframes sh{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
-/* Schnelleingabe: nur Anzahl */
-.qf{display:grid;gap:8px}
-.pp{border:2px solid var(--line);border-radius:14px;padding:6px 8px 8px}
-.pp h3{margin:0 0 4px;font-size:15px;line-height:1.3;display:flex;justify-content:space-between;gap:8px}
-.pp h3 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Eingabe pro Wurf: nur Anzahl */
+#quick{display:grid;gap:8px}
 .sts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.st{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center}
+.st{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;border:2px solid var(--line);border-radius:14px;padding:6px 3px}
 .st button{background:var(--sec);font-size:22px;padding:0}
-.st b{font:700 24px/1 Kalam,cursive;color:var(--pen)}
+.st b{font:700 28px/1 Kalam,cursive;color:var(--pen)}
 .st small{display:block;font:700 12px Nunito,sans-serif;color:var(--soft);white-space:nowrap}
-.pm{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:stretch}
-.pm .st{border:2px solid var(--line);border-radius:12px;padding:2px}
-.tg{border:2px solid var(--line);background:none;color:var(--err);line-height:1.15}
-.tg[aria-pressed=true]{background:var(--err);border-color:var(--err);color:var(--paper)}
-.qsum{display:flex;justify-content:space-between;gap:8px;align-items:baseline;font-weight:800}
+.tg{border:2px solid var(--line);background:none;color:var(--ok)}
+.tg[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:var(--paper)}
+.tg:disabled{opacity:.45}
 #end ol{margin:0;padding:0;list-style:none}#end li{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:6px 0;border-bottom:1px solid var(--line);font-weight:700}
 #end h2{margin:0 0 6px;font:700 30px/1.1 Kalam,cursive;color:var(--pen)}
 #end button{width:100%;margin-top:10px}
@@ -95,9 +90,9 @@ dialog .main,dialog .wide{width:100%;margin-top:8px}
 <div id="play" style="display:grid;gap:9px">
 <div class="now"><span id="who"></span><output id="sum">0</output></div>
 <div class="seg" id="mode"><button data-m="0" aria-pressed="true">Würfel antippen</button><button data-m="1" aria-pressed="false">Nur Anzahl</button></div>
-<div id="dice" style="display:grid;gap:9px">
 <div class="th" id="th"></div>
 <div id="chips"></div>
+<div id="dice" style="display:grid;gap:9px">
 <div class="big" id="big"></div>
 <button class="sec" id="rest">Rest zählt nicht</button>
 </div>
@@ -121,13 +116,13 @@ dialog .main,dialog .wide{width:100%;margin-top:8px}
 <script>
 (function(){
 // d ist die flache Liste aller Würfel in Spielreihenfolge: Runde > Team > Person > Wurf > Würfel (0 = zählt nicht).
-// q[k] ersetzt den k-ten Tandem-Block, wenn nur die Anzahl eingegeben wurde (in d stehen dort Nullen).
+// 7 = „drei gleiche“ ohne Einser/Fünfer (Augenzahl unbekannt), zählt 0 Punkte und ein Plus.
 const $=i=>document.getElementById(i),KEY='fuenfer-einser-tandem',ROUNDS=10,PER=18,f=n=>n.toLocaleString('de-DE');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const team=()=>({n:'',a:'',b:''});
-const blank=()=>({a:[0,0],b:[0,0],plus:0,minus:0});
-let S={teams:[team(),team()],first:0,d:[],q:{},prev:null,started:false,quick:false},note='',edit,draft=blank(),draftAt=-1;
+const blank=()=>({one:0,five:0,trip:false});
+let S={teams:[team(),team()],first:0,d:[],prev:null,started:false,quick:false},note='',edit,draft=blank();
 const N=()=>S.teams.length,max=()=>ROUNDS*N()*PER;
 const tn=t=>S.teams[t].n.trim()||'Team '+(t+1);
 const pn=(t,p)=>S.teams[t][p?'b':'a'].trim()||'Spieler '+(t*2+p+1);
@@ -135,59 +130,40 @@ const base=(t,r)=>(r*N()+(t-S.first+N())%N())*PER;
 const val=x=>x===1?10:x===5?5:0,sum=a=>a.reduce((x,y)=>x+val(y),0);
 const trip=a=>a.length===3&&a[0]>0&&a[0]===a[1]&&a[1]===a[2];
 
-// Wertung einer Schnelleingabe. Ohne jede Anzahl zählen nur die von Hand gesetzten + und −.
-function qcell(q){
-  const a=q.a[0]*10+q.a[1]*5,b=q.b[0]*10+q.b[1]*5,pts=a+b,known=q.a[0]+q.a[1]+q.b[0]+q.b[1]>0;
-  return{n:PER,pts,known,full:true,quick:true,plus:q.plus+(pts>60?1:0),minus:q.minus||(known&&(pts<30||!a||!b))?1:0};
-}
 function cell(t,r){
-  const b=base(t,r),q=S.q[b/PER];if(q)return qcell(q);
-  const a=S.d.slice(b,b+PER),pts=sum(a),full=a.length===PER;let plus=0;
+  const b=base(t,r),a=S.d.slice(b,b+PER),pts=sum(a),full=a.length===PER;let plus=0;
   for(let i=0;i<a.length;i+=3)if(trip(a.slice(i,i+3)))plus++;
   if(full&&pts>60)plus++;
   const zero=(a.length>=9&&!sum(a.slice(0,9)))||(full&&!sum(a.slice(9)));
-  return{n:a.length,pts,known:true,full,plus,minus:zero||(full&&pts<30)?1:0};
+  return{n:a.length,pts,full,plus,minus:zero||(full&&pts<30)?1:0};
 }
 const all=t=>{const o={pts:0,plus:0,minus:0};for(let r=0;r<ROUNDS;r++){const c=cell(t,r);for(const k in o)o[k]+=c[k]}return o};
 const at=()=>{const i=S.d.length,g=i/PER|0;return{r:g/N()|0,t:(g%N()+S.first)%N(),q:i%PER/9|0,w:i%9/3|0,g}};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S}))}catch(e){}};
 const pips={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
-const die=n=>`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="37" rx="9" fill="${n==null?'none':'#fff'}" stroke="#bba98a" stroke-width="1.5" ${n==null?'stroke-dasharray="4 3"':''}/>${n===0?'<path d="M13 20h14" stroke="#8a7d6d" stroke-width="3"/>':(pips[n]||[]).map(k=>`<circle cx="${10+k%3*10}" cy="${10+(k/3|0)*10}" r="${n===1?5:3.6}" fill="${n===1||n===5?'#b5281f':'#1d1a18'}"/>`).join('')}</svg>`;
+const die=n=>`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="37" rx="9" fill="${n==null?'none':'#fff'}" stroke="#bba98a" stroke-width="1.5" ${n==null?'stroke-dasharray="4 3"':''}/>${n===0?'<path d="M13 20h14" stroke="#8a7d6d" stroke-width="3"/>':n===7?'<path d="M12 20h16M20 12v16" stroke="#1a7a3c" stroke-width="4"/>':(pips[n]||[]).map(k=>`<circle cx="${10+k%3*10}" cy="${10+(k/3|0)*10}" r="${n===1?5:3.6}" fill="${n===1||n===5?'#b5281f':'#1d1a18'}"/>`).join('')}</svg>`;
 $('big').innerHTML=[1,2,3,4,5,6].map(n=>`<button class="die" data-v="${n}" data-knopf="kein" aria-label="Würfel ${n}">${die(n)}${val(n)?'+'+val(n):''}</button>`).join('');
 const marks=c=>(c.plus?`<i class="pl">${'+'.repeat(c.plus)}</i>`:'')+(c.minus?'<i class="mi">−</i>':'');
 
-/* ---------- Formular „Nur Anzahl“ (Panel und Ändern-Dialog) ---------- */
-const stepper=(k,v,label)=>`<div class="st"><button type="button" data-s="${k}" data-d="-1" data-knopf="kein" aria-label="${label} weniger">−</button><div><b>${v}</b><small>${label}</small></div><button type="button" data-s="${k}" data-d="1" data-knopf="kein" aria-label="${label} mehr">+</button></div>`;
-const qEmpty=q=>!(q.a[0]+q.a[1]+q.b[0]+q.b[1]+q.plus+q.minus);
-function qform(q,t){
-  const c=qcell(q);
-  return '<div class="qf">'+['a','b'].map((p,i)=>`<div class="pp"><h3><span>${esc(pn(t,i))}</span><span>${q[p][0]*10+q[p][1]*5}</span></h3><div class="sts">${stepper(p+'0',q[p][0],'Einser')}${stepper(p+'1',q[p][1],'Fünfer')}</div></div>`).join('')+
-  `<div class="pm">${stepper('plus',q.plus,'3 gleiche')}<button type="button" class="tg" data-minus data-knopf="kein" aria-pressed="${!!q.minus}">− Minus<br>setzen</button></div><div class="qsum"><span>${c.known?f(c.pts)+' Punkte':'Ohne Punkte'}</span><span>${marks(c).replace(/<i /g,'<span ').replace(/<\/i>/g,'</span>')||'kein + / −'}</span></div></div>`;
+/* ---------- „Nur Anzahl“: ein Wurf als Zahl der Einser und Fünfer ---------- */
+const stepper=(k,v,label)=>`<div class="st"><button data-s="${k}" data-d="-1" data-knopf="kein" aria-label="${label} weniger">−</button><div><b>${v}</b><small>${label}</small></div><button data-s="${k}" data-d="1" data-knopf="kein" aria-label="${label} mehr">+</button></div>`;
+// Schon angetippte Würfel des laufenden Wurfs übernehmen
+function fromDice(){
+  const a=S.d.slice(S.d.length-S.d.length%3);
+  return{one:a.filter(x=>x===1).length,five:a.filter(x=>x===5).length,trip:false};
 }
-function qclick(e,q){
-  const b=e.target.closest('button');if(!b)return false;
-  if(b.hasAttribute('data-minus')){q.minus=q.minus?0:1;return true}
-  const k=b.dataset.s;if(!k)return false;const d=+b.dataset.d;
-  if(k==='plus')q.plus=Math.max(0,Math.min(6,q.plus+d));
-  else{const a=q[k[0]],i=+k[1];const v=a[i]+d;if(v<0||v+a[1-i]>9){wob(b);return false}a[i]=v} // 3 Würfe × 3 Würfel
-  buzz(8);return true;
-}
-// Schon angetippte Würfel der laufenden Runde in die Anzahl übernehmen
-function fromDice(a){
-  const q=blank();
-  a.forEach((x,i)=>{const p=i<9?q.a:q.b;if(x===1)p[0]++;if(x===5)p[1]++});
-  for(let i=0;i<a.length;i+=3)if(trip(a.slice(i,i+3)))q.plus++;
-  return q;
-}
+const draftDice=()=>draft.trip?[7,7,7]:[0,1,2].map(i=>i<draft.one?1:i<draft.one+draft.five?5:0);
 function drawQuick(){
-  const c=at();
-  $('quick').innerHTML=qform(draft,c.t)+`<button class="main" id="qsave" data-knopf="kein" style="width:100%;margin-top:8px"${qEmpty(draft)?' disabled':''}>Runde ${c.r+1} eintragen</button>`;
+  const c=at(),none=!draft.one&&!draft.five;
+  $('quick').innerHTML=`<div class="sts">${stepper('one',draft.one,'Einser')}${stepper('five',draft.five,'Fünfer')}</div>`+
+  `<button class="tg" data-trip data-knopf="kein" aria-pressed="${draft.trip}"${none?'':' disabled'}>+ 3 gleiche (2, 3, 4 oder 6)</button>`+
+  `<button class="main" id="qsave" data-knopf="kein">Wurf ${c.w+1} eintragen (${sum(draftDice())})</button>`;
 }
 
 function render(scroll){
   const end=S.d.length>=max(),c=at();
   let h='<table><thead><tr><th class="r"></th>'+S.teams.map((_,t)=>{const o=all(t);return`<th class="${t===c.t&&!end?'on':''}"><b>${esc(tn(t))}</b><strong>${f(o.pts)}</strong><em><span class="pl">${o.plus} Plus</span> <span class="mi">${o.minus} Minus</span></em></th>`}).join('')+'</tr></thead><tbody>';
-  for(let r=0;r<ROUNDS;r++)h+=`<tr><td class="r">${r+1}</td>`+S.teams.map((_,t)=>{const x=cell(t,r);return x.n?`<td><button class="${x.full?'':'live'}" data-t="${t}" data-r="${r}" data-knopf="kein" aria-label="${esc(tn(t))}, Runde ${r+1}: ${x.known?x.pts+' Punkte, ':''}${x.plus} Plus, ${x.minus} Minus, ändern">${x.known?x.pts:''}${marks(x)||(x.known?'':'✓')}</button></td>`:'<td><button disabled aria-label="noch leer">&nbsp;</button></td>'}).join('')+'</tr>';
+  for(let r=0;r<ROUNDS;r++)h+=`<tr><td class="r">${r+1}</td>`+S.teams.map((_,t)=>{const x=cell(t,r);return x.n?`<td><button class="${x.full?'':'live'}" data-t="${t}" data-r="${r}" data-knopf="kein" aria-label="${esc(tn(t))}, Runde ${r+1}: ${x.pts} Punkte, ${x.plus} Plus, ${x.minus} Minus, ändern">${x.pts}${marks(x)}</button></td>`:'<td><button disabled aria-label="noch leer">&nbsp;</button></td>'}).join('')+'</tr>';
   $('pad').innerHTML=h+'</tbody></table>';
   if(scroll){const row=$('pad').querySelectorAll('tbody tr')[Math.min(c.r,ROUNDS-1)],th=$('pad').querySelectorAll('thead th')[c.t+1];$('pad').scrollTop=row.offsetTop-$('pad').clientHeight/2;$('pad').scrollLeft=th.offsetLeft-60}
   $('play').style.display=end?'none':'grid';$('end').hidden=!end;
@@ -195,16 +171,10 @@ function render(scroll){
     const x=cell(c.t,c.r),b=base(c.t,c.r)+c.q*9;
     $('mode').querySelectorAll('button').forEach(e=>e.setAttribute('aria-pressed',!!+e.dataset.m===S.quick));
     $('dice').style.display=S.quick?'none':'grid';$('quick').hidden=!S.quick;
-    $('who').textContent=S.quick?`${tn(c.t)}, Runde ${c.r+1}`:`${pn(c.t,c.q)} (${tn(c.t)})`;
-    if(S.quick){
-      const k=c.g*100+N()+S.d.length%PER/100;
-      if(k!==draftAt){draft=fromDice(S.d.slice(c.g*PER));draftAt=k}
-      $('sum').textContent=qcell(draft).pts;drawQuick();
-    }else{
-      $('sum').textContent=x.pts;
-      $('th').innerHTML=[0,1,2].map(w=>`<div class="${w===c.w?'on':''}">${[0,1,2].map(k=>die(S.d[b+w*3+k])).join('')}</div>`).join('');
-      $('chips').textContent=`Runde ${c.r+1}, Wurf ${c.w+1} von 3. `+(x.minus?'Minus ist sicher.':x.pts<30?`Noch ${30-x.pts} bis ohne Minus.`:x.pts<=60?`${c.q&&!sum(S.d.slice(b,S.d.length))?'Noch mindestens 5 nötig, sonst Minus. ':'Kein Minus. '}Noch ${65-x.pts} bis zum Plus.`:'Plus ist sicher.');
-    }
+    $('who').textContent=`${pn(c.t,c.q)} (${tn(c.t)})`;$('sum').textContent=x.pts;
+    $('th').innerHTML=[0,1,2].map(w=>`<div class="${w===c.w?'on':''}">${[0,1,2].map(k=>die(S.d[b+w*3+k])).join('')}</div>`).join('');
+    $('chips').textContent=`Runde ${c.r+1}, Wurf ${c.w+1} von 3. `+(x.minus?'Minus ist sicher.':x.pts<30?`Noch ${30-x.pts} bis ohne Minus.`:x.pts<=60?`${c.q&&!sum(S.d.slice(b,S.d.length))?'Noch mindestens 5 nötig, sonst Minus. ':'Kein Minus. '}Noch ${65-x.pts} bis zum Plus.`:'Plus ist sicher.');
+    if(S.quick){draft=fromDice();drawQuick()}
     $('msg').textContent=note;
   }
   save();
@@ -215,7 +185,7 @@ function finish(){
   $('end').innerHTML=`<h2>${lose.length===l.length?'Unentschieden!':esc(lose.map(x=>x.n).join(' und '))+(lose.length>1?' verlieren':' verliert')}</h2><ol>${l.map(x=>`<li><span>${esc(x.n)}</span><span>${f(x.pts)} Punkte</span><span></span><span><span class="pl">${x.plus} Plus</span>, <span class="mi">${x.minus} Minus</span></span></li>`).join('')}</ol><button class="main" id="again">Revanche</button>`;
   $('again').onclick=fresh;
 }
-const result=(t,x)=>`${tn(t)}: ${x.known?x.pts+' Punkte':'eingetragen'}${x.plus?', '+x.plus+' Plus':''}${x.minus?', Minus':''}.`;
+const result=(t,x)=>`${tn(t)}: ${x.pts} Punkte${x.plus?', '+x.plus+' Plus':''}${x.minus?', Minus':''}.`;
 function put(...v){
   if(S.d.length>=max())return;
   const c=at();S.d.push(...v);note='';buzz(8);
@@ -226,38 +196,41 @@ function put(...v){
   render(n%PER===0);
 }
 function putQuick(){
-  if(S.d.length>=max()||qEmpty(draft))return;
-  const c=at();
-  S.d.length=c.g*PER;for(let i=0;i<PER;i++)S.d.push(0);
-  S.q[c.g]=draft;note=result(c.t,qcell(draft));draft=blank();draftAt=-1;buzz(30);render(true);
+  const v=draftDice();S.d.length-=S.d.length%3;put(...v);
 }
-function fresh(){S.prev={d:S.d,q:S.q,first:S.first};S.first=(S.first+1)%N();S.d=[];S.q={};note='';draftAt=-1;buzz(30);render(true)}
+function fresh(){S.prev={d:S.d,first:S.first};S.first=(S.first+1)%N();S.d=[];note='';buzz(30);render(true)}
 function wob(el){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');buzz([40,40,40])}
 $('big').onclick=e=>{const b=e.target.closest('[data-v]');if(b)put(+b.dataset.v)};
 $('rest').onclick=()=>put(...Array(3-S.d.length%3).fill(0));
-$('mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;S.quick=!!+b.dataset.m;draftAt=-1;note='';render()};
-$('quick').onclick=e=>{if(e.target.closest('#qsave'))return putQuick();if(qclick(e,draft)){$('sum').textContent=qcell(draft).pts;drawQuick()}};
+$('mode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;S.quick=!!+b.dataset.m;note='';render()};
+$('quick').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='qsave')return putQuick();
+  if(b.hasAttribute('data-trip'))draft.trip=!draft.trip;
+  else{
+    const k=b.dataset.s,v=draft[k]+ +b.dataset.d;
+    if(v<0||v+draft[k==='one'?'five':'one']>3)return wob(b); // 3 Würfel je Wurf
+    draft[k]=v;draft.trip=false;
+  }
+  buzz(8);drawQuick();
+};
 $('undo').onclick=()=>{
   if(S.d.length){
-    const k=S.d.length/PER-1;
-    if(S.q[k]){delete S.q[k];S.d.length-=PER}
+    if(S.quick)S.d.length=(S.d.length-1)-(S.d.length-1)%3; // ganzen Wurf zurück
     else{const x=S.d.pop();if(x===0)while(S.d.length%3&&S.d[S.d.length-1]===0)S.d.pop()}
   }
-  else if(S.prev){S.d=S.prev.d;S.q=S.prev.q||{};S.first=S.prev.first;S.prev=null}
+  else if(S.prev){S.d=S.prev.d;S.first=S.prev.first;S.prev=null}
   else return wob($('undo'));
-  note='';draftAt=-1;render(true)};
+  note='';render(true)};
 
 /* ---------- Einträge nachträglich ändern ---------- */
 function drawEd(){
-  const{t,b,a,q}=edit;
-  if(q){$('er').innerHTML=qform(q,t);return}
+  const{t,a}=edit;
   $('er').innerHTML='<p class="hint" style="margin:0 0 10px">Würfel antippen, um die Zahl zu ändern.</p>'+[0,1,2,3,4,5].filter(w=>w*3<a.length).map(w=>`<div class="er"><span>${esc(pn(t,w/3|0))}, Wurf ${w%3+1}</span>${a.slice(w*3,w*3+3).map((x,k)=>`<button data-k="${w*3+k}" data-knopf="kein" aria-label="${x||'zählt nicht'}">${die(x)}</button>`).join('')}</div>`).join('');
 }
-$('pad').addEventListener('click',e=>{const c=e.target.closest('[data-t]');if(!c)return;const t=+c.dataset.t,r=+c.dataset.r,b=base(t,r),q=S.q[b/PER];edit={t,b,a:S.d.slice(b,b+PER),q:q&&JSON.parse(JSON.stringify(q))};$('et').textContent=`${tn(t)}, Runde ${r+1}`;drawEd();$('ed').showModal()});
-$('er').onclick=e=>{
-  if(edit.q){if(qclick(e,edit.q))drawEd();return}
-  const c=e.target.closest('[data-k]');if(!c)return;const k=+c.dataset.k;edit.a[k]=(edit.a[k]+1)%7;drawEd();$('er').querySelector(`[data-k="${k}"]`).focus()};
-$('es').onclick=()=>{if(edit.q)S.q[edit.b/PER]=edit.q;else edit.a.forEach((x,i)=>S.d[edit.b+i]=x);note='';draftAt=-1;$('ed').close();render()};
+$('pad').addEventListener('click',e=>{const c=e.target.closest('[data-t]');if(!c)return;const t=+c.dataset.t,r=+c.dataset.r,b=base(t,r);edit={t,b,a:S.d.slice(b,b+PER)};$('et').textContent=`${tn(t)}, Runde ${r+1}`;drawEd();$('ed').showModal()});
+$('er').onclick=e=>{const c=e.target.closest('[data-k]');if(!c)return;const k=+c.dataset.k;edit.a[k]=(edit.a[k]+1)%7;drawEd();$('er').querySelector(`[data-k="${k}"]`).focus()};
+$('es').onclick=()=>{edit.a.forEach((x,i)=>S.d[edit.b+i]=x);note='';$('ed').close();render()};
 $('ec').onclick=()=>$('ed').close();
 
 /* ---------- Spiel einrichten ---------- */
@@ -269,10 +242,10 @@ function cfg(){
 }
 $('open').onclick=()=>{cfg();$('cfg').showModal()};
 $('ps').addEventListener('input',e=>{S.teams[e.target.dataset.t][e.target.dataset.k]=e.target.value;save()});
-$('ps').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;S.teams.splice(+b.dataset.x,1);S.first=0;S.prev=null;draftAt=-1;cfg();render()});
+$('ps').addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;S.teams.splice(+b.dataset.x,1);S.first=0;S.prev=null;cfg();render()});
 $('more').onclick=()=>{
   if(S.d.length||N()>=6){$('cm').textContent=S.d.length?'Während des Spiels geht das nicht. Starte dafür ein neues Spiel.':'Mehr als 6 Teams passen nicht auf den Block.';return wob($('more'))}
-  S.teams.push(team());S.prev=null;draftAt=-1;cfg();render();$('n'+(N()-1)).focus()};
+  S.teams.push(team());S.prev=null;cfg();render();$('n'+(N()-1)).focus()};
 $('done').onclick=()=>$('cfg').close();
 $('cfg').addEventListener('close',()=>{S.started=true;render(true)});
 let hold;const stop=()=>{clearTimeout(hold);hold=0;$('new').classList.remove('h')},down=()=>{if(hold)return;$('new').classList.add('h');hold=setTimeout(()=>{stop();fresh();cfg()},900)};
@@ -281,6 +254,7 @@ $('new').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();down(
 $('new').oncontextmenu=e=>e.preventDefault();
 
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.S&&d.S.teams&&d.S.teams.length)S=Object.assign(S,d.S)}catch(e){}
+if(S.q){const k=Object.keys(S.q);if(k.length)S.d.length=Math.min(S.d.length,Math.min(...k)*PER);delete S.q;S.prev=null}
 render(true);if(!S.started){cfg();$('cfg').showModal()}
 })();
 </script>
