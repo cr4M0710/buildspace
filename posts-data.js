@@ -1807,4 +1807,16 @@ const posts = [
     titleEn: "Cold Harbour",
     excerptEn: "Tactical shooter on four original maps (harbour, brickworks, alpine village, palm house): set up or disarm the jammer, buy equipment, give your team orders and win together, plus skirmish and weapon run modes. Solo with bots at three levels or together on up to 8 devices, join by QR code. For iPhone, iPad and computer."
    },
+   {
+    title: "Fünfer und Einser Block",
+    excerpt: "Punkteblock für das Würfelspiel Fünfer und Einser in Tandems: Würfel antippen oder nur die Anzahl der Einser und Fünfer eingeben – Punkte, Plus und Minus werden gezählt.",
+    date: "2026-12-27",
+    category: "freizeit",
+    subcategory: null,
+    url: "fuenfer-einser.html",
+    emoji: "🎲",
+    tags: ["tool", "gruppenarbeit"],
+    titleEn: "Fives and Ones Scorepad",
+    excerptEn: "Scorepad for the pairs dice game Fives and Ones: tap the dice or just enter how many ones and fives were rolled – points, plus and minus marks are counted."
+   },
 ];
