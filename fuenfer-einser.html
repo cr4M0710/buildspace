@@ -115,7 +115,7 @@ dialog .main,dialog .wide{width:100%;margin-top:8px}
 <button class="main" id="done"></button>
 <button class="sec wide" id="new" data-knopf="kein"><i></i>Neues Spiel: gedrückt halten</button>
 <p class="hint">1 = 10 Punkte, 5 = 5 Punkte. Jede Person hat pro Runde 3 Würfe mit 3 Würfeln.</p>
-<p class="hint"><b class="pl">Plus:</b> Tandem über 60 Punkte oder 3-mal die gleiche Augenzahl in einem Wurf.<br><b class="mi">Minus:</b> Tandem unter 30 Punkte oder eine Person hat nach 3 Würfen 0 Punkte.</p>
+<p class="hint"><b class="pl">Plus:</b> Tandem über 60 Punkte oder 3-mal die gleiche Augenzahl in einem Wurf. Dazu ein Plus für je 100 Punkte Gesamtstand.<br><b class="mi">Minus:</b> Tandem unter 30 Punkte oder eine Person hat nach 3 Würfen 0 Punkte.</p>
 <p class="hint">Nach 10 Runden verliert das Team mit den meisten Minus. Der Spielstand bleibt auf diesem Gerät gespeichert.</p>
 </dialog>
 <dialog id="ed" aria-labelledby="et"><h2 id="et"></h2><div id="er"></div><button class="main" id="es">Speichern</button><button class="sec wide" id="ec">Abbrechen</button></dialog>
@@ -143,13 +143,19 @@ function tcell(q){
   const pts=q.one*10+q.five*5;
   return{n:PER,pts,full:true,plus:q.plus+(pts>60?1:0),minus:q.zero||pts<30?1:0};
 }
-function cell(t,r){
+function raw(t,r){
   const b=base(t,r);if(S.tot[b/PER])return tcell(S.tot[b/PER]);
   const a=S.d.slice(b,b+PER),pts=sum(a),full=a.length===PER;let plus=0;
   for(let i=0;i<a.length;i+=3)if(trip(a.slice(i,i+3)))plus++;
   if(full&&pts>60)plus++;
   const zero=(a.length>=9&&!sum(a.slice(0,9)))||(full&&!sum(a.slice(9)));
   return{n:a.length,pts,full,plus,minus:zero||(full&&pts<30)?1:0};
+}
+// Je volle 100 Punkte Gesamtstand gibt es ein zusätzliches Plus, angezeigt in der Runde, in der die Marke fällt
+function cell(t,r){
+  const c=raw(t,r);let before=0;for(let i=0;i<r;i++)before+=raw(t,i).pts;
+  const bonus=Math.floor((before+c.pts)/100)-Math.floor(before/100);
+  return Object.assign(c,{plus:c.plus+bonus,bonus});
 }
 const all=t=>{const o={pts:0,plus:0,minus:0};for(let r=0;r<ROUNDS;r++){const c=cell(t,r);for(const k in o)o[k]+=c[k]}return o};
 const at=()=>{const i=S.d.length,g=i/PER|0;return{r:g/N()|0,t:(g%N()+S.first)%N(),q:i%PER/9|0,w:i%9/3|0,g}};
@@ -231,7 +237,7 @@ function finish(){
   $('end').innerHTML=`<h2>${lose.length===l.length?'Unentschieden!':esc(lose.map(x=>x.n).join(' und '))+(lose.length>1?' verlieren':' verliert')}</h2><ol>${l.map(x=>`<li><span>${esc(x.n)}</span><span>${f(x.pts)} Punkte</span><span></span><span><span class="pl">${x.plus} Plus</span>, <span class="mi">${x.minus} Minus</span></span></li>`).join('')}</ol><button class="main" id="again">Revanche</button>`;
   $('again').onclick=fresh;
 }
-const result=(t,x)=>`${tn(t)}: ${x.pts} Punkte${x.plus?', '+x.plus+' Plus':''}${x.minus?', Minus':''}.`;
+const result=(t,x)=>`${tn(t)}: ${x.pts} Punkte${x.plus?', '+x.plus+' Plus':''}${x.minus?', Minus':''}.`+(x.bonus?` 100er-Marke erreicht: Plus!`:'');
 function put(...v){
   if(S.d.length>=max())return;
   const c=at();S.d.push(...v);note='';buzz(8);
@@ -247,7 +253,7 @@ function putQuick(){
 function putTotal(){
   const c=at();
   S.d.length=c.g*PER;for(let i=0;i<PER;i++)S.d.push(0);
-  S.tot[c.g]=sumDraft;note=result(c.t,tcell(sumDraft));sumAt='';buzz(30);render(true);
+  S.tot[c.g]=sumDraft;note=result(c.t,cell(c.t,c.r));sumAt='';buzz(30);render(true);
 }
 function fresh(){sumAt='';S.prev={d:S.d,tot:S.tot,first:S.first};S.tot={};S.first=(S.first+1)%N();S.d=[];note='';buzz(30);render(true)}
 function wob(el){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake');buzz([40,40,40])}
