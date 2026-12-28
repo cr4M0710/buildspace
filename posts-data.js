@@ -1350,7 +1350,7 @@ const posts = [
    },
    {
     title: "Geoheft",
-    excerpt: "Konstruieren wie in Goodnotes: Heft mit Apple-Pencil-Unterstützung, Geodreieck mit Einrasten (15°-Schritte, parallel und senkrecht an Linien, Nullpunkt an Punkten), Linien an der Kante mit Längenanzeige, Zirkel mit Radius in cm und Punkte, die an Schnittpunkten einrasten. Arbeitsblätter als PDF oder Foto importieren (Originalmaß, kalibrierbar), Export als Bild oder PDF für Goodnotes, Abgleich zwischen Geräten mit Google-Konto.",
+    excerpt: "Konstruieren wie in Goodnotes: Heft mit Apple-Pencil-Unterstützung, Geodreieck mit Einrasten (15°-Schritte, parallel und senkrecht an Linien, Nullpunkt an Punkten), Strecken mit Längen- und Winkelanzeige, Zirkel mit Radius in cm, Punkte an Schnittpunkten, Winkel markieren (mit Gradzahl oder α, β, γ), Text mit Mathe-Zeichen, Auswahl zum Verschieben und Umfärben sowie Koordinatensystem-Papier. Arbeitsblätter als PDF oder Foto importieren (Originalmaß, kalibrierbar), Export als Bild oder druckscharfes PDF für Goodnotes, Abgleich zwischen Geräten mit Google-Konto.",
     date: "2026-11-22",
     category: "schule",
     subcategory: "mathematik",
@@ -1358,7 +1358,7 @@ const posts = [
     emoji: "📐",
     tags: ["tool", "geometrie", "einzelarbeit", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
     titleEn: "Geo Notebook",
-    excerptEn: "Construct like in Goodnotes: a notebook with Apple Pencil support, a set square that snaps (15° steps, parallel and perpendicular to lines, zero point onto points), straight lines along its edge with length display, compasses with radius in cm and points that snap to intersections. Import worksheets as PDF or photo (true scale, calibratable), export as image or PDF for Goodnotes, sync between devices with a Google account."
+    excerptEn: "Construct like in Goodnotes: a notebook with Apple Pencil support, a set square that snaps (15° steps, parallel and perpendicular to lines, zero point onto points), line segments with length and angle display, compasses with radius in cm, points at intersections, angle marks (degrees or α, β, γ), text with maths symbols, lasso selection to move and recolour, and coordinate-grid paper. Import worksheets as PDF or photo (true scale, calibratable), export as image or print-sharp PDF for Goodnotes, sync between devices with a Google account."
    },
    {
     title: "Kabine – HSG Wettenberg",
