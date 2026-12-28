@@ -827,34 +827,90 @@ class Robot {
     brille = brille || new THREE.MeshPhysicalMaterial({ color: 0x1a1410, roughness: .08, metalness: .2, clearcoat: 1, envMapIntensity: 1.6, side: THREE.DoubleSide }); this.cloth = []; const g = this.g = new THREE.Group(), M = (p, gun) => { const m = new THREE.Mesh(undefined, botMat); m.castShadow = m.receiveShadow = true; p.add(m); if (!gun) { this.cloth.push(m); const k = m.kontur = new THREE.Mesh(undefined, konturMat); k.visible = false; m.add(k); } return m; };
     this.body = new THREE.Group(); g.add(this.body); this.hip = new THREE.Group(); this.body.add(this.hip);
     this.torso = M(this.hip); this.headG = new THREE.Group(); this.headG.position.y = .62; this.hip.add(this.headG); this.head = M(this.headG); this.visor = new THREE.Mesh(undefined, brille); this.headG.add(this.visor);
-    this.armG = new THREE.Group(); this.armG.position.y = .5; this.hip.add(this.armG); this.arms = M(this.armG); this.gun = M(this.armG, true); this.gun.position.set(.085, -.05, -.3);
-    this.legs = [-1, 1].map(s => { const a = M(this.body), b = M(a); a.position.set(s * .11, .9, 0); b.position.y = -.43; return [a, b]; });
+    this.armG = new THREE.Group(); this.armG.position.y = .5; this.hip.add(this.armG); this.arme = [-1, 1].map(s => { const m = M(this.armG); m.position.set(s * .175, .01, 0); return m; }); this.gun = M(this.armG, true); this.gun.position.set(.085, -.05, -.3);
+    this.beine = new THREE.Group(); this.body.add(this.beine); this.legs = [-1, 1].map(s => { const a = M(this.beine), b = M(a), f = M(b); a.rotation.order = 'ZXY'; a.position.set(s * .11, .9, 0); b.position.y = -.43; f.position.y = -.42; return [a, b, f]; });
     this.pack = M(this.hip, true); this.pack.geometry = gunGeometry('stoerer'); this.pack.position.set(0, .3, .36); this.pack.rotation.x = Math.PI / 2; this.pack.visible = false;
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 })); this.blob.rotation.x = -Math.PI / 2; this.blob.position.y = .02; g.add(this.blob);
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: Robot.tagTex || (Robot.tagTex = label(64, 64, (c, w) => { c.fillStyle = '#fff'; c.strokeStyle = 'rgba(10,30,34,.8)'; c.lineWidth = 6; c.beginPath(); c.moveTo(12, 18); c.lineTo(52, 18); c.lineTo(32, 48); c.closePath(); c.stroke(); c.fill(); })), depthTest: false, transparent: true, sizeAttenuation: false, fog: false })); this.tag.scale.set(.05, .05, 1); this.tag.renderOrder = 9; g.add(this.tag);
-    this.phase = 0; this.crouch = 0; this.fall = 0; this.kick = 0; scene.add(g);
+    this.phase = rnd(1); this.crouch = 0; this.fall = 0; this.kick = 0; this.wurf = 0; this.hieb = 0; this.neu(); scene.add(g);
   }
-  setSide(side, enemy) { const q = menschGeos(side), mt = menschMat(enemy); for (const m of this.cloth) m.material = mt; this.torso.geometry = q.torso; this.head.geometry = q.head; this.visor.geometry = q.visor; this.arms.geometry = q.arms; for (const [a, b] of this.legs) { a.geometry = q.thigh; b.geometry = q.shin; } this.enemy = enemy; for (const m of this.cloth) m.kontur.geometry = m.geometry; this.tag.material.color.set(SIDEC[side].css); }
+  setSide(side, enemy) { const q = menschGeos(side), mt = menschMat(enemy); for (const m of this.cloth) m.material = mt; this.torso.geometry = q.torso; this.head.geometry = q.head; this.visor.geometry = q.visor; this.arme[0].geometry = q.armL; this.arme[1].geometry = q.armR; for (const [a, b, f] of this.legs) { a.geometry = q.thigh; b.geometry = q.shin; f.geometry = q.foot; } this.enemy = enemy; for (const m of this.cloth) m.kontur.geometry = m.geometry; this.tag.material.color.set(SIDEC[side].css); }
   /* Mitspieler direkt vor der Kamera werden fast unsichtbar, damit sie die Sicht nicht versperren */
   geist(a) {
     if (a > .99) { if (this.gm) { this.gm = false; for (const [m, o] of this.fest) { m.material = o; m.castShadow = true; m.renderOrder = 0; } } return; }
     if (!this.gm) { if (!this.durch) { const k = m => { m.transparent = true; return m; }; this.durch = [k(menschMat(false, true)), k(waffenMat()), k(brille.clone())]; } this.gm = true; this.fest = [...this.cloth.map(m => [m, m.material, 0]), [this.gun, this.gun.material, 1], [this.pack, this.pack.material, 1], [this.visor, this.visor.material, 2]]; for (const [m, , i] of this.fest) { m.material = this.durch[i]; m.renderOrder = 6; } }
     for (const m of this.durch) m.opacity = a;
   }
+  /* Bewegungszustand auf Anfang (neues Leben) */
+  neu() { this.geh = 0; this.dx = 0; this.dz = -1; this.by = null; this.drehT = 0; this.mx = this.mz = 0; this.dip = 0; this.tief = 1; this.wt = 0; this.zuck = 0; this.hp = 100; this.y0 = null; this.vy = 0; this.luft = 0; this.fall = 0; this.zu = rnd(-1, 1); this.uhr = rnd(9); this.st = 0; this.korr = 0; this.rueck = false; }
+  /* Ein Bein so beugen, dass der Knöchel den Punkt x (seitlich), v (vor), h (über dem Boden) trifft; k = Neigung des Fußes, + = Spitze hoch */
+  bein(i, H, x, v, h, k) {
+    const [a, b, f] = this.legs[i], L = .43, M = .42, D = Math.max(.12, H - h - .068), roll = clamp(Math.atan2(x, D), -.75, .75), d = Math.hypot(D, x), r = clamp(Math.hypot(d, v), .16, .846);
+    const o = Math.atan2(v, d) + Math.acos(clamp((L * L + r * r - M * M) / (2 * L * r), -1, 1)), kn = Math.PI - Math.acos(clamp((L * L + M * M - r * r) / (2 * L * M), -1, 1));
+    a.position.y = H; a.rotation.set(o, 0, roll); b.rotation.x = -kn; f.rotation.set(clamp(k - o + kn, -1.1, .95), 0, -roll * .8);
+  }
+  bewege(e, dt, dead) {
+    const X = (r) => 1 - Math.exp(-r * dt), bd = this.body, hip = this.hip, sy = Math.sin(e.yaw), cy = Math.cos(e.yaw); this.uhr += dt;
+    this.crouch = lerp(this.crouch, e.crouching && !dead ? 1 : 0, X(11)); const c = this.crouch, arL = this.arme[0], arR = this.arme[1], ag = this.armG, hd = this.headG;
+    this.kick = Math.max(0, this.kick - dt * 9); this.wurf = Math.max(0, this.wurf - dt * 2.4); this.hieb = Math.max(0, this.hieb - dt * 3.6); this.wt = Math.max(0, this.wt - dt * 2.6);
+    if (dead) { this.sterbe(e, dt); return; }
+    bd.rotation.set(0, 0, 0); bd.position.set(0, 0, 0);
+    /* Tempo im Körper gesehen: vf = nach vorn, vr = nach rechts */
+    const vf = -sy * e.vx - cy * e.vz, vr = cy * e.vx - sy * e.vz, sp = Math.hypot(vf, vr), run = clamp((sp - 2) / 3, 0, 1), g = this.geh = lerp(this.geh, clamp((sp - .15) / .9, 0, 1), X(sp > .5 ? 14 : 9));
+    const vy = this.y0 === null ? 0 : (e.y - this.y0) / Math.max(dt, .001); this.y0 = e.y; if (e.ground && this.luft > .5 && this.vy < -2) this.dip = clamp(-this.vy * .026, 0, .24); this.vy = e.ground ? 0 : vy; this.luft = lerp(this.luft, e.ground ? 0 : 1, X(e.ground ? 22 : 13)); this.dip *= Math.exp(-7 * dt); const l = this.luft;
+    /* Becken und Beine drehen sich in die Laufrichtung, der Oberkörper bleibt am Ziel */
+    let th = 0, hy = 0; if (sp > .4) { th = Math.atan2(-vr, vf); const w = Math.abs(th); if (w > 1.8) this.rueck = true; else if (w < 1.4) this.rueck = false; hy = clamp(this.rueck ? angDiff(th, Math.PI) : th, -.72, .72); }
+    if (this.by === null) this.by = e.yaw; let ab = angDiff(this.by, e.yaw);
+    if (sp > .4) { this.by = e.yaw + ab + angDiff(hy, ab) * X(10); this.drehT = 0; }
+    else { if (Math.abs(ab) > .62 && this.drehT <= 0) { this.drehT = 1; this.dr = Math.sign(ab); } if (this.drehT > 0) { this.drehT = Math.max(0, this.drehT - dt * 2.9); this.by = e.yaw + ab * Math.exp(-9 * dt); } if (Math.abs(ab) > 1) this.by = e.yaw + Math.sign(ab); }
+    ab = angDiff(this.by, e.yaw); this.beine.rotation.y = ab; if (sp > .4) { const q = th - ab; this.dx = lerp(this.dx, -Math.sin(q), X(14)); this.dz = lerp(this.dz, Math.cos(q), X(14)); }
+    /* Schrittfolge: ein Durchgang = zwei Schritte; am Boden wandert der Fuß genau so schnell zurück, wie der Körper vorankommt */
+    const S = lerp(1.3, 2.9, Math.pow(run, 1.25)) * lerp(1, .78, c), duty = lerp(.62, .31, run); this.phase += sp * dt / S;
+    if (e.stepD < this.st) { const q = (this.phase * 2) % 1; this.korr = (q > .5 ? 1 - q : -q) / 2; } this.st = e.stepD; const kk = this.korr * X(9); this.phase = (this.phase + kk + 1) % 1; this.korr -= kk;
+    const p = this.phase, weg = Math.min(.9, duty * S), vorn = weg * lerp(.5, .4, run), hub = lerp(.1, .27, run) * lerp(1, .6, c), welle = Math.cos(4 * Math.PI * (p - duty / 2)) * lerp(.014, -.036, run) * g;
+    /* Schwerpunkt: Träge Neigung beim Anlaufen, Bremsen und in Kurven */
+    this.mx = lerp(this.mx, vr, X(5)); this.mz = lerp(this.mz, vf, X(5)); const nv = clamp((vf - this.mz) * .028, -.1, .1), ns = clamp((vr - this.mx) * .03 + vr * .006, -.1, .1), atem = Math.sin(this.uhr * 1.7);
+    this.zuck = Math.max(0, this.zuck - dt * 5); if (e.hp < this.hp - 1) { this.zuck = 1; this.zs = Math.random() < .5 ? -1 : 1; } this.hp = e.hp;
+    const H = .895 - c * .4 - run * g * .035 + welle - this.dip * (1 - c * .6) + atem * .003 * (1 - g) + l * .02;
+    hip.position.set(ns * .12, H + .02, 0); const lean = -(c * .2 + run * g * .085 * (this.rueck ? -.35 : 1) + nv + this.dip * .7) + l * .04 + this.zuck * .09; hip.rotation.set(lean, 0, -ns * .8 + Math.sin(2 * Math.PI * p) * .018 * g);
+    for (let i = 0; i < 2; i++) {
+      const q = (p + i * .5) % 1; let s, h = 0, k;
+      if (q < duty) { const t = q / duty, z = Math.max(0, (t - .55) / .45); s = vorn - weg * t; k = t < .22 ? .26 * (1 - t / .22) : -.75 * z * z; h = .085 * z * z; }
+      else { const t = (q - duty) / (1 - duty); s = vorn - weg + weg * smooth(t); h = .085 * (1 - t) * (1 - t) + hub * Math.sin(Math.PI * Math.pow(t, .8)); k = lerp(-.85, .26, smooth(t)); }
+      const sg = i ? 1 : -1, ru = this.rueck ? -.6 : 1; k *= ru * lerp(.8, 1, run);
+      /* Ruhestand: leicht versetzt, geduckt auf einem Knie */
+      const kn = i ? c : 0, rv = (i ? -.13 : .12) - (i ? .16 : -.12) * c, dreh = this.drehT > 0 ? Math.sin(Math.PI * clamp((1 - this.drehT) * 2 - ((i === 1) === (this.dr > 0) ? 0 : 1), 0, 1)) * .09 : 0;
+      let x = lerp(sg * (.035 + c * .03), sg * -.015 * run + this.dx * s, g), v = lerp(rv, this.dz * s, g), y = lerp(kn * .1 + dreh, h, g), n = lerp(kn * -.85, k, g);
+      if (l > .01) { x = lerp(x, sg * .05, l); v = lerp(v, i ? -.2 : .2, l); y = lerp(y, i ? .24 : .34, l); n = lerp(n, -.45, l); } this.bein(i, H, x, v, y, n);
+    }
+    /* Oberkörper dreht gegen die Beine */
+    const sw = Math.sin(2 * Math.PI * (p + .05)) * g; this.torso.rotation.set(0, ab * .3 + sw * lerp(.05, .11, run) + this.zuck * .16 * (this.zs || 1), 0); const at = 1 + atem * .008; this.torso.scale.set(at, 1, at);
+    /* Waffe: beim Rennen gesenkt, beim Schießen sofort oben */
+    const eng = e.since < .9 || e.scoped || e.useT > 0; this.tief = lerp(this.tief, !eng && !e.crouching ? .25 + .75 * run : 0, X(eng ? 20 : 5)); const t = this.tief, w = WEAPONS[e.weapon], rl = e.reloadT > 0 ? clamp(1 - e.reloadT / w.reload, 0, 1) : 0, ra = e.reloadT > 0 ? smooth(clamp(rl * 6, 0, 1)) * smooth(clamp((1 - rl) * 6, 0, 1)) : 0, wt = Math.sin(this.wt * Math.PI), hb = Math.sin(this.hieb * Math.PI), wf = Math.sin(this.wurf * Math.PI), use = e.useT > 0 || (e.in && e.in.use && e.useT > 0) ? 1 : 0;
+    ag.rotation.set(clamp(e.pitch, -1.1, 1.1) - lean - t * .24 - wt * .55 + ra * .14 - use * .5 + this.kick * .05 + welle * .5, t * .2 + sw * .05 * t + hb * .7, ra * .32 + t * .1 + sw * .035);
+    ag.position.set(-sw * .012, .5 - t * .025 - Math.abs(sw) * .01 - wt * .05, this.kick * .05 - hb * .12);
+    const gr = ra * (.5 - .5 * Math.cos(rl * Math.PI * 4)); arL.rotation.set(-gr * .55 + wf * 1.7, gr * -.25, -gr * .3); arR.rotation.set(0, 0, 0);
+    hd.rotation.set(clamp(e.pitch * .7, -.6, .6) - lean * .85 + this.zuck * .12, clamp(-ag.rotation.y * .1, -.1, .1), -hip.rotation.z * .8 + (e.scoped ? .1 : 0));
+  }
+  /* Zusammensacken: erst geben die Knie nach, dann kippt der Körper und federt kurz nach */
+  sterbe(e, dt) {
+    if (this.fall >= 1) return;
+    this.fall = Math.min(1, this.fall + dt * 1.55); const f = this.fall, r = (e.fallDir || 1) > 0 ? 1 : -1, z = this.zu, t = clamp((f - .1) / .62, 0, 1), k = t * t, nach = f > .72 ? Math.sin((f - .72) / .28 * Math.PI) * .045 : 0, sack = Math.sin(Math.min(1, f / .72) * Math.PI), s = smooth(f), b = this.body;
+    b.rotation.set(r * (1.55 * k - nach), z * .5 * s, z * .16 * k); b.position.set(0, 0, 0); this.beine.rotation.y *= Math.exp(-6 * dt); const H = .895 - sack * .3;
+    this.hip.position.set(0, H + .02, 0); this.hip.rotation.set(-r * sack * .35 + (r > 0 ? -.17 : .12) * s, z * .22 * s, -z * .1 * s); this.torso.rotation.set(0, 0, 0); this.torso.scale.set(1, 1, 1);
+    this.legs.forEach(([a, u, fu], i) => { const o = (i === 1) === (z > 0); a.position.y = H; a.rotation.set(sack * .75 + s * (r > 0 ? (o ? .42 : .04) : (o ? .1 : -.02)), 0, (i ? 1 : -1) * s * (o ? .2 : .1)); u.rotation.x = -sack * 1.25 - s * (o ? .75 : .1); fu.rotation.set(-s * (r > 0 ? .35 : .8), 0, 0); });
+    this.armG.position.set(0, .5, 0); this.armG.rotation.set(-.2 * s, 0, 0); this.arme[0].rotation.set(-s * .5, s * (.5 + z * .3), -s * .55); this.arme[1].rotation.set(-s * .75, -s * (.55 - z * .3), s * .5); this.headG.rotation.set(r * s * .12, z * .55 * s, z * .2 * s);
+    /* Tiefster Punkt liegt immer auf dem Boden auf */
+    this.g.updateMatrixWorld(true); let min = 9; const V3 = Robot.v || (Robot.v = new THREE.Vector3()), pr = (o, x, y, z2, d) => { min = Math.min(min, V3.set(x, y, z2).applyMatrix4(o.matrixWorld).y - d); };
+    for (const [a, u, fu] of this.legs) { pr(fu, 0, -.066, .04, 0); pr(fu, 0, -.05, -.17, 0); pr(fu, 0, 0, .05, .01); pr(u, 0, 0, 0, .06); pr(a, 0, 0, 0, .09); } pr(this.hip, 0, .3, .13, .02); pr(this.hip, 0, .3, -.15, .01); pr(this.headG, 0, .1, .08, .04); pr(this.headG, 0, .1, -.08, .04); b.position.y = this.g.position.y - min;
+  }
   update(e, dt, viewer, showTag, auge) {
     this.g.visible = e !== viewer; if (e === viewer) return; let klar = 1; if (auge && !this.enemy) { const dx = e.x - auge.x, dz = e.z - auge.z, dy = Math.max(0, Math.abs(e.y + .9 - auge.y) - 1.1); klar = .06 + .94 * smooth(clamp((Math.hypot(dx, dy, dz) - 1.5) / 1.7, 0, 1)); } this.geist(klar);
     this.g.position.set(e.x, e.y + (e.stepOff || 0), e.z); this.g.rotation.y = e.yaw;
-    const dead = !e.alive; this.fall = dead ? Math.min(1, this.fall + dt * 2.6) : 0;
-    const f = this.fall * this.fall; this.body.rotation.x = f * 1.5 * (e.fallDir || 1); this.body.rotation.z = f * .25; this.body.position.y = f * .13;
-    this.crouch = lerp(this.crouch, e.crouching && !dead ? 1 : 0, 1 - Math.exp(-12 * dt)); const c = this.crouch;
-    const sp = Math.hypot(e.vx, e.vz), fw = (-Math.sin(e.yaw) * e.vx - Math.cos(e.yaw) * e.vz) >= -.2 ? 1 : -1; this.phase += dt * sp * 2.5 * fw;
-    const amp = dead ? 0 : clamp(sp / 5, 0, 1) * .75, s = Math.sin(this.phase);
-    this.hip.position.y = .92 - c * .42 + Math.abs(Math.cos(this.phase)) * amp * .05; this.hip.rotation.x = -c * .22 - amp * .1;
-    this.legs.forEach(([a, b], i) => { const q = i ? -s : s, k = i ? Math.cos(this.phase) : -Math.cos(this.phase); a.position.y = .9 - c * .42; const air = e.ground || dead ? 0 : .5; a.rotation.x = q * amp + c * 1.05 + air * (i ? 1 : .3); b.rotation.x = -(Math.max(0, k) * amp * 1.3 + .06) - c * 1.95 - air; if (dead) { a.rotation.x = Math.sin(this.fall * Math.PI) * .7 + (i ? .22 : -.05); b.rotation.x = -Math.sin(this.fall * Math.PI) * 1.2 - (i ? .55 : .12); } });
-    this.kick = Math.max(0, this.kick - dt * 9); const pt = dead ? -.5 : e.pitch;
-    this.armG.rotation.x = clamp(pt, -1.1, 1.1) + c * .22 + amp * .1 - (e.reloadT > 0 && !dead ? Math.sin(clamp(e.reloadT, 0, 1) * Math.PI) * .5 : 0); this.armG.position.z = this.kick * .05; this.headG.rotation.x = clamp(pt * .7, -.6, .6) + c * .22; this.torso.rotation.x = 0;
-    if (this.wid !== e.weapon) { this.wid = e.weapon; this.gun.geometry = gunGeometry(e.weapon, true); }
-    const kon = this.enemy && !dead && konturMat.uniforms.w.value > 0 && !!viewer; for (const m of this.cloth) m.kontur.visible = kon; this.gun.visible = !dead; if (dead) { this.armG.rotation.x = -.5 * f; this.headG.rotation.z = .35 * f; } else this.headG.rotation.z = 0; this.pack.visible = !!e.hasBomb && !dead; this.tag.visible = showTag && !dead && klar > .5; this.tag.position.y = 2.12 - c * .4; this.blob.visible = !dead && e.ground && klar > .5;
+    dt = Math.min(dt, .1); if (this.life !== e.life) { this.life = e.life; this.neu(); }
+    this.bewege(e, dt, !e.alive); const dead = !e.alive, c = this.crouch, f = this.fall;
+    if (this.wid !== e.weapon) { this.wt = this.wid ? 1 : 0; this.wid = e.weapon; this.gun.geometry = gunGeometry(e.weapon, true); }
+    const kon = this.enemy && !dead && konturMat.uniforms.w.value > 0 && !!viewer; for (const m of this.cloth) m.kontur.visible = kon; this.gun.visible = !dead; this.pack.visible = !!e.hasBomb && !dead; this.tag.visible = showTag && !dead && klar > .5; this.tag.position.y = 2.12 - c * .4; this.blob.visible = !dead && e.ground && klar > .5;
   }
 }
 
@@ -1188,12 +1244,13 @@ function menschGeos(side) {
   if (def) H.push(raw(loft([[-.104, HY + .05, 0, .003, .012, 3, 0x101314], [-.07, HY + .062, -.108, .003, .014, 3, 0x101314], [0, HY + .064, -.137, .003, .014, 3, 0x101314], [.07, HY + .062, -.108, .003, .014, 3, 0x101314], [.104, HY + .05, 0, .003, .012, 3, 0x101314]], { tube: true, n: 8 })));
   /* Beine */
   const thigh = [raw(loft([[0, .05, .004, .082, .095, 2.2], [0, -.02, .004, .092, .102, 2.2], [0, -.12, 0, .088, .097, 2.2], [0, -.26, -.004, .074, .082, 2.2], [0, -.37, -.008, .064, .071, 2.2], [0, -.43, -.006, .062, .068, 2.1], [0, -.48, 0, .056, .06, 2]], { c: k.pan, fold: .035, seed: 3, n: 20 })), part(bev(.03, .13, .1, .012), k.pan, .083, -.2, .005), part(bev(.034, .035, .104, .008), k.dark, .084, -.145, .005), part(bev(.032, .035, .11, .008), k.dark, -.074, -.12, 0), part(ball(.058, .075, .035), k.dark, 0, -.425, -.05), part(bev(.07, .06, .02, .01), V, 0, -.425, -.08)];
-  const shin = [raw(loft([[0, .035, .002, .058, .064, 2], [0, -.03, .006, .062, .072, 2.1], [0, -.12, .012, .064, .076, 2.1], [0, -.22, .008, .058, .066, 2.1], [0, -.28, .004, .063, .068, 2.1], [0, -.305, .004, .05, .054, 2, k.boot], [0, -.36, .004, .048, .055, 2.1, k.boot], [0, -.42, .002, .05, .064, 2.2, k.boot]], { c: k.pan, fold: .045, seed: 6, n: 18 })), raw(loft([[0, -.442, .062, .034, .03, 2.2, k.boot], [0, -.435, .03, .046, .042, 2.3, k.boot], [0, -.425, -.03, .046, .05, 2.3, k.boot], [0, -.442, -.09, .048, .036, 2.4, k.boot], [0, -.452, -.14, .044, .027, 2.4, k.boot], [0, -.458, -.175, .026, .016, 2.2, k.boot]], { tube: true, n: 16 })), part(bev(.094, .024, .255, .01), 0x0d0d0d, 0, -.476, -.054)];
-  for (let i = 0; i < 5; i++) shin.push(part(bev(.05, .005, .008, .002), 0x4a4640, 0, -.345 - i * .02, -.056 - i * .008));
+  const shin = [raw(loft([[0, .035, .002, .058, .064, 2], [0, -.03, .006, .062, .072, 2.1], [0, -.12, .012, .064, .076, 2.1], [0, -.22, .008, .058, .066, 2.1], [0, -.28, .004, .063, .068, 2.1], [0, -.305, .004, .05, .054, 2, k.boot], [0, -.36, .004, .048, .055, 2.1, k.boot], [0, -.42, .002, .05, .064, 2.2, k.boot]], { c: k.pan, fold: .045, seed: 6, n: 18 }))], foot = [raw(loft([[0, -.442, .062, .034, .03, 2.2, k.boot], [0, -.435, .03, .046, .042, 2.3, k.boot], [0, -.425, -.03, .046, .05, 2.3, k.boot], [0, -.442, -.09, .048, .036, 2.4, k.boot], [0, -.452, -.14, .044, .027, 2.4, k.boot], [0, -.458, -.175, .026, .016, 2.2, k.boot]], { tube: true, n: 16 })), part(bev(.094, .024, .255, .01), 0x0d0d0d, 0, -.476, -.054)];
+  for (let i = 0; i < 5; i++) foot.push(part(bev(.05, .005, .008, .002), 0x4a4640, 0, -.345 - i * .02, -.056 - i * .008));
   /* Arme in Schusshaltung, Ursprung Schultermitte */
   const arm = (s, el, wr, hr) => { const sh = [s * .175, .01, .004], c = k.jac; return [raw(loft([[s * .13, .015, .004, .06, .066, 2, c], [sh[0] + s * .015, .0, sh[2], .074, .076, 2, c], [lerp(sh[0], el[0], .4) + s * .018, lerp(sh[1], el[1], .4), lerp(sh[2], el[2], .4), .062, .066, 2, c], [el[0], el[1], el[2], .053, .055, 2, c], [lerp(el[0], wr[0], .4), lerp(el[1], wr[1], .4), lerp(el[2], wr[2], .4), .052, .05, 2, c], [lerp(el[0], wr[0], .85), lerp(el[1], wr[1], .85), lerp(el[2], wr[2], .85), .039, .038, 2, c], [...wr, .032, .031, 2, k.glove]], { tube: true, fold: .05, seed: 7 + s, n: 16, sub: 5 })), part(ball(.045, .05, .03), k.dark, el[0] + s * .012, el[1] - .018, el[2] + .03), raw(loft([0, .05, .2, .25].map((t, i) => { const q = .3 + t; return [lerp(sh[0], el[0], q) + s * .017, lerp(sh[1], el[1], q), lerp(sh[2], el[2], q), i % 3 ? .0735 : .066, i % 3 ? .077 : .069, 2, k.mark]; }), { tube: true, n: 16, sub: 2 })), ...place(hand(k.glove, s), mat4(...wr, ...hr))]; };
-  const arms = [...arm(-1, [-.25, -.2, -.19], [-.045, -.105, -.44], [.25, -.7, Math.PI - .5]), ...arm(1, [.3, -.21, -.06], [.115, -.12, -.265], [-.35, .55, -1.2])];
-  return manGeo[side] = { torso: mergeH(T), head: mergeH(H), visor: mergeH(vis), thigh: mergeH(thigh), shin: mergeH(shin), arms: mergeH(arms) };
+  const armL = arm(-1, [-.25, -.2, -.19], [-.045, -.105, -.44], [.25, -.7, Math.PI - .5]), armR = arm(1, [.3, -.21, -.06], [.115, -.12, -.265], [-.35, .55, -1.2]);
+  const um = (g, x, y) => { g.translate(x, y, 0); return g; }; // Drehpunkt in Knöchel und Schulter legen
+  return manGeo[side] = { torso: mergeH(T), head: mergeH(H), visor: mergeH(vis), thigh: mergeH(thigh), shin: mergeH(shin), foot: um(mergeH(foot), 0, .42), armL: um(mergeH(armL), .175, -.01), armR: um(mergeH(armR), -.175, -.01) };
 }
 
 /* Stoff mit feinem Gewebe und Falten; Randlicht hebt Gegner vom Hintergrund ab */
@@ -1331,7 +1388,7 @@ function fire(e) {
   const a = ammoOf(e); if (!w.melee && (!a || a.mag <= 0)) { e.cd = .25; if (a && a.res > 0) reload(e); else { if (e === player) say('empty', e); if (e.weapon !== 'messer') setWeapon(e, a === e.prim && e.sec && e.sec.mag + e.sec.res > 0 ? e.sec.id : 'messer'); } return; }
   e.cd = 60 / w.rpm; e.since = 0; e.protect = 0; const ox = e.x, oy = eyeY(e), oz = e.z, yaw = e.yaw + e.py, pitch = e.pitch + e.pp; const foes = G.ents.filter(o => o.alive && o.side !== e.side);
   if (w.melee) {
-    say('melee', e); if (e === player) ui.kick(.6, true); const d = dirOf(yaw, pitch); let best = null, bd = 2; for (const o of foes) { const dd = dist2(o, e); if (dd < bd && Math.abs(o.y - e.y) < 1.3 && Math.abs(angDiff(Math.atan2(-(o.x - ox), -(o.z - oz)), yaw)) < .75 && clearLine(ox, oy, oz, o.x, o.y + 1.1, o.z)) { bd = dd; best = o; } }
+    say('melee', e); e.bot.hieb = 1; if (e === player) ui.kick(.6, true); const d = dirOf(yaw, pitch); let best = null, bd = 2; for (const o of foes) { const dd = dist2(o, e); if (dd < bd && Math.abs(o.y - e.y) < 1.3 && Math.abs(angDiff(Math.atan2(-(o.x - ox), -(o.z - oz)), yaw)) < .75 && clearLine(ox, oy, oz, o.x, o.y + 1.1, o.z)) { bd = dd; best = o; } }
     if (G.net) G.net.schuss(e, 'messer', [], best ? [[best.nid, 1, NR(bd)]] : []); if (best && cli()) fx.spark(best.x, best.y + 1.2, best.z); else if (best) { const back = Math.abs(angDiff(best.yaw, yaw)) < .9; damage(best, e, back ? 130 : w.dmg, 'body', best.x, best.y + 1.2, best.z); } else if (rayWorld(ox, oy, oz, d.x, d.y, d.z, 1.7)) { say('clang', e); fx.impact(ox + d.x * HIT.t, oy + d.y * HIT.t, oz + d.z * HIT.t, HIT.nx, HIT.ny, HIT.nz, HIT.box); } return;
   }
   a.mag--; if (e === player && G.cfg.uebung) Stand.schuss(); const sp = spreadOf(e); e.shots++; const n = w.pellets || 1; const mz = muzzlePos(e), NP = [], NH = [];
@@ -1392,7 +1449,7 @@ function doUse(e, dt) {
 function throwNade(e, pitch) {
   const id = e.weapon; if (!e.gren[id]) return; e.gren[id]--; if (!e.human) funk(e, 'wurf', id); e.cd = .7; e.protect = 0; const d = dirOf(e.yaw, clamp((pitch === undefined ? e.pitch : pitch) + .1, -1.4, 1.4)), v = e.crouching ? 9 : 17, m = new THREE.Mesh(gunGeometry(id), botMat); m.castShadow = true; scene.add(m); const y = eyeY(e);
   let sx = e.x + d.x * .45, sz = e.z + d.z * .45; if (!clearLine(e.x, y, e.z, sx, y, sz)) { sx = e.x; sz = e.z; }
-  G.nades.push({ id, by: e, m, x: sx, y, z: sz, vx: d.x * v + e.vx * .5, vy: d.y * v + 1.6, vz: d.z * v + e.vz * .5, t: 0 }); if (G.net) { const q = G.nades[G.nades.length - 1]; G.net.out({ e: 'n', i: e.nid, id, p: [q.x, q.y, q.z, q.vx, q.vy, q.vz].map(NR) }); } say('throw', e); if (e === player) ui.kick(.5, true); const o = owned(e); e.weapon = o[0]; e.switchT = .5; if (e === player) ui.weaponChanged();
+  G.nades.push({ id, by: e, m, x: sx, y, z: sz, vx: d.x * v + e.vx * .5, vy: d.y * v + 1.6, vz: d.z * v + e.vz * .5, t: 0 }); if (G.net) { const q = G.nades[G.nades.length - 1]; G.net.out({ e: 'n', i: e.nid, id, p: [q.x, q.y, q.z, q.vx, q.vy, q.vz].map(NR) }); } say('throw', e); e.bot.wurf = 1; if (e === player) ui.kick(.5, true); const o = owned(e); e.weapon = o[0]; e.switchT = .5; if (e === player) ui.weaponChanged();
 }
 function stepNades(dt) {
   for (let i = G.nades.length - 1; i >= 0; i--) {
@@ -1447,7 +1504,7 @@ function stepEnt(e, dt) {
   const k = 1 - Math.exp(-(e.ground ? 13 : 2.2) * dt); e.vx += (wx * sp - e.vx) * k; e.vz += (wz * sp - e.vz) * k;
   if (I.jump && e.ground && !frozen && !(e.useT > 0)) { e.vy = 7.1; e.ground = false; I.jump = false; }
   moveBody(e, dt); if (e.land > 4) { say('land', e); if (e === player) ui.land(e.land); if (e.land > 12.5) damage(e, null, (e.land - 12.5) * 14, '', 0, 0, 0, 'sturz'); }
-  const v = Math.hypot(e.vx, e.vz); if (e.ground && v > 3.4) { e.stepD += v * dt; if (e.stepD > 2.15) { e.stepD = 0; say('step', e); fx.staub(e); alarm(e, 11); } }
+  const v = Math.hypot(e.vx, e.vz); if (e.ground && v > 3.4) { e.stepD += v * dt; if (e.stepD > 1.45) { e.stepD = 0; say('step', e); fx.staub(e); alarm(e, 11); } }
   if (!frozen) { doUse(e, dt); if (I.fire) fire(e); }
 }
 function separate() { const L = G.ents; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j]; if (!a.alive || !b.alive || Math.abs(a.y - b.y) > 1.6) continue; let dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d >= .7) continue; if (d < .01) { dx = rnd(-1, 1); dz = rnd(-1, 1); d = 1; } const p = (.7 - Math.min(d, .7)) * .3; if (!a.fern) slide(a, -dx / d * p, -dz / d * p); if (!b.fern) slide(b, dx / d * p, dz / d * p); } }
@@ -1666,7 +1723,7 @@ class Netz {
   }
   nade(by, id, p) { const m = new THREE.Mesh(gunGeometry(id), botMat); m.castShadow = true; scene.add(m); G.nades.push({ id, by, m, x: p[0], y: p[1], z: p[2], vx: p[3], vy: p[4], vz: p[5], t: 0 }); say('throw', by); }
   schussBild(c, id, P) {
-    const w = WEAPONS[id]; c.spotted = G.clock; c.since = 0; c.bot.kick = 1; if (c.weapon !== id) c.weapon = id; if (w.melee) { say('melee', c); return; } const mz = muzzlePos(c), y = eyeY(c); fx.pulver(mz, dirOf(c.yaw, c.pitch)); say('shot', c, w.snd); fx.emit(mz.x, mz.y, mz.z, 0, 0, 0, .05, .5, 4, 2.4, .9, 1, 0); if (player && dist2(c, player) < 25) fx.flash(mz.x, mz.y, mz.z, 18, .05);
+    const w = WEAPONS[id]; c.spotted = G.clock; c.since = 0; c.bot.kick = 1; if (c.weapon !== id) c.weapon = id; if (w.melee) { c.bot.hieb = 1; say('melee', c); return; } const mz = muzzlePos(c), y = eyeY(c); fx.pulver(mz, dirOf(c.yaw, c.pitch)); say('shot', c, w.snd); fx.emit(mz.x, mz.y, mz.z, 0, 0, 0, .05, .5, 4, 2.4, .9, 1, 0); if (player && dist2(c, player) < 25) fx.flash(mz.x, mz.y, mz.z, 18, .05);
     for (const q of P) { const [dx, dy, dz, l, hit] = q, x2 = c.x + dx * l, y2 = y + dy * l, z2 = c.z + dz * l; fx.tracer(mz.x, mz.y, mz.z, x2, y2, z2); if (hit) { if (!this.host) fx.spark(x2, y2, z2, hit === 2); } else if (rayWorld(c.x, y, c.z, dx, dy, dz, 160)) fx.impact(c.x + dx * HIT.t, y + dy * HIT.t, c.z + dz * HIT.t, HIT.nx, HIT.ny, HIT.nz, HIT.box); }
   }
   ereignis(e) {
@@ -1718,7 +1775,7 @@ class Netz {
       e.nt = (e.nt || 0) + dt; const t = Math.min(e.nt, .22), tx = z[0] + z[5] * t, tz = z[2] + z[6] * t; e.vx = z[5]; e.vz = z[6]; if (Math.hypot(tx - e.x, tz - e.z, z[1] - e.y) > 4) { e.x = z[0]; e.y = z[1]; e.z = z[2]; } else { const k = 1 - Math.exp(-16 * dt); e.x += (tx - e.x) * k; e.y += (z[1] - e.y) * k; e.z += (tz - e.z) * k; }
       const q = 1 - Math.exp(-20 * dt); e.yaw += angDiff(z[3], e.yaw) * q; e.pitch += (z[4] - e.pitch) * q; const f = z[7]; e.ground = !!(f & 1); e.crouching = !!(f & 2); e.scoped = !!(f & 4); if (f & 8) { if (!(e.reloadT > 0)) { say('out', e); e.reloadT = 2; } e.reloadT = Math.max(.02, e.reloadT - dt); } else e.reloadT = 0; e.in.use = !!(f & 16); if (!this.host) e.useT = f & 16 ? .1 : 0; if (WIDS[z[8]] && e.weapon !== WIDS[z[8]]) e.weapon = WIDS[z[8]];
     } e.stepOff = 0; e.pp = e.py = 0; e.h = e.crouching ? 1.3 : 1.8; e.eye = lerp(e.eye, e.crouching ? 1.12 : 1.64, 1 - Math.exp(-14 * dt));
-    const v = Math.hypot(e.vx, e.vz); if (e.ground && v > 3.4) { e.stepD += v * dt; if (e.stepD > 2.15) { e.stepD = 0; say('step', e); fx.staub(e); if (this.host) alarm(e, 11); } } if (this.host && G.state !== 'freeze' && !G.over) doUse(e, dt);
+    const v = Math.hypot(e.vx, e.vz); if (e.ground && v > 3.4) { e.stepD += v * dt; if (e.stepD > 1.45) { e.stepD = 0; say('step', e); fx.staub(e); if (this.host) alarm(e, 11); } } if (this.host && G.state !== 'freeze' && !G.over) doUse(e, dt);
   }
   zeit(dt) {
     G.clock += dt; G.since = (G.since || 0) + dt; const B = G.bomb; if (G.cfg.mode === 'gefecht') { G.time -= dt; player.protect = Math.max(0, (player.protect || 0) - dt); player.freeBuy = Math.max(0, (player.freeBuy || 0) - dt); } else if (G.state === 'freeze' || G.state === 'over') G.t = Math.max(0, G.t - dt); else if (G.state === 'live') G.time -= dt; else if (G.state === 'planted') { B.t -= dt; B.beep -= dt; if (B.beep <= 0) { B.beep = clamp(B.t / 22, .12, 1.1); B.lit = .09; say('beep', B); } B.lit = Math.max(0, (B.lit || 0) - dt); }
@@ -2016,10 +2073,14 @@ function buildView() {
   vmDot = new THREE.Sprite(new THREE.SpriteMaterial({ map: red, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); vmDot.red = red; vmDot.cross = cross; vmDot.renderOrder = 5; vmDot.visible = false; vm.add(vmDot);
 }
 function poseView(dt) {
-  const e = player, w = WEAPONS[e.weapon], v = Math.hypot(e.vx, e.vz), m = calm ? .3 : 1; V.kick *= Math.exp(-13 * dt); V.swing = Math.max(0, V.swing - dt * 3.6); V.sway.x *= Math.exp(-9 * dt); V.sway.y *= Math.exp(-9 * dt); if (e.ground) V.bob += v * dt * 1.55; const b = clamp(v / 5, 0, 1) * (e.scoped ? .2 : 1) * m, big = w.slot === 1;
+  const e = player, w = WEAPONS[e.weapon], v = Math.hypot(e.vx, e.vz), m = calm ? .3 : 1; V.kick *= Math.exp(-13 * dt); V.swing = Math.max(0, V.swing - dt * 3.6); V.sway.x *= Math.exp(-9 * dt); V.sway.y *= Math.exp(-9 * dt); V.tritt = lerp(V.tritt || 0, e.ground ? clamp(v / 5, 0, 1) : 0, 1 - Math.exp(-9 * dt)); if (v > .3) V.bob += v * dt / lerp(.85, 1.45, clamp((v - 1.5) / 3.5, 0, 1)) * Math.PI;
+  /* Trägheit: Die Waffe hängt bei Richtungswechseln, Sprüngen und Landungen leicht nach */
+  const vs = Math.cos(e.yaw) * e.vx - Math.sin(e.yaw) * e.vz, vw = -Math.sin(e.yaw) * e.vx - Math.cos(e.yaw) * e.vz, zg = 1 - Math.exp(-7 * dt); V.zs = lerp(V.zs || 0, vs, zg); V.zv = lerp(V.zv || 0, vw, zg); V.zy = lerp(V.zy || 0, e.ground ? 0 : clamp(e.vy, -8, 8), 1 - Math.exp(-10 * dt)); V.renn = lerp(V.renn || 0, e.ground && v > 4 && e.since > .7 && !e.scoped && !(e.reloadT > 0) ? 1 : 0, 1 - Math.exp(-(e.since < .7 || e.scoped ? 18 : 5) * dt));
+  const b = V.tritt * (e.scoped ? .2 : 1) * m, big = w.slot === 1;
+  const fr = m * (1 - (V.ads || 0) * .88), ts = clamp((vs - V.zs) * .004, -.02, .02) * fr, tr = clamp(V.zs * .009, -.05, .05) * fr, tv = clamp((vw - V.zv) * .005, -.022, .022) * fr, ty = V.zy * .0045 * fr, rn = V.renn * fr;
   const sw = clamp(e.switchT / .42, 0, 1), rl = e.reloadT > 0 ? e.reloadT / w.reload : 0, r = rl ? Math.sin(Math.PI * smooth(Math.min(1, (1 - rl) * 3))) * 0 + smooth(Math.min(1, (1 - rl) * 5)) * smooth(Math.min(1, rl * 5)) : 0, use = e.useT > 0 ? 1 : 0, ads = V.ads = lerp(V.ads || 0, e.scoped ? 1 : 0, 1 - Math.exp(-18 * dt)), sy = -(GUNS[e.weapon].sight || .137), swing = Math.sin(V.swing * Math.PI);
-  vm.position.set(lerp(big ? .2 : .17, 0, ads) + Math.sin(V.bob) * .011 * b - V.sway.x * .5 * (1 - ads * .8), lerp(big ? -.2 : -.165, sy, ads) - Math.abs(Math.cos(V.bob)) * .012 * b + V.sway.y * .4 * (1 - ads * .8) - sw * .28 - r * .07 - V.dip * .4 - use * .3, lerp(-.52, big ? -.36 : -.46, ads) + V.kick * (big ? .055 : .04) - swing * .18);
-  vm.rotation.set(V.kick * (big ? .05 : .1) * (1 - ads * .85) - sw * .7 + r * .45 - swing * .6, .035 * (1 - ads) - V.sway.x * 1.4 * (1 - ads * .85) + (w.melee ? .3 : 0), r * .5 + Math.sin(V.bob) * .012 * b + (w.melee ? -.3 : 0), 'YXZ');
+  vm.position.set(lerp(big ? .2 : .17, 0, ads) + Math.sin(V.bob) * .016 * b - ts - V.sway.x * .5 * (1 - ads * .8), lerp(big ? -.2 : -.165, sy, ads) + Math.cos(V.bob * 2) * .008 * b - ty - rn * .012 + V.sway.y * .4 * (1 - ads * .8) - sw * .28 - r * .07 - V.dip * .4 - use * .3, lerp(-.52, big ? -.36 : -.46, ads) + V.kick * (big ? .055 : .04) - swing * .18 + tv);
+  vm.rotation.set(V.kick * (big ? .05 : .1) * (1 - ads * .85) - sw * .7 + r * .45 - swing * .6 + ty * 1.6 - rn * .05 + Math.sin(V.bob * 2 + .6) * .007 * b, .035 * (1 - ads) + rn * .07 + Math.sin(V.bob) * .014 * b - V.sway.x * 1.4 * (1 - ads * .85) + (w.melee ? .3 : 0), r * .5 + Math.sin(V.bob + .4) * .02 * b - tr + rn * .05 + (w.melee ? -.3 : 0), 'YXZ');
   vmHands[0].position.set(0, -.05, .025); const lh = { wespe: [-.005, -.085, -.23], dachs: [0, -.03, -.37 + Math.max(0, .5 - e.since) * (e.since > .15 ? .22 : 0)], luchs: [0, -.02, -.34], falke: [0, -.02, -.37], kranich: [0, -.03, -.4], reiher: [-.02, -.075, .03] }[e.weapon] || [0, -.06, 0]; vmHands[1].position.set(lh[0], lh[1] - r * .16 - Math.sin(rl * 9) * r * .05, lh[2] + r * .14);
   if (vmFlash.visible && (vmFlash.t -= dt) <= 0) vmFlash.visible = false; vmFlash.scale.setScalar(w.pellets || w.scope ? .5 : big ? .34 : .24); if (ads > .3) vmFlash.scale.multiplyScalar(.55); vm.visible = !(e.scoped && w.scope); const dot = { wespe: -.09, falke: -.09, luchs: -.07 }[e.weapon]; vmDot.visible = dot !== undefined && ads > .6; if (vmDot.visible) { vmDot.position.set(0, GUNS[e.weapon].sight, dot); vmDot.material.opacity = clamp((ads - .6) * 3, 0, 1); vmDot.scale.setScalar(e.weapon === 'luchs' ? .05 : .026); vmDot.material.map = e.weapon === 'luchs' ? vmDot.cross : vmDot.red; }
 }
@@ -2029,7 +2090,7 @@ const camP = { x: 0, y: 12, z: 20 };
 function camera(dt, now) {
   const A = W / H, base = clamp(2 * Math.atan(Math.tan(50 * Math.PI / 180) / A) * 180 / Math.PI, 58, 78); let fov = base; cam.rotation.order = 'YXZ'; V.dip *= Math.exp(-9 * dt); V.shake *= Math.exp(-3.2 * dt); const sx = V.shake > .01 ? rnd(-1, 1) * V.shake * .035 : 0, sy = V.shake > .01 ? rnd(-1, 1) * V.shake * .035 : 0;
   if (mode !== 'game' || !player) { const t = now * .00005 + 2.3; cam.position.set(Math.sin(t) * 25 + 3, 11 + Math.sin(t * 1.7) * 2.2, Math.cos(t * .8) * 21 + 5); const lx = Math.sin(t * .6) * 6 + (W > 700 ? -Math.cos(t) * 5 : 0); cam.lookAt(lx, 1.5, Math.sin(t) * -7 - 4); const K = KARTE.vorschau; if (K) { const s = Math.sin(t * 1.6), c = Math.cos(t * 1.3), l = W > 700 ? 1 : 0; cam.position.set(K[0] + s * 5, K[1] + c * .8, K[2] + c * 4); cam.lookAt(K[3] + s * 2 + l * K[5], 2.5, K[4] + l * K[6]); } }
-  else if (player.alive || V.deadT > 0) { const e = player; if (!e.alive) { V.deadT -= dt; if (V.deadT <= 0 && G.cfg.mode !== 'gefecht') nextSpec(); } if (e.scoped) fov = base / WEAPONS[e.weapon].zoom; if (e.alive) cam.position.set(e.x, e.y + e.eye + (e.stepOff || 0) - V.dip, e.z); else cam.position.y = Math.max(e.y + .35, cam.position.y - dt * 2.4); cam.rotation.set(clamp(e.pitch + e.pp + sy, -1.55, 1.55), e.yaw + e.py + sx, e.alive ? 0 : clamp((1.6 - V.deadT) * .8, 0, .5)); }
+  else if (player.alive || V.deadT > 0) { const e = player; if (!e.alive) { V.deadT -= dt; if (V.deadT <= 0 && G.cfg.mode !== 'gefecht') nextSpec(); } if (e.scoped) fov = base / WEAPONS[e.weapon].zoom; if (e.alive) cam.position.set(e.x, e.y + e.eye + (e.stepOff || 0) - V.dip + Math.cos((V.bob || 0) * 2) * .012 * (V.tritt || 0) * (calm || e.scoped ? 0 : 1), e.z); else cam.position.y = Math.max(e.y + .35, cam.position.y - dt * 2.4); cam.rotation.set(clamp(e.pitch + e.pp + sy, -1.55, 1.55), e.yaw + e.py + sx, e.alive ? 0 : clamp((1.6 - V.deadT) * .8, 0, .5)); }
   else { if (V.spec && !V.spec.alive) nextSpec(); const e = V.spec || player, d = dirOf(e.yaw, clamp(e.pitch - .16, -1, .8)), y = e.y + e.eye + .32, dx = -d.x, dy = -d.y, dz = -d.z; rayWorld(e.x, y, e.z, dx, dy, dz, 3); const q = Math.max(.2, HIT.t - .25), k = 1 - Math.exp(-14 * dt); cam.position.set(lerp(cam.position.x, e.x + dx * q, k), lerp(cam.position.y, y + dy * q, k), lerp(cam.position.z, e.z + dz * q, k)); cam.lookAt(e.x - dx * 4, y - dy * 4 - .2, e.z - dz * 4); }
   V.fov = lerp(V.fov, fov, 1 - Math.exp(-18 * dt)); if (Math.abs(cam.fov - V.fov) > .01) { cam.fov = V.fov; cam.updateProjectionMatrix(); } Snd.ear.x = cam.position.x; Snd.ear.z = cam.position.z; Snd.ear.yaw = cam.rotation.y;
 }
