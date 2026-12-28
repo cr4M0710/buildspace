@@ -2261,6 +2261,7 @@ function ensureFbPart(file,ok){if(ok())return Promise.resolve();const src=FB_BAS
   if(!tag){tag=document.createElement('script');tag.src=src;tag.onerror=()=>{failed=true};document.head.appendChild(tag)}
   return new Promise((res,rej)=>{const t0=Date.now();(function poll(){if(ok())return res();if(failed||Date.now()-t0>20000)return rej({code:'load'});setTimeout(poll,80)})()})}
 
+const GOOGLE_CLIENT='210909884248-hshj85p0d4me9rde25vs50mk1ms35cnj.apps.googleusercontent.com';
 const Sync={p:null,db:null,auth:null,user:null,state:'off',msg:'',K:null,unsubs:[],timer:0,busy:false,again:false,lastOk:0,pending:new Set(),remoteOrder:[],pulling:new Set(),headersSeen:false,
   load(){if(this.p)return this.p;
     this.p=ensureFbPart('firebase-app-compat.js',()=>!!(window.firebase&&firebase.initializeApp))
@@ -2281,8 +2282,27 @@ const Sync={p:null,db:null,auth:null,user:null,state:'off',msg:'',K:null,unsubs:
     if(g&&(!this.user||this.user.uid!==g.uid)){this.stop();this.user=g;lsWrite('geoheft.acct',{uid:g.uid,email:g.email});this.K=lsRead('geoheft.sync.'+g.uid)||{pages:{}};this.start()}
     else if(!g&&this.user){this.stop();this.user=null;lsWrite('geoheft.acct',null);this.set('off')}
     else renderAcct()},
-  /* Nur über ein Anmeldefenster: die Weiterleitung verliert auf iPad/iPhone (andere Adresse als der Anmeldedienst) die Anmeldung */
+  /* iPad/iPhone (auch als App vom Home-Bildschirm): Das Anmeldefenster kommt dort oft nicht zurück. Deshalb direkt zu Google
+     weiterleiten und mit dem zurückgegebenen Token bei Firebase anmelden. Die bei Google eingetragene Rückkehradresse ist die der
+     Strafenkasse; sie reicht Antworten mit state=gh.… sofort hierher weiter. */
+  weiterleiten(){return location.hostname==='buildspaceos.de'&&(!!navigator.standalone||/iPad|iPhone|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)||matchMedia('(display-mode: standalone)').matches)},
+  zuGoogle(){const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    const st='gh.'+rnd(),nonce=rnd();lsWrite('geoheft.oauth',{st,nonce,t:Date.now()});
+    badge('Weiter zu Google …',0);
+    Promise.resolve(save()).catch(()=>{}).then(()=>setTimeout(()=>{location.href='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:GOOGLE_CLIENT,redirect_uri:location.origin+'/strafenkasse/index.html',response_type:'id_token',scope:'openid email profile',nonce,state:st,prompt:'select_account'})},250))},
+  async rueckkehr(){
+    if(!/(^|[#&])state=gh\./.test(location.hash))return;
+    const h=new URLSearchParams(location.hash.slice(1)),saved=lsRead('geoheft.oauth');lsWrite('geoheft.oauth',null);
+    try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}   /* Token aus der Adresszeile nehmen */
+    const zeigen=m=>{this.set('err',m);badge(m,5000)};
+    if(h.get('error'))return zeigen('Google-Anmeldung abgebrochen.');
+    const tok=h.get('id_token');let claims={};
+    try{claims=JSON.parse(atob(tok.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch(_){}
+    if(!saved||saved.st!==h.get('state')||Date.now()-saved.t>15*60e3||claims.nonce!==saved.nonce||claims.aud!==GOOGLE_CLIENT)return zeigen('Anmeldung abgelaufen. Bitte noch einmal auf „Mit Google anmelden“ tippen.');
+    try{await this.load();const r=await this.auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(tok));this.onAuth(r.user);badge('Angemeldet')}
+    catch(e){this.error(e)}},
   login(){
+    if(this.weiterleiten()){this.zuGoogle();return}
     if(!this.auth){this.load().then(()=>renderAcct()).catch(()=>{});return}
     const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account'});
     this.state='off';this.msg='';
@@ -2499,7 +2519,7 @@ function wire(){
   updGeoBtn();
   resize();fit();setTool(S.tool);updUI();
   document.fonts&&document.fonts.ready.then(()=>{pcKey='';req()});
-  renderAcct();if(lsRead('geoheft.acct'))Sync.load();
+  renderAcct();if(lsRead('geoheft.acct'))Sync.load();Sync.rueckkehr();
 })();
 </script>
 <script>window.TOUR = { button: "#bHelp", steps: [
