@@ -272,6 +272,40 @@ body:has(#protect-back-link) .top{padding-left:148px}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:var(--grouped)}}
 @media (prefers-reduced-transparency: reduce){.glass{background:var(--grouped);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.lib{position:fixed;inset:0;z-index:30;background:var(--grouped);display:flex;flex-direction:column;padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(16px,env(safe-area-inset-left,0px));animation:pop .3s var(--spring)}
+.lib[hidden],.dlg[hidden]{display:none}
+.lhead{display:flex;align-items:center;gap:10px;min-height:64px}
+.lhead h2{flex:1;min-width:0;margin:0;font-size:28px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:has(#protect-back-link) .lhead{padding-left:120px}
+.lbar{display:flex;gap:8px;flex-wrap:wrap;padding-bottom:12px;border-bottom:.5px solid var(--sep)}
+.lib .pill{height:44px}
+.lib .pill:not(.on){background:var(--cell)}
+.lgrid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));align-content:start;gap:24px 18px;padding:20px 0 40px}
+.lit{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0}
+.lit .open{border:0;background:transparent;padding:0;cursor:pointer;width:100%;display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--label)}
+.lit .art{height:150px;display:flex;align-items:flex-end;justify-content:center}
+.cover{width:108px;height:146px;border-radius:5px 12px 12px 5px;position:relative;overflow:hidden;box-shadow:0 6px 16px rgba(15,30,60,.22)}
+.cover::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:2px;background:rgba(0,0,0,.18)}
+.cover canvas{position:absolute;left:19px;top:14px;width:78px;height:auto;max-height:118px;border-radius:3px;background:#fff}
+.lit.cur .cover,.lit.cur .fold{outline:3px solid var(--tint);outline-offset:3px}
+.fold{width:126px;height:94px;border-radius:6px}
+.fold svg{width:100%;height:100%;display:block;filter:drop-shadow(0 5px 10px rgba(15,30,60,.2))}
+.lit b{font-size:14.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.lit small{font-size:12px;color:var(--label2)}
+.lit .dots{width:44px;height:32px;border:0;border-radius:999px;background:var(--cell);color:var(--tint);cursor:pointer;font-weight:800;letter-spacing:1px}
+.lempty{grid-column:1/-1;color:var(--label2);text-align:center;margin:40px 0}
+.dlg{position:fixed;inset:0;z-index:31;background:rgba(0,0,0,.35);display:grid;place-items:center;padding:16px}
+.dbox{width:min(380px,100%);max-height:100%;overflow:auto;background:var(--grouped);border-radius:24px;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.dbox h3{margin:0;font-size:17px;text-align:center}
+.dbox input[type=text]{height:46px;border:0;border-radius:12px;background:var(--cell);color:var(--label);padding:0 14px;font-size:17px;outline:none;-webkit-user-select:text;user-select:text}
+.dbox input[type=text]:focus{box-shadow:0 0 0 2px var(--tint)}
+.dbox .cols{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.dbox .sw{width:36px;height:36px}
+.dbox .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.dbox .chips .pill{height:40px}
+.dbox .chips .pill:not(.on){background:var(--cell)}
+.dbox .row2{display:flex;gap:10px}
+.pmove{width:100%;min-height:46px;border:0;background:transparent;color:var(--label);font-size:16px;padding:0 16px}
 </style>
 <script src="knopf.js"></script>
 </head>
@@ -298,6 +332,7 @@ body:has(#protect-back-link) .top{padding-left:148px}
   <section class="panel glass" id="pPages" hidden aria-label="Seiten">
     <div class="phead"><h2>Seiten</h2><button class="done" data-close>Fertig</button></div>
     <div class="thumbs" id="thumbs"></div>
+    <div class="sec" id="pgMoveSec"><div class="group"><select class="pmove" id="pgMove" aria-label="Aktuelle Seite in anderen Hefter verschieben"></select></div></div>
     <div class="sec">
       <h3 id="curTitle">Diese Seite</h3>
       <div class="acts">
@@ -353,8 +388,8 @@ body:has(#protect-back-link) .top{padding-left:148px}
       <div class="group"><div class="keys" id="keys"></div></div>
     </div>
     <div class="sec">
-      <div class="group"><button class="cellbtn danger" id="sWipe">Ganzes Heft löschen</button></div>
-      <p class="foot">Gedrückt halten zum Löschen. Rückgängig holt das Heft zurück.</p>
+      <div class="group"><button class="cellbtn danger" id="sWipe">Alle Seiten dieses Hefters löschen</button></div>
+      <p class="foot">Gedrückt halten zum Löschen. Rückgängig holt die Seiten zurück.</p>
     </div>
   </section>
 
@@ -389,8 +424,19 @@ body:has(#protect-back-link) .top{padding-left:148px}
   </section>
 </main>
 
+<section class="lib" id="lib" hidden aria-label="Dokumente">
+  <div class="lhead">
+    <button class="pill tinted" id="libBack" hidden></button>
+    <h2 id="libTitle">Dokumente</h2>
+    <button class="pill tinted" id="libDone">Fertig</button>
+  </div>
+  <div class="lbar"><button class="pill" id="libNewFolder"></button><button class="pill on" id="libNewBook"></button><button class="pill" id="libTrash"></button></div>
+  <div class="lgrid" id="libGrid"></div>
+  <div class="dlg" id="dlg" hidden><form class="dbox" id="dbox"></form></div>
+</section>
 <header class="top glass" id="top">
   <div class="grp">
+    <button class="ib" id="bLib" title="Dokumente: Ordner und Hefter" aria-label="Dokumente"></button>
     <button class="ib" id="bPages" title="Seiten" aria-label="Seitenübersicht"></button>
     <button class="ib" id="bUndo" title="Rückgängig (⌘Z)" aria-label="Rückgängig"></button>
     <button class="ib" id="bRedo" title="Wiederholen (⇧⌘Z)" aria-label="Wiederholen"></button>
@@ -418,6 +464,7 @@ body:has(#protect-back-link) .top{padding-left:148px}
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const ICON={
+ folder:'<path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V17a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
  pages:'<rect x="3" y="4.5" width="18" height="15" rx="3.2"/><path d="M9.5 4.5v15M5.5 8h1.8M5.5 11h1.8M5.5 14h1.8"/>',
  more:'<circle cx="12" cy="12" r="9.2"/><circle cx="7.8" cy="12" r=".6" fill="currentColor"/><circle cx="12" cy="12" r=".6" fill="currentColor"/><circle cx="16.2" cy="12" r=".6" fill="currentColor"/>',
  chev:'<path d="M9 5l7 7-7 7"/>',
@@ -486,6 +533,14 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const normA=a=>{a%=2*Math.PI;return a<0?a+2*Math.PI:a};
 const angDiff=(a,b)=>{let d=(a-b)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<=-Math.PI)d+=2*Math.PI;return d};
 const page=()=>S.doc.pages[S.pi];
+const BCOL=['#007AFF','#34C759','#FF9500','#FF3B30','#AF52DE','#5AC8FA','#FFCC00','#8E8E93'];
+const bkOf=p=>p.bk||'main';
+const curBk=()=>bkOf(page());
+const bookIdx=(id=curBk())=>S.doc.pages.reduce((a,p,i)=>(bkOf(p)===id&&a.push(i),a),[]);
+const book=(id=curBk())=>S.doc.books.find(b=>b.id===id);
+/* jede Seite braucht einen Hefter; fehlende werden angelegt, nichts wird entfernt */
+function normLib(){const d=S.doc;if(!d.books)d.books=[];if(!d.folders)d.folders=[];if(d.libAt==null)d.libAt=0;
+  for(const p of d.pages){const id=bkOf(p);if(!d.books.some(b=>b.id===id))d.books.push({id,name:id==='main'?'Mein Heft':'Hefter',color:BCOL[0],parent:null})}}
 const w2s=(x,y)=>[x*S.z+S.ox,y*S.z+S.oy];
 const s2w=(x,y)=>[(x-S.ox)/S.z,(y-S.oy)/S.z];
 const r2=v=>Math.round(v*100)/100;
@@ -1087,7 +1142,7 @@ window.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea
     const moved=new Map(S.sel.map(it=>[it,moveItem(it,d[0],d[1])]));setItems(page().items.map(it=>moved.get(it)||it));S.sel=[...moved.values()];S.selVer++;return}
   if(k==='g'){toggleGeo();return}
   if(S.tool==='eraser'&&'+-'.includes(e.key)){const o=['s','m','l'];S.esize=o[clamp(o.indexOf(S.esize)+(e.key==='+'?1:-1),0,2)];updSub();req();scheduleSave();return}
-  if(e.key==='PageDown'){goPage(S.pi+1);return}if(e.key==='PageUp'){goPage(S.pi-1);return}
+  if(e.key==='PageDown'){stepPage(1);return}if(e.key==='PageUp'){stepPage(-1);return}
   const tl=TOOLS.find(x=>x[2].toLowerCase()===k);if(tl)setTool(tl[0])});
 window.addEventListener('keyup',e=>{if(e.key===' '&&S.spacePan){S.spacePan=false;cv.style.cursor=''}});
 
@@ -1182,9 +1237,11 @@ $('#geoBar').addEventListener('click',e=>{const b=e.target.closest('button');if(
   else return;updGeoBar();req();scheduleSave()});
 $('#gA').addEventListener('change',e=>{const v=parseFloat(String(e.target.value).replace(',','.'));if(isFinite(v)){S.geo.a=-v*DEG;geoBadge();req();scheduleSave()}});
 $('#gA').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();e.stopPropagation()});
-function updUI(){const n=S.doc.pages.length;$('#pgLbl').innerHTML=`<b>Geoheft</b><small class="long">Seite ${S.pi+1} von ${n}</small><small class="short">${S.pi+1}/${n}</small>`;$('#bPrev').disabled=S.pi===0;$('#bNext').disabled=S.pi>=n-1;
+function updUI(){normLib();const ix=bookIdx(),n=ix.length,k=ix.indexOf(S.pi);$('#pgLbl').innerHTML=`<b>${esc(book().name)}</b><small class="long">Seite ${k+1} von ${n}</small><small class="short">${k+1}/${n}</small>`;$('#bPrev').disabled=k===0;$('#bNext').disabled=k>=n-1;
   updUndo();updSub();if(!$('#pPages').hidden)renderPages()}
-function goPage(i){if(i<0||i>=S.doc.pages.length)return;commitText();clearSel();S.ang=[];S.pi=i;S.comp.has=false;laserClear();fit();
+function stepPage(d){const ix=bookIdx(),j=ix[ix.indexOf(S.pi)+d];if(j!=null)goPage(j)}
+function goPage(i){if(i<0||i>=S.doc.pages.length)return;commitText();clearSel();S.ang=[];if(bkOf(S.doc.pages[i])!==curBk()){S.undo=[];S.redo=[]}
+  S.pi=i;S.comp.has=false;laserClear();fit();
   if(S.geo.on){const p=page();if(S.geo.x<0||S.geo.x>p.w||S.geo.y<GH*.5||S.geo.y>p.h+20){S.geo.x=p.w/2;S.geo.y=Math.min(p.h-12,p.h*.62+GH*.5)}}
   updUI();scheduleSave()}
 
@@ -1196,14 +1253,17 @@ $$('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('.panel')
 let thumbsDirty=true;
 const paperName=k=>(PAPERS.find(p=>p[0]===k)||[,''])[1];
 function renderPages(){const box=$('#thumbs');box.innerHTML='';
-  S.doc.pages.forEach((p,i)=>{const b=document.createElement('button');b.className='th'+(i===S.pi?' on':'');b.setAttribute('aria-label','Seite '+(i+1)+' öffnen');
+  const ix=bookIdx(),k=ix.indexOf(S.pi),n=ix.length;
+  ix.forEach((i,j)=>{const p=S.doc.pages[i],b=document.createElement('button');b.className='th'+(i===S.pi?' on':'');b.setAttribute('aria-label','Seite '+(j+1)+' öffnen');
     const c=document.createElement('canvas'),tw=200,z=tw/p.w;c.width=tw;c.height=Math.round(p.h*z);renderPage(c.getContext('2d'),p,z,0,0,{labels:false});
-    b.appendChild(c);const s=document.createElement('span');s.textContent=(i+1)+(p.bg?' · Import':'');b.appendChild(s);
+    b.appendChild(c);const s=document.createElement('span');s.textContent=(j+1)+(p.bg?' · Import':'');b.appendChild(s);
     b.onclick=()=>{goPage(i);$('#pPages').hidden=true};box.appendChild(b)});
-  const p=page(),n=S.doc.pages.length;
-  $('#curTitle').textContent='Seite '+(S.pi+1)+' von '+n;
-  $('#pgUp').innerHTML=svg('up')+'Nach vorn';$('#pgUp').disabled=S.pi===0;
-  $('#pgDown').innerHTML=svg('down')+'Nach hinten';$('#pgDown').disabled=S.pi>=n-1;
+  const p=page();
+  const mv=S.doc.books.filter(b=>!b.del&&b.id!==curBk());$('#pgMoveSec').hidden=!mv.length||n<2;
+  $('#pgMove').innerHTML='<option value="">Seite in anderen Hefter verschieben …</option>'+mv.map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');
+  $('#curTitle').textContent='Seite '+(k+1)+' von '+n;
+  $('#pgUp').innerHTML=svg('up')+'Nach vorn';$('#pgUp').disabled=k===0;
+  $('#pgDown').innerHTML=svg('down')+'Nach hinten';$('#pgDown').disabled=k>=n-1;
   $('#pgDup').innerHTML=svg('dup')+'Duplizieren';$('#pgDel').innerHTML=svg('trash')+'Löschen';$('#pgDel').disabled=n<2;
   $('#curPaperSec').querySelector('.papers').hidden=!!p.bg;$('#curNote').hidden=!p.bg;
   if(!p.bg)fillPapers($('#curPaper'),'cpaper',p.paper,p.w>p.h);
@@ -1213,16 +1273,95 @@ function fillPapers(box,attr,cur,land){box.innerHTML='';for(const [k,l] of PAPER
   b.setAttribute('aria-label',(attr==='new'?'Neue Seite: ':'Papier: ')+l);const c=document.createElement('canvas'),pw=land?210:150,ph=land?150:210,sc=2;
   c.style.aspectRatio=pw+'/'+ph;c.width=Math.round(pw*.8*sc);c.height=Math.round(ph*.8*sc);renderPage(c.getContext('2d'),{w:pw,h:ph,paper:k,bg:null,items:[]},.8*sc,0,0);
   b.appendChild(c);const t=document.createElement('span');t.textContent=l;b.appendChild(t);box.appendChild(b)}}
-$('#pPages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset,ps=S.doc.pages,i=S.pi;
-  if(d.new){pushPagesUndo();const land=S.orient==='l';ps.splice(i+1,0,newPage(d.new,land?297:210,land?210:297));changed();goPage(i+1);$('#pPages').hidden=true;return}
+$('#pPages').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const d=b.dataset,ps=S.doc.pages,i=S.pi,ix=bookIdx(),k=ix.indexOf(i);
+  if(d.new){pushPagesUndo();const land=S.orient==='l';ps.splice(i+1,0,{...newPage(d.new,land?297:210,land?210:297),bk:curBk()});changed();goPage(i+1);$('#pPages').hidden=true;return}
   if(d.orient){S.orient=d.orient;scheduleSave()}
   else if(d.cpaper){page().paper=d.cpaper;page().at=Date.now();changed()}
-  else if(b.id==='pgUp'&&i>0){pushPagesUndo();[ps[i-1],ps[i]]=[ps[i],ps[i-1]];S.pi=i-1;changed()}
-  else if(b.id==='pgDown'&&i<ps.length-1){pushPagesUndo();[ps[i+1],ps[i]]=[ps[i],ps[i+1]];S.pi=i+1;changed()}
+  else if(b.id==='pgUp'&&k>0){pushPagesUndo();const j=ix[k-1];[ps[j],ps[i]]=[ps[i],ps[j]];S.pi=j;changed()}
+  else if(b.id==='pgDown'&&k<ix.length-1){pushPagesUndo();const j=ix[k+1];[ps[j],ps[i]]=[ps[i],ps[j]];S.pi=j;changed()}
   else if(b.id==='pgDup'){pushPagesUndo();const src=page(),cp={...src,id:rid(),at:Date.now(),items:src.items.map(it=>({...it})),bgKey:src.bg?rid():null,tmp:false};ps.splice(i+1,0,cp);S.pi=i+1;changed();fit()}
-  else if(b.id==='pgDel'&&ps.length>1){pushPagesUndo();ps.splice(i,1);if(S.pi>=ps.length)S.pi=ps.length-1;changed();fit();badge('Seite gelöscht – Rückgängig holt sie zurück',2200)}
+  else if(b.id==='pgDel'&&ix.length>1){pushPagesUndo();ps.splice(i,1);const rest=ix.filter(x=>x!==i).map(x=>x>i?x-1:x);S.pi=rest[Math.min(k,rest.length-1)];changed();fit();badge('Seite gelöscht – Rückgängig holt sie zurück',2200)}
   else return;
   updUI();renderPages()});
+
+/* ---------- Dokumente: Ordner und Hefter ---------- */
+const Lib={dir:null,trash:false,
+  folder(id){return S.doc.folders.find(f=>f.id===id)},
+  touch(){S.doc.libAt=Date.now();S.doc.sample=false;scheduleSave();Sync.schedule();updUI();this.render()},
+  open(){commitText();clearSel();closePanels();normLib();this.trash=false;this.dir=book().parent||null;$('#lib').hidden=false;this.render()},
+  close(){$('#lib').hidden=true;$('#dlg').hidden=true;if(book().del){const b=S.doc.books.find(x=>!x.del);if(b)this.openBook(b.id);else this.addBook('Mein Heft',BCOL[0],'kariert','p',null)}req()},
+  openBook(id){let i=bookIdx(id)[0];if(i==null){S.doc.pages.push({...newPage('kariert'),bk:id});pushPagesUndo();i=S.doc.pages.length-1;changed()}
+    if(bkOf(page())!==id){goPage(i)}$('#lib').hidden=true;$('#dlg').hidden=true;updUI();req()},
+  addBook(name,color,paper,orient,parent){const id=rid(8),land=orient==='l';
+    S.doc.books.push({id,name,color,parent});pushPagesUndo();S.doc.pages.push({...newPage(paper,land?297:210,land?210:297),bk:id});changed();
+    this.touch();this.openBook(id)},
+  /* Ordner, in denen (oder unter denen) sich etwas befindet: für Pfad und Verschieben */
+  path(id){const out=[];let f=this.folder(id),n=0;while(f&&n++<20){out.unshift(f.name);f=this.folder(f.parent)}return out.join(' › ')},
+  inside(id,root){let f=this.folder(id),n=0;while(f&&n++<20){if(f.id===root)return true;f=this.folder(f.parent)}return false},
+  render(){const box=$('#libGrid');if($('#lib').hidden)return;
+    if(this.dir&&!this.folder(this.dir))this.dir=null;
+    const f=this.folder(this.dir),trashed=S.doc.books.filter(b=>b.del);
+    $('#libTitle').textContent=this.trash?'Papierkorb':f?f.name:'Dokumente';
+    $('#libBack').hidden=!this.trash&&!f;$('#libBack').textContent='‹ '+(this.trash?'Dokumente':this.folder(f&&f.parent)?.name||'Dokumente');
+    $('#libNewFolder').hidden=$('#libNewBook').hidden=this.trash;
+    $('#libTrash').hidden=this.trash||!trashed.length;$('#libTrash').innerHTML=svg('trash')+'Papierkorb ('+trashed.length+')';
+    const here=p=>(this.folder(p)?p:null)===this.dir,cmp=(a,b)=>a.name.localeCompare(b.name,'de',{numeric:true});
+    const folders=this.trash?[]:S.doc.folders.filter(x=>here(x.parent)).sort(cmp);
+    const books=this.trash?trashed:S.doc.books.filter(b=>!b.del&&here(b.parent)).sort(cmp);
+    box.innerHTML='';
+    const card=(kind,it,art,sub)=>{const el=document.createElement('div');el.className='lit'+(kind==='book'&&it.id===curBk()?' cur':'');
+      el.innerHTML=`<button class="open" data-knopf="kein"><span class="art">${art}</span><b>${esc(it.name)}</b><small>${sub}</small></button><button class="dots" aria-label="Optionen für ${esc(it.name)}" data-knopf="kein">•••</button>`;
+      el.querySelector('.open').onclick=()=>{if(this.trash)this.menu(kind,it);else if(kind==='folder'){this.dir=it.id;this.render()}else this.openBook(it.id)};
+      el.querySelector('.dots').onclick=()=>this.menu(kind,it);box.appendChild(el);return el};
+    for(const x of folders){const n=S.doc.folders.filter(y=>y.parent===x.id).length+S.doc.books.filter(b=>!b.del&&b.parent===x.id).length;
+      card('folder',x,`<span class="fold"><svg viewBox="0 0 126 94"><path d="M4 12a8 8 0 018-8h32l10 11h60a8 8 0 018 8v59a8 8 0 01-8 8H12a8 8 0 01-8-8z" fill="${x.color}"/><path d="M4 28h118v54a8 8 0 01-8 8H12a8 8 0 01-8-8z" fill="#fff" opacity=".22"/></svg></span>`,n===1?'1 Objekt':n+' Objekte')}
+    for(const b of books){const ix=bookIdx(b.id),el=card('book',b,`<span class="cover" style="background:${b.color}"></span>`,ix.length===1?'1 Seite':ix.length+' Seiten');
+      const p=S.doc.pages[ix[0]];if(p){const c=document.createElement('canvas'),tw=156,z=tw/p.w;c.width=tw;c.height=Math.round(p.h*z);renderPage(c.getContext('2d'),p,z,0,0,{labels:false});el.querySelector('.cover').appendChild(c)}}
+    if(!box.children.length)box.innerHTML=`<p class="lempty">${this.trash?'Der Papierkorb ist leer.':'Noch nichts hier. Lege einen Ordner oder Hefter an.'}</p>`},
+  dialog(html,wire){const d=$('#dlg'),f=$('#dbox');f.innerHTML=html;d.hidden=false;f.onsubmit=e=>e.preventDefault();wire(f);
+    f.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>d.hidden=true)},
+  /* Anlegen (it = null) oder Bearbeiten */
+  edit(kind,it){const isBook=kind==='book',v={color:it?it.color:BCOL[isBook?0:5],paper:'kariert',orient:'p'};
+    const chips=(key,list)=>`<div class="chips">${list.map(([k,l])=>`<button type="button" class="pill${v[key]===k?' on':''}" data-${key}="${k}">${l}</button>`).join('')}</div>`;
+    this.dialog(`<h3>${it?'Bearbeiten':isBook?'Neuer Hefter':'Neuer Ordner'}</h3>
+      <input type="text" id="dName" maxlength="60" placeholder="${isBook?'z. B. Mathe 7b':'z. B. Schuljahr 2026/27'}" aria-label="Name" autocomplete="off">
+      <div class="cols">${BCOL.map(c=>`<button type="button" class="sw${c===v.color?' on':''}" style="background:${c}" data-color="${c}" aria-label="Farbe ${c}" data-knopf="kein"></button>`).join('')}</div>
+      ${isBook&&!it?chips('paper',PAPERS)+chips('orient',[['p','Hochformat'],['l','Querformat']]):''}
+      <div class="row2"><button type="button" class="btn" data-x>Abbrechen</button><button class="btn pri" data-knopf="kein">${it?'Sichern':'Anlegen'}</button></div>`,f=>{
+      const inp=f.querySelector('#dName');inp.value=it?it.name:'';inp.onkeydown=e=>e.stopPropagation();inp.focus();
+      f.onclick=e=>{const b=e.target.closest('button');if(!b)return;for(const key of ['color','paper','orient'])if(b.dataset[key]){v[key]=b.dataset[key];b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))}};
+      f.onsubmit=e=>{e.preventDefault();const name=inp.value.trim()||(isBook?'Neuer Hefter':'Neuer Ordner');$('#dlg').hidden=true;
+        if(it){it.name=name;it.color=v.color;this.touch()}
+        else if(isBook)this.addBook(name,v.color,v.paper,v.orient,this.dir);
+        else{S.doc.folders.push({id:rid(8),name,color:v.color,parent:this.dir});this.touch()}}})},
+  menu(kind,it){const isBook=kind==='book';
+    const acts=this.trash?`<button type="button" class="btn pri" data-a="restore">Wiederherstellen</button><button type="button" class="btn danger" data-a="purge" data-knopf="halten">Endgültig löschen</button>`
+      :`<button type="button" class="btn" data-a="edit">Name und Farbe</button><button type="button" class="btn" data-a="move">Verschieben</button><button type="button" class="btn danger" data-a="del">${isBook?'In den Papierkorb':'Ordner auflösen'}</button>`;
+    this.dialog(`<h3>${esc(it.name)}</h3>${acts}${!isBook?'<small style="text-align:center;color:var(--label2)">Beim Auflösen rückt der Inhalt eine Ebene nach oben.</small>':''}<button type="button" class="btn" data-x>Abbrechen</button>`,f=>{
+      f.querySelectorAll('.btn').forEach(b=>b.style.flex='0 0 auto');
+      f.onclick=e=>{const a=e.target.closest('button')?.dataset.a;if(!a)return;
+        if(a==='edit'){this.edit(kind,it);return}
+        if(a==='move'){this.move(kind,it);return}
+        $('#dlg').hidden=true;
+        if(a==='restore'){delete it.del;if(!this.folder(it.parent))it.parent=null}
+        else if(a==='del'){if(isBook)it.del=Date.now();else{for(const x of [...S.doc.folders,...S.doc.books])if(x.parent===it.id)x.parent=it.parent;S.doc.folders=S.doc.folders.filter(x=>x!==it)}}
+        else if(a==='purge'){
+          if(!S.doc.pages.some(p=>bkOf(p)!==it.id))S.doc.pages.push({...newPage('kariert'),bk:'main'});
+          const cur=page();pushPagesUndo();S.undo=[];S.doc.pages=S.doc.pages.filter(p=>bkOf(p)!==it.id);S.doc.books=S.doc.books.filter(b=>b!==it);normLib();
+          S.pi=Math.max(0,S.doc.pages.indexOf(cur));changed();if(!S.doc.books.some(b=>b.del))this.trash=false}
+        this.touch()}})},
+  move(kind,it){const list=[{id:'',name:'Dokumente (oberste Ebene)'},...S.doc.folders.filter(f=>kind!=='folder'||!this.inside(f.id,it.id)).map(f=>({id:f.id,name:this.path(f.id)}))];
+    this.dialog(`<h3>„${esc(it.name)}“ verschieben nach</h3>${list.map(t=>`<button type="button" class="btn${(it.parent||'')===t.id?' pri':''}" data-to="${t.id}" style="flex:0 0 auto;white-space:normal">${esc(t.name)}</button>`).join('')}<button type="button" class="btn" data-x style="flex:0 0 auto">Abbrechen</button>`,f=>{
+      f.onclick=e=>{const b=e.target.closest('[data-to]');if(!b)return;it.parent=b.dataset.to||null;$('#dlg').hidden=true;this.touch()}})},
+  wire(){$('#bLib').onclick=()=>this.open();$('#libDone').onclick=()=>this.close();
+    $('#libBack').onclick=()=>{if(this.trash)this.trash=false;else this.dir=this.folder(this.dir)?.parent||null;this.render()};
+    $('#libNewFolder').innerHTML=svg('folder')+'Ordner';$('#libNewBook').textContent='+ Hefter';
+    $('#libNewFolder').onclick=()=>this.edit('folder');$('#libNewBook').onclick=()=>this.edit('book');
+    $('#libTrash').onclick=()=>{this.trash=true;this.render()};
+    $('#pgMove').onchange=e=>{const id=e.target.value;if(!id||bookIdx().length<2)return;const ix=bookIdx(),k=ix.indexOf(S.pi),i=S.pi,old=page(),name=book(id).name;
+      pushPagesUndo();S.doc.pages[i]={...old,bk:id,at:Date.now()};const rest=ix.filter(x=>x!==i);S.pi=rest[Math.min(k,rest.length-1)];changed();fit();updUI();renderPages();badge('Nach „'+name+'“ verschoben',1800)}}
+};
+window.addEventListener('keydown',e=>{if($('#lib').hidden)return;e.stopImmediatePropagation();if(e.key==='Escape'){if(!$('#dlg').hidden)$('#dlg').hidden=true;else Lib.close()}},true);
 
 /* ---------- Einstellungen ---------- */
 function syncSet(){$('#sPencil').checked=S.set.pencilOnly;$('#sSnap').checked=S.set.snap;$('#sLabels').checked=S.set.labels;$('#sHold').checked=S.set.hold;
@@ -1241,7 +1380,7 @@ $('#sCal').oninput=e=>{S.doc.calib=+e.target.value/100;S.doc.metaAt=Date.now();S
 $('#sCalReset').onclick=()=>{S.doc.calib=1;S.doc.metaAt=Date.now();Sync.schedule();syncSet();req();scheduleSave()};
 $('#sCalib').onclick=()=>{S.calibMode=true;$('#pSet').hidden=true;badge('Ziehe eine Linie über eine bekannte Länge auf dem Blatt',4000)};
 $('#cOk').onclick=()=>{const v=parseFloat(String($('#cLen').value).replace(',','.'));if(!(v>0))return;S.doc.calib=clamp(S.calibLen/(v*10),.2,5);S.doc.metaAt=Date.now();Sync.schedule();$('#pCalib').hidden=true;syncSet();req();scheduleSave();badge('Maßstab: '+Math.round(S.doc.calib*100)+' %',2000)};
-$('#sWipe').onclick=()=>{pushPagesUndo();S.doc.pages=[newPage('kariert')];S.pi=0;clearSel();changed();fit();updUI();$('#pSet').hidden=true;badge('Heft geleert – Rückgängig holt es zurück',2600)};
+$('#sWipe').onclick=()=>{pushPagesUndo();const id=curBk(),at=bookIdx()[0],rest=S.doc.pages.filter(p=>bkOf(p)!==id);rest.splice(at,0,{...newPage('kariert'),bk:id});S.doc.pages=rest;S.pi=at;clearSel();changed();fit();updUI();$('#pSet').hidden=true;badge('Hefter geleert – Rückgängig holt die Seiten zurück',2600)};
 
 /* ---------- Export als Bild ---------- */
 let expCanvas=null;
@@ -1259,7 +1398,7 @@ $('#file').onchange=async e=>{const files=[...e.target.files];e.target.value='';
   if(first!==null){goPage(first);badge('Importiert – das Geodreieck misst im Originalmaß',2400)}};
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 function curEmpty(){const p=page();return !p.bg&&!p.items.length}
-function insertPages(pgs){pushPagesUndo();let at;if(curEmpty()){S.doc.pages.splice(S.pi,1,...pgs);at=S.pi}else{S.doc.pages.splice(S.pi+1,0,...pgs);at=S.pi+1}changed();return at}
+function insertPages(pgs){pushPagesUndo();const bk=curBk();pgs.forEach(p=>p.bk=bk);let at;if(curEmpty()){S.doc.pages.splice(S.pi,1,...pgs);at=S.pi}else{S.doc.pages.splice(S.pi+1,0,...pgs);at=S.pi+1}changed();return at}
 async function importPdf(f){badge('PDF wird geladen …',0);
   if(!window.pdfjsLib){await loadScript(PDFJS);window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFW}
   const pdf=await window.pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise,pgs=[];
@@ -1361,6 +1500,7 @@ const Sync={p:null,db:null,auth:null,user:null,state:'off',msg:'',K:null,unsubs:
       await this.push()}catch(e){this.error(e)}},
   applyMeta(m){const K=this.K,R=Array.isArray(m.order)?m.order:[];this.remoteOrder=R;
     if((m.metaAt||0)>(S.doc.metaAt||0)){S.doc.calib=m.calib||1;S.doc.metaAt=m.metaAt;K.metaAt=m.metaAt;if(!$('#pSet').hidden)syncSet()}
+    this.applyLib(m);
     if((m.orderAt||0)<=(S.doc.orderAt||0)&&K.orderAt!=null){this.saveK();return}
     const first=K.orderAt==null;let local=S.doc.pages;
     if(first&&S.doc.sample&&R.length)local=[];
@@ -1373,6 +1513,14 @@ const Sync={p:null,db:null,auth:null,user:null,state:'off',msg:'',K:null,unsubs:
     S.doc.pages=keep;S.doc.sample=false;K.orderAt=m.orderAt||0;S.doc.orderAt=extras.length?Date.now():(m.orderAt||0);
     const ni=S.doc.pages.findIndex(p=>p.id===cur);S.pi=ni>=0?ni:clamp(S.pi,0,S.doc.pages.length-1);
     this.saveK();S.ver++;pcKey='';updUI();req();scheduleSave(true)},
+  applyLib(m){const K=this.K,d=S.doc;
+    if(m.libAt==null){K.libAt=null;return}                     // Konto kennt noch keine Hefter: wird hochgeladen
+    if(K.libAt==null){                                        // erster Abgleich: beide Bestände zusammenführen
+      const merge=(a,b)=>[...b,...a.filter(x=>!b.some(y=>y.id===x.id))];
+      const own=d.sample?[]:d.books;d.books=merge(own,m.books||[]);d.folders=merge(d.folders,m.folders||[]);d.libAt=Date.now()}
+    else if(m.libAt>(d.libAt||0)){d.books=m.books||[];d.folders=m.folders||[];d.libAt=m.libAt}
+    else return;
+    K.libAt=m.libAt;normLib();updUI();Lib.render();scheduleSave()},
   remotePage(id,h){const K=this.K,k=K.pages[id],local=S.doc.pages.find(p=>p.id===id);
     if(k&&k.at===h.at&&local)return;
     if(!local&&k&&!this.pending.has(id))return;           // hier gelöscht, wird beim nächsten Speichern entfernt
@@ -1386,7 +1534,7 @@ const Sync={p:null,db:null,auth:null,user:null,state:'off',msg:'',K:null,unsubs:
       if(local&&(local.at||0)>=(h.at||0))return;
       const busyHere=G&&local&&page()===local;
       if(busyHere){this.pulling.delete(id);setTimeout(()=>this.pull(id,h),700);return}
-      const np={id,w:h.w,h:h.h,paper:h.paper||'kariert',bg,bgKey:h.bgKey||null,items,at:h.at};
+      const np={id,bk:h.bk||(local&&local.bk)||'main',w:h.w,h:h.h,paper:h.paper||'kariert',bg,bgKey:h.bgKey||null,items,at:h.at};
       if(local){Object.assign(local,np)}
       else{const R=this.remoteOrder,ri=R.indexOf(id);S.doc.pages=S.doc.pages.filter(p=>!(p.tmp&&!p.items.length&&!p.bg));
         let at=S.doc.pages.length;if(ri>=0){const j=S.doc.pages.findIndex(p=>{const x=R.indexOf(p.id);return x>ri});if(j>=0)at=j}
@@ -1405,12 +1553,13 @@ const Sync={p:null,db:null,auth:null,user:null,state:'off',msg:'',K:null,unsubs:
         else if(k&&k.bgN){for(let i=0;i<k.bgN;i++)pr.collection('bg').doc(String(i)).delete().catch(()=>{})}
         const itN=await writeParts(pr,'parts',await packData(p.items),k&&k.itN);
         K_set(p.id,{at,bgKey,bgN,itN});
-        await withTimeout(pr.set({at,w:p.w,h:p.h,paper:p.paper,bgKey,bgN,itN}),30000)}
+        await withTimeout(pr.set({at,bk:bkOf(p),w:p.w,h:p.h,paper:p.paper,bgKey,bgN,itN}),30000)}
       const sampleOnly=S.doc.sample&&K.orderAt==null;
-      if(!sampleOnly&&!this.pending.size&&this.headersSeen&&(K.orderAt!==S.doc.orderAt||K.metaAt!==(S.doc.metaAt||0))){
+      if(!sampleOnly&&!this.pending.size&&this.headersSeen&&(K.orderAt!==S.doc.orderAt||K.metaAt!==(S.doc.metaAt||0)||K.libAt!==(S.doc.libAt||0))){
         if(!did){did=true;this.set('busy','Speichere im Konto …')}
         const ids=S.doc.pages.filter(p=>!p.tmp).map(p=>p.id);
-        await withTimeout(ref.set({order:ids,orderAt:S.doc.orderAt||Date.now(),calib:S.doc.calib,metaAt:S.doc.metaAt||0}),30000);
+        await withTimeout(ref.set({order:ids,orderAt:S.doc.orderAt||Date.now(),calib:S.doc.calib,metaAt:S.doc.metaAt||0,books:S.doc.books,folders:S.doc.folders,libAt:S.doc.libAt||0}),30000);
+        K.libAt=S.doc.libAt||0;
         K.orderAt=S.doc.orderAt;K.metaAt=S.doc.metaAt||0;this.remoteOrder=ids;
         for(const id of Object.keys(K.pages))if(!ids.includes(id)){const k=K.pages[id],pr=ref.collection('pages').doc(id);delete K.pages[id];
           for(let i=0;i<(k.itN||0);i++)pr.collection('parts').doc(String(i)).delete().catch(()=>{});
@@ -1500,7 +1649,7 @@ async function pdfPage(pdf,p){
 function pdfRaster(pdf,p){const z=10,c=document.createElement('canvas');c.width=Math.round(p.w*z);c.height=Math.round(p.h*z);renderPage(c.getContext('2d'),p,z,0,0);pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,p.w,p.h)}
 async function heftPdf(){const msg=$('#expMsg');msg.textContent='PDF wird erstellt …';
   try{if(!window.jspdf)await loadScript(JSPDF);if(document.fonts)await document.fonts.ready;const {jsPDF}=window.jspdf;let pdf=null;
-    for(const [i,p] of S.doc.pages.entries()){msg.textContent=`Seite ${i+1} von ${S.doc.pages.length} …`;const o=p.w>p.h?'l':'p';
+    const own=bookIdx().map(i=>S.doc.pages[i]);for(const [i,p] of own.entries()){msg.textContent=`Seite ${i+1} von ${own.length} …`;const o=p.w>p.h?'l':'p';
       if(!pdf)pdf=new jsPDF({orientation:o,unit:'mm',format:[p.w,p.h],compress:true});else pdf.addPage([p.w,p.h],o);
       try{await pdfPage(pdf,p)}catch(err){console.warn('Geoheft: Vektor-PDF nicht möglich, nehme Bild',err);pdfRaster(pdf,p)}
       await new Promise(r=>setTimeout(r,0))}
@@ -1511,7 +1660,7 @@ async function heftPdf(){const msg=$('#expMsg');msg.textContent='PDF wird erstel
 /* ---------- Verdrahten ---------- */
 function wire(){
   const I=(id,k)=>{$(id).innerHTML=svg(k)};
-  I('#bPages','pages');I('#bUndo','undo');I('#bRedo','redo');I('#bImport','import');I('#bExport','export');I('#bSet','set');I('#bAcct','cloud');I('#bHelp','help');
+  I('#bPages','pages');I('#bLib','folder');Lib.wire();I('#bUndo','undo');I('#bRedo','redo');I('#bImport','import');I('#bExport','export');I('#bSet','set');I('#bAcct','cloud');I('#bHelp','help');
   I('#g90','rot');I('#gHere','here');
   I('#bPrev','prev');I('#bNext','next');I('#bAdd','add');I('#bSet','more');
   $('#bGeo').innerHTML=svg('geo');$('#expPdf').innerHTML=svg('pdf')+'Ganzes Heft als PDF (druckscharf)';
@@ -1523,10 +1672,10 @@ function wire(){
   $('#bAcct').onclick=()=>togglePanel('pAcct',renderAcct);
   $('#bExport').onclick=()=>togglePanel('pExport',()=>{$('#expMsg').textContent='Zu Goodnotes: „Bild kopieren“ und dort auf der Seite lange tippen → Einfügen. Oder das ganze Heft als PDF in Goodnotes importieren.';makeExport()});
   $('#bImport').onclick=()=>$('#file').click();
-  $('#expPng').onclick=()=>{if(!expCanvas)makeExport();expCanvas.toBlob(b=>download(b,'Geoheft-Seite-'+(S.pi+1)+'.png'),'image/png')};
+  $('#expPng').onclick=()=>{if(!expCanvas)makeExport();expCanvas.toBlob(b=>download(b,'Geoheft-Seite-'+(bookIdx().indexOf(S.pi)+1)+'.png'),'image/png')};
   $('#expPdf').onclick=heftPdf;
-  $('#bPrev').onclick=()=>goPage(S.pi-1);$('#bNext').onclick=()=>goPage(S.pi+1);
-  $('#bAdd').onclick=()=>{pushPagesUndo();const p=page(),land=p.w>p.h;S.doc.pages.splice(S.pi+1,0,newPage(p.bg?'kariert':p.paper,land?297:210,land?210:297));changed();goPage(S.pi+1)};
+  $('#bPrev').onclick=()=>stepPage(-1);$('#bNext').onclick=()=>stepPage(1);
+  $('#bAdd').onclick=()=>{pushPagesUndo();const p=page(),land=p.w>p.h;S.doc.pages.splice(S.pi+1,0,{...newPage(p.bg?'kariert':p.paper,land?297:210,land?210:297),bk:curBk()});changed();goPage(S.pi+1)};
   $('#zLbl').onclick=()=>{Math.abs(S.z-fitZ)<.01?realSize():fit()};
   $('#mImport').onclick=()=>{$('#pSet').hidden=true;$('#file').click()};$('#mAcct').onclick=()=>togglePanel('pAcct',renderAcct);$('#mHelp').onclick=()=>{$('#pSet').hidden=true;$('#bHelp').click()};
 }
@@ -1536,8 +1685,8 @@ function wire(){
   if(st&&st.doc&&st.doc.pages&&st.doc.pages.length){Object.assign(S,{doc:st.doc,pi:clamp(st.pi||0,0,st.doc.pages.length-1),tool:TOOLS.some(t=>t[0]===st.tool)?st.tool:'pen',color:st.color||PEN[0],mcolor:st.mcolor||MARK[0],
       pw:st.pw||.4,mw:st.mw||5,ts:st.ts||5,alab:st.alab!=null?st.alab:'deg',orient:st.orient||'p',lcolor:st.lcolor||LASER[0],ltrail:st.ltrail!==false,penSeen:!!st.penSeen,emode:st.emode==='part'?'part':'obj',esize:ERAD[st.esize]?st.esize:'m',emark:!!st.emark,eback:!!st.eback});
     if(st.geo)Object.assign(S.geo,st.geo);if(st.set)Object.assign(S.set,st.set);if(st.comp)Object.assign(S.comp,st.comp);if(!S.doc.calib)S.doc.calib=1;
-    S.doc.pages.forEach(p=>{if(!p.id)p.id=rid();if(!p.at)p.at=Date.now();if(p.bg&&!p.bgKey)p.bgKey=rid()});if(S.doc.orderAt==null)S.doc.orderAt=Date.now()}
-  else{S.doc=sampleDoc();S.geo={on:true,x:105,y:276,a:0,color:GEOC[0],lock:false};S.tool='pen'}
+    S.doc.pages.forEach(p=>{if(!p.id)p.id=rid();if(!p.at)p.at=Date.now();if(p.bg&&!p.bgKey)p.bgKey=rid()});if(S.doc.orderAt==null)S.doc.orderAt=Date.now();normLib()}
+  else{S.doc=sampleDoc();normLib();S.geo={on:true,x:105,y:276,a:0,color:GEOC[0],lock:false};S.tool='pen'}
   updGeoBtn();
   resize();fit();setTool(S.tool);updUI();
   document.fonts&&document.fonts.ready.then(()=>{pcKey='';req()});
@@ -1546,6 +1695,7 @@ function wire(){
 </script>
 <script>window.TOUR = { button: "#bHelp", steps: [
   { title: "Willkommen im Geoheft", text: "<p>Ein Heft zum Konstruieren wie in Goodnotes – mit Geodreieck, Zirkel und Werkzeugen, die genau einrasten.</p>" },
+  { sel: "#bLib", title: "Ordner und Hefter", text: "<p>Unter „Dokumente“ legst du Ordner und Hefter an, gibst ihnen Farben und verschiebst sie. Gelöschte Hefter landen erst im Papierkorb.</p>" },
   { sel: "#bGeo", title: "Geodreieck", text: "<p>Mit einem Finger verschieben, mit zwei Fingern oder am runden Griff drehen. Es rastet bei 15°-Schritten, parallel und senkrecht zu Linien und mit dem Nullpunkt auf Punkten ein. Mit dem Stift an einer Kante entlang ziehen ergibt eine gerade Linie mit Längenanzeige.</p>" },
   { sel: "[data-tool=\"line\"]", title: "Strecke und Punkte", text: "<p>Strecken rasten an Punkten und in 15°-Schritten ein und zeigen Länge und Winkel. Punkte werden automatisch A, B, C … benannt und rasten an Schnittpunkten ein.</p>" },
   { sel: "[data-tool=\"compass\"]", title: "Zirkel", text: "<p>Einstich setzen und zum Radius ziehen, dann woanders ziehen für einen Bogen. Den Radius kannst du auch in cm eingeben.</p>" },
