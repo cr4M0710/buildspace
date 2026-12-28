@@ -1819,4 +1819,16 @@ const posts = [
     titleEn: "Fives and Ones Scorepad",
     excerptEn: "Scorepad for the pairs dice game Fives and Ones: tap the dice or just count the ones and fives, per throw or for the whole pair – points, plus and minus marks are counted."
    },
+   {
+    title: "Grand Tour Gleiberg",
+    excerpt: "Krofdorf-Gleiberg als offene 3D-Welt: zu Fuß, mit dem Rad oder im Auto durch den Ort und hinauf zur Burg. Gelände, Häuser und Burgmauern stammen aus amtlichen Vermessungsdaten. Mit sieben Aufträgen, Verkehr und Ordnungsamt, Zielschießen, Tag und Nacht, Radio und versteckten Handkäsen. Für iPhone, iPad und Computer.",
+    date: "2026-12-28",
+    category: "freizeit",
+    subcategory: null,
+    url: "grand-tour-gleiberg.html",
+    emoji: "🏰",
+    tags: ["spiel", "einzelarbeit"],
+    titleEn: "Grand Tour Gleiberg",
+    excerptEn: "The village of Krofdorf-Gleiberg as an open 3D world: explore it on foot, by bike or by car, all the way up to the castle. Terrain, houses and castle walls are based on official survey data. With seven missions, traffic and the local wardens, target shooting, day and night, radio and hidden collectibles. For iPhone, iPad and computer."
+   },
 ];
