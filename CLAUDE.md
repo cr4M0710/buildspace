@@ -95,6 +95,10 @@ Jede Seite lädt im `<head>` (nicht `defer`) `<script src="knopf.js"></script>` 
 - Automatisch erkannt (nichts zu tun): Kopieren (sobald die Seite etwas in die Zwischenablage legt), Buttons „Prüfen“/„Antwort abgeben“/„Beitreten“, `data-fav`, Hell/Dunkel (`#themeBtn`, `#theme-btn`) und Ton-Knöpfe, Checkbox-Schalter (`.switch`, `.toggle` …).
 - Bestehende Seiten: Zuordnungen stehen in `REGELN` in `knopf.js` (Datei → Selektor → Muster). Bei „halten“ wird ein `confirm()` oder ein eigenes Ja/Nein-Fenster der Seite automatisch bestätigt; Seiten, die „Nochmal tippen“ verlangen, bekommen `{ taps: 2 }`.
 
+## Zum Home-Bildschirm hinzugefügt
+
+Liegt ein einzelnes Tool als App auf dem Home-Bildschirm, blendet `knopf.js` die Website-Extras aus (Zurück, QR-Aushang, Freigeben, Bewertung, „Passt dazu“). Wer die buildspace-Startseite als App nutzt, behält sie. Neue Website-Extras dort (`bs-app-css`) ergänzen. Eigenes App-Symbol: `<name>.webmanifest` + `apple-touch-icon` (Beispiel `geoheft.webmanifest`, `assets/geoheft/`).
+
 ## Mehrere Geräte in einer Lobby (`lobby.js`)
 
 Marc möchte, dass bei den Spielen in **Freizeit** jeder am eigenen Gerät in derselben Lobby mitspielen kann. Für neue Spiele (und alte ohne eigenen Online-Teil) gibt es dafür `lobby.js`: Raumcode, QR-Code, Link `?raum=CODE`, Spitzname, Spielerliste, Teams, Host-Einstellungen, Nachzügler, automatisches Wiederverbinden, Raum-Menü im Spiel. PeerJS lädt erst beim Öffnen eines Raums. Aufbau und Funktionen stehen oben in der Datei; Beispiele: `minispiele.html` (Züge), `lueckenlos.html` (Rennen mit durchscheinenden Mitspielern), `sprudelsturm.html` (Echtzeit, Klasse `Net`).

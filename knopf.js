@@ -245,6 +245,30 @@
     (D.head || D.documentElement).appendChild(s);
   })();
 
+  /* ---------- Als App vom Homescreen: nur das Tool selbst ----------
+     Wurde genau diese Seite zum Home-Bildschirm hinzugefügt, entfallen die
+     Website-Extras (Zurück, QR-Aushang, Freigeben, Bewertung, „Passt dazu“).
+     Wer die ganze buildspace-Startseite als App hat, behält sie, weil er sonst
+     nicht mehr zurückkäme. */
+  (function alsApp() {
+    var app = window.navigator.standalone === true ||
+      (window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches && window.navigator.maxTouchPoints > 0));
+    if (!app) return;
+    var start = null;
+    try {
+      start = sessionStorage.getItem("bs_app_start");
+      if (start === null) {
+        start = D.referrer ? "" : location.pathname;
+        sessionStorage.setItem("bs_app_start", start);
+      }
+    } catch (e) { start = D.referrer ? "" : location.pathname; }
+    if (start !== location.pathname || /(^|\/)(index\.html)?$/.test(start)) return;
+    var s = D.createElement("style");
+    s.id = "bs-app-css";
+    s.textContent = "#protect-back-link,#protect-poster-btn,#protect-share-btn,.protect-feedback-widget,#protect-install-banner,#protect-ui-handle,#bs-verwandt-btn,#bs-verwandt-tab{display:none!important}";
+    (D.head || D.documentElement).appendChild(s);
+  })();
+
   /* ---------- Welcher Button bekommt welches Muster? ---------- */
   var NAMEN = { laden: "laden", halten: "halten", wischen: "wischen", pruefen: "pruefen", herz: "herz", wachsen: "wachsen", kopieren: "kopieren", warum: "warum", schalter: "schalter", kein: "kein" };
   var PRUEF_TEXT = /^[\s✓✔🔍]*(prüfen|überprüfen|kontrollieren|antwort abgeben|antwort prüfen|lösung prüfen|beitreten|code prüfen)[\s✓✔!]*$/i;

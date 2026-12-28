@@ -6,6 +6,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Geoheft">
+<link rel="apple-touch-icon" href="assets/geoheft/icon-180.png">
+<link rel="icon" type="image/svg+xml" href="assets/geoheft/icon.svg">
+<link rel="manifest" href="geoheft.webmanifest">
 <title>Geoheft</title>
 <meta name="description" content="Konstruktionsheft mit einrastendem Geodreieck, Zirkel, Strecken, Winkeln und Text, PDF-Import und Abgleich zwischen Geräten.">
 <meta name="theme-color" content="#E9E9EE">
@@ -418,6 +421,15 @@ body.tablet .chips .pill{min-height:40px}
 .act.on{background:var(--tint);color:#fff}
 .pmove:disabled{opacity:.4}
 #pgPaste{flex:0 0 auto;min-height:46px}
+.ask{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:20px;background:rgba(0,0,0,.28)}
+.ask[hidden]{display:none}
+.askbox{width:min(340px,100%);display:flex;flex-direction:column;gap:8px;padding:18px 16px 14px;border-radius:26px;background:var(--glass-strong);animation:panIn .4s var(--spring)}
+.askbox h2{margin:0 0 6px;font-size:18px;text-align:center}
+.askbox .btn{flex:0 0 auto;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25}
+.askbox .btn small{font-size:12px;font-weight:500;opacity:.85}
+.askbox .btn.quiet{background:transparent;min-height:44px;color:var(--tint)}
+.pill.step{min-width:40px;justify-content:center;font-size:20px;padding:0}
+.swipecell .seg button{min-width:46px;min-height:36px}
 </style>
 <script src="knopf.js"></script>
 </head>
@@ -499,6 +511,7 @@ body.tablet .chips .pill{min-height:40px}
       <h3>Zeichnen</h3>
       <div class="group">
         <div class="cell"><label for="sPencil">Nur Apple Pencil zeichnet</label><input type="checkbox" class="tg" id="sPencil"></div>
+        <div class="cell swipecell"><span>Blättern durch Wischen</span><div class="seg" id="sSwipe" role="group" aria-label="Wischrichtung"><button type="button" data-sw="h" data-knopf="kein">↔</button><button type="button" data-sw="v" data-knopf="kein">↕</button><button type="button" data-sw="off" data-knopf="kein">Aus</button></div></div>
         <div class="cell"><label for="sSnap">Einrasten</label><input type="checkbox" class="tg" id="sSnap"></div>
         <div class="cell"><label for="sHold">Halten formt Linie und Kreis</label><input type="checkbox" class="tg" id="sHold"></div>
         <div class="cell"><label for="sLabels">Punktnamen anzeigen</label><input type="checkbox" class="tg" id="sLabels"></div>
@@ -566,6 +579,12 @@ body.tablet .chips .pill{min-height:40px}
   <div class="lgrid" id="libGrid"></div>
   <div class="dlg" id="dlg" hidden><form class="dbox" id="dbox"></form></div>
 </section>
+<div class="ask" id="ask" hidden><div class="askbox glass" role="dialog" aria-modal="true" aria-labelledby="askH">
+  <h2 id="askH">Neue Seite</h2>
+  <button type="button" class="btn pri" id="askSame" data-knopf="kein"></button>
+  <button type="button" class="btn" id="askOther" data-knopf="kein">Andere Vorlage …</button>
+  <button type="button" class="btn quiet" id="askNo" data-knopf="kein">Abbrechen</button>
+</div></div>
 <header class="top glass" id="top">
   <div class="grp">
     <button class="ib" id="bLib" title="Dokumente: Ordner und Hefter" aria-label="Dokumente"></button>
@@ -669,7 +688,7 @@ let dpr=1,W=0,H=0;
 const newPage=(paper='kariert',w=210,h=297,bg=null)=>({id:rid(),at:Date.now(),w,h,paper,bg,bgKey:bg?rid():null,items:[]});
 const S={doc:null,pi:0,z:3,ox:0,oy:0,tool:'pen',color:PEN[0],mcolor:MARK[0],pw:0.4,mw:5,ts:5,alab:'deg',orient:'p',
   geo:{on:true,x:105,y:210,a:0,color:GEOC[0],lock:false,v:2},comp:{has:false,cx:0,cy:0,r:40,ang:-0.6},
-  set:{pencilOnly:true,snap:true,labels:true,hold:true},penSeen:false,lcolor:LASER[0],ltrail:true,emode:'obj',esize:'m',emark:false,eback:false,prevTool:'pen',ver:0,undo:[],redo:[],calibMode:false,
+  set:{pencilOnly:true,snap:true,labels:true,hold:true,swipe:'h'},penSeen:false,lcolor:LASER[0],ltrail:true,emode:'obj',esize:'m',emark:false,eback:false,prevTool:'pen',ver:0,undo:[],redo:[],calibMode:false,
   sel:[],selVer:0,ang:[],editing:null,spacePan:false};
 
 /* ---------- Helfer ---------- */
@@ -984,22 +1003,62 @@ function drawGeo(X=ctx,forExport=false){
 function knobW(){const s=S.z*S.doc.calib,kr=Math.max(4.6,14/s);return g2w(0,-GH-8.5-kr)}
 
 /* ---------- Zirkel ---------- */
+/* Maße des Zirkels in Bildschirm-Pixeln: Nadel C, Mine P, Gelenk H, Griff Gp */
+function compGeo(){const c=S.comp,C=w2s(c.cx,c.cy),rs=c.r*S.z,a=c.ang,P=[C[0]+Math.cos(a)*rs,C[1]+Math.sin(a)*rs];
+  if(!c.side)c.side=1;
+  if(!(G&&G.type==='compArc')&&-Math.cos(a)*c.side>.2)c.side=-c.side; // Kopf zeigt nach Möglichkeit nach oben
+  const n=[Math.sin(a)*c.side,-Math.cos(a)*c.side],L=Math.max(rs*.72,124),h=Math.sqrt(Math.max(L*L-rs*rs/4,L*L*.4)),
+    M=[(C[0]+P[0])/2,(C[1]+P[1])/2],Hp=[M[0]+n[0]*h,M[1]+n[1]*h],Gp=[Hp[0]+n[0]*46,Hp[1]+n[1]*46];
+  return {C,P,H:Hp,Gp,n,rs}}
+/* Was liegt unter dem Finger? 'grip' = Bogen zeichnen, 'needle' = versetzen, 'lead' = Radius */
+function compHit(sp){if(!S.comp.has)return null;const g=compGeo(),d=q=>dist(sp,q);
+  if(d(g.Gp)<30)return 'grip';
+  if(g.rs<44)return d(g.C)<24?'lead':null;
+  const n=d(g.C),l=d(g.P);if(Math.min(n,l)>28)return d(g.H)<22?'grip':null;return n<=l?'needle':'lead'}
 function drawCompass(){
   const c=S.comp;if(S.tool!=='compass'||!c.has)return;
-  const C=w2s(c.cx,c.cy),rs=c.r*S.z,a=c.ang,Lp=[C[0]+Math.cos(a)*rs,C[1]+Math.sin(a)*rs];
-  ctx.save();ctx.strokeStyle=hexA('#007AFF',.35);ctx.lineWidth=1;ctx.setLineDash([5,5]);ctx.beginPath();ctx.arc(C[0],C[1],Math.max(rs,1),0,7);ctx.stroke();ctx.setLineDash([]);
-  const hl=Math.max(rs*.78,52),mx=(C[0]+Lp[0])/2,my=(C[1]+Lp[1])/2,nx=Math.sin(a),ny=-Math.cos(a);
-  let hx=mx+nx*hl,hy=my+ny*hl;if(hy>my){hx=mx-nx*hl;hy=my-ny*hl}
-  ctx.lineCap='round';ctx.lineJoin='round';
-  ctx.shadowColor='rgba(15,30,60,.28)';ctx.shadowBlur=8;ctx.shadowOffsetY=3;
-  ctx.strokeStyle='#8E8E93';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(C[0],C[1]);ctx.lineTo(hx,hy);ctx.lineTo(Lp[0],Lp[1]);ctx.stroke();ctx.shadowColor='transparent';
-  ctx.strokeStyle='#E5E5EA';ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(C[0],C[1]);ctx.lineTo(hx,hy);ctx.lineTo(Lp[0],Lp[1]);ctx.stroke();
-  ctx.fillStyle='#3A3A3C';ctx.beginPath();ctx.arc(hx,hy,8,0,7);ctx.fill();ctx.fillStyle='#E5E5EA';ctx.beginPath();ctx.arc(hx,hy,2.6,0,7);ctx.fill();
-  ctx.fillStyle='#fff';ctx.strokeStyle='#3A3A3C';ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(C[0],C[1],10,0,7);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(C[0],C[1],2.2,0,7);ctx.fillStyle='#3A3A3C';ctx.fill();
-  ctx.fillStyle=S.color;ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.beginPath();ctx.arc(Lp[0],Lp[1],10,0,7);ctx.fill();ctx.stroke();
-  ctx.font='600 13px -apple-system, BlinkMacSystemFont, Inter, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';const txt='r = '+fmt(c.r/S.doc.calib/10,1)+' cm';const tw=ctx.measureText(txt).width+18;
-  ctx.fillStyle='rgba(28,28,30,.86)';ctx.beginPath();ctx.roundRect?ctx.roundRect(hx-tw/2,hy-40,tw,24,12):ctx.rect(hx-tw/2,hy-40,tw,24);ctx.fill();ctx.fillStyle='#fff';ctx.fillText(txt,hx,hy-27.5);
-  ctx.restore();
+  const {C,P,H:Hp,Gp,n,rs}=compGeo(),x=ctx,ziehen=G&&G.type==='compArc';
+  const on=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+  const unit=(a,b)=>{const l=dist(a,b)||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l]};
+  const poly=(pts,fill,stroke)=>{x.beginPath();pts.forEach((q,i)=>i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]));x.closePath();x.fillStyle=fill;x.fill();if(stroke){x.strokeStyle=stroke;x.lineWidth=1;x.stroke()}};
+  /* Schenkel zwischen zwei Punkten mit den Breiten w1, w2, rund schattiert */
+  const bein=(a,b,w1,w2,hell='#F7F8FA',dunkel='#8B909A')=>{const u=unit(a,b),q=[-u[1],u[0]],gr=x.createLinearGradient(a[0]-q[0]*w1/2,a[1]-q[1]*w1/2,a[0]+q[0]*w1/2,a[1]+q[1]*w1/2);
+    gr.addColorStop(0,dunkel);gr.addColorStop(.38,hell);gr.addColorStop(1,dunkel);
+    poly([[a[0]+q[0]*w1/2,a[1]+q[1]*w1/2],[b[0]+q[0]*w2/2,b[1]+q[1]*w2/2],[b[0]-q[0]*w2/2,b[1]-q[1]*w2/2],[a[0]-q[0]*w1/2,a[1]-q[1]*w1/2]],gr,'rgba(40,45,55,.45)')};
+  const kreis=(p,r,fill,stroke,lw=1)=>{x.beginPath();x.arc(p[0],p[1],r,0,7);if(fill){x.fillStyle=fill;x.fill()}if(stroke){x.strokeStyle=stroke;x.lineWidth=lw;x.stroke()}};
+  x.save();x.lineCap='round';x.lineJoin='round';
+  x.strokeStyle=hexA('#007AFF',.4);x.lineWidth=1.2;x.setLineDash([5,5]);x.beginPath();x.arc(C[0],C[1],Math.max(rs,1),0,7);x.stroke();x.setLineDash([]);
+  if(rs>2){x.strokeStyle=hexA('#007AFF',.5);x.beginPath();x.moveTo(C[0],C[1]);x.lineTo(P[0],P[1]);x.stroke()}
+  x.shadowColor='rgba(15,30,60,.3)';x.shadowBlur=9;x.shadowOffsetY=4;
+  const uC=unit(Hp,C),uP=unit(Hp,P),lC=dist(Hp,C),lP=dist(Hp,P);
+  /* Nadelschenkel mit Stahlnadel */
+  const nEnd=[C[0]-uC[0]*22,C[1]-uC[1]*22];bein(Hp,nEnd,14,8);x.shadowColor='transparent';
+  bein([nEnd[0]-uC[0]*6,nEnd[1]-uC[1]*6],[nEnd[0]+uC[0]*5,nEnd[1]+uC[1]*5],10,10,'#9AA0AA','#4A4E57');
+  poly([[nEnd[0]-uC[1]*2.2,nEnd[1]+uC[0]*2.2],C,[nEnd[0]+uC[1]*2.2,nEnd[1]-uC[0]*2.2]],'#5B606A');
+  /* Bleistiftschenkel: Metall, Klemme, Stift in Stiftfarbe, Holz, Mine */
+  const at=d=>[P[0]-uP[0]*d,P[1]-uP[1]*d];
+  x.shadowColor='rgba(15,30,60,.3)';bein(Hp,at(Math.min(46,lP*.5)),14,10);
+  bein(at(52),at(16),11,11,hexA(S.color,.72),S.color);x.shadowColor='transparent';
+  bein(at(16),at(5),11,3.6,'#F6DDB9','#C69A68');poly([[at(5)[0]-uP[1]*1.8,at(5)[1]+uP[0]*1.8],P,[at(5)[0]+uP[1]*1.8,at(5)[1]-uP[0]*1.8]],S.color);
+  bein(at(48),at(36),16,16,'#C9CDD4','#565B65');
+  /* Stellbogen zwischen den Schenkeln */
+  if(rs>24){const a=on(Hp,C,.4),b=on(Hp,P,.4);x.strokeStyle='#777C86';x.lineWidth=3;x.beginPath();x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1]);x.stroke();
+    const m=on(a,b,.5);kreis(m,6,'#D5D8DE','#565B65',1.4);kreis(a,2.6,'#565B65');kreis(b,2.6,'#565B65')}
+  /* Gelenk und Griff */
+  x.shadowColor='rgba(15,30,60,.3)';bein([Hp[0]+n[0]*8,Hp[1]+n[1]*8],Gp,12,12,'#E9EBEF','#6B707A');kreis(Hp,13,'#4A4F59');x.shadowColor='transparent';kreis(Hp,5,'#E5E7EB','#8B909A');
+  x.strokeStyle='rgba(40,45,55,.35)';x.lineWidth=1;for(let d=18;d<=30;d+=4){const p=[Hp[0]+n[0]*d,Hp[1]+n[1]*d];x.beginPath();x.moveTo(p[0]-n[1]*5,p[1]+n[0]*5);x.lineTo(p[0]+n[1]*5,p[1]-n[0]*5);x.stroke()}
+  /* Anfasser */
+  x.shadowColor='rgba(0,60,140,.35)';x.shadowBlur=10;kreis(Gp,19,ziehen?'#0059C9':'#007AFF');x.shadowColor='transparent';kreis(Gp,19,null,'#fff',2.5);
+  x.strokeStyle='#fff';x.lineWidth=2.4;x.beginPath();x.arc(Gp[0],Gp[1],8,-.3,4.5);x.stroke();
+  {const e=4.5,q=[Gp[0]+8*Math.cos(e),Gp[1]+8*Math.sin(e)];poly([[q[0]+5,q[1]+.6],[q[0]-1.6,q[1]-4.6],[q[0]-2,q[1]+4.2]],'#fff')}
+  kreis(C,11,'rgba(0,122,255,.12)','#007AFF',1.6);kreis(C,2,'#007AFF');
+  kreis(P,13,null,'rgba(255,255,255,.95)',4);kreis(P,13,null,'#007AFF',1.6);
+  /* Maße */
+  x.font='600 13px -apple-system, BlinkMacSystemFont, Inter, sans-serif';x.textAlign='center';x.textBaseline='middle';
+  const txt=ziehen&&Math.abs(G.sweep)>.02?'r = '+fmt(c.r/S.doc.calib/10,1)+' cm · '+Math.round(Math.abs(G.sweep)/DEG)+'°':'r = '+fmt(c.r/S.doc.calib/10,1)+' cm';
+  const tw=x.measureText(txt).width+18,tx=Gp[0]+n[0]*30+n[0]*tw*.42,ty=Gp[1]+n[1]*38;
+  x.fillStyle='rgba(28,28,30,.86)';x.beginPath();x.roundRect?x.roundRect(tx-tw/2,ty-12,tw,24,12):x.rect(tx-tw/2,ty-12,tw,24);x.fill();x.fillStyle='#fff';x.fillText(txt,tx,ty+.5);
+  x.restore();
 }
 
 /* ---------- Hinweis oben ---------- */
@@ -1053,6 +1112,10 @@ function startSingle(e,sp){
   const pr=isPen?(e.pressure||.5):.5;
   if(S.spacePan||e.button===1){G={type:'pan',id,s:sp,o:[S.ox,S.oy]};return}
   if(S.tool==='laser'&&canDraw){G={type:'laser',id,pen:isPen};LZ.hover=null;laserAdd(w,true);return}
+  if(S.tool==='compass'){const hit=compHit(sp),c=S.comp;
+    if(hit==='needle'){G={type:'compCenter',id,pen:isPen};return}
+    if(hit==='lead'){G={type:'compRad',id,pen:isPen};return}
+    if(hit==='grip'&&c.r>.2){const a=Math.atan2(w[1]-c.cy,w[0]-c.cx);G={type:'compArc',id,pen:isPen,a0:c.ang,last:a,sweep:0};return}}
   if(S.geo.on&&!S.geo.lock){
     if(dist(w,knobW())<Math.max(24/S.z,6*S.doc.calib)){G={type:'geoRot',id};geoBadge();return}
     const [lx,ly]=w2g(...w);
@@ -1060,7 +1123,8 @@ function startSingle(e,sp){
     if(!isPen&&inGeo(lx,ly,canDraw?2.5:-1)&&!(toolNeedsTouch&&canDraw)){G={type:'geoMove',id,off:[w[0]-S.geo.x,w[1]-S.geo.y]};return}
   }
   if(S.calibMode&&canDraw){G={type:'calib',id,a:w,b:w};return}
-  if(S.tool==='hand'||!canDraw){G={type:'pan',id,s:sp,o:[S.ox,S.oy]};return}
+  const daneben=isTouch&&!S.sel.length&&(w[0]<0||w[1]<0||w[0]>page().w||w[1]>page().h); // neben dem Blatt wischen blättert
+  if(S.tool==='hand'||!canDraw||daneben){G={type:'pan',id,s:sp,o:[S.ox,S.oy],touch:isTouch,t0:performance.now(),edge:viewEdges()};return}
   const t=S.tool;
   if(t==='pen'||t==='marker'||t==='line'){const m=t==='marker',col=m?S.mcolor:S.color,wd=m?S.mw:S.pw;
     if(S.geo.on){const ed=nearEdge(w);if(ed&&ed.dist<Math.max(16/S.z,1.4)){const t0=snapT(ed,ed.t,w);G={type:'edge',id,pen:isPen,ed,t0,t1:t0,m,col,wd};updEdge();return}}
@@ -1075,11 +1139,9 @@ function startSingle(e,sp){
       if(b&&dist(w,[b.x+b.w,b.y+b.h])<18/S.z){G={type:'selScale',id,pen:isPen,a:[b.x+2,b.y+2],d0:Math.max(1,dist([b.x+2,b.y+2],w)),f:1};return}
       if(b&&w[0]>b.x-pad&&w[0]<b.x+b.w+pad&&w[1]>b.y-pad&&w[1]<b.y+b.h+pad){G={type:'selMove',id,pen:isPen,w0:w,d:[0,0]};return}}
     clearSel();G={type:'lasso',id,pen:isPen,pts:[w]};return}
-  if(t==='compass'){const c=S.comp,C=[c.cx,c.cy],Lp=[c.cx+Math.cos(c.ang)*c.r,c.cy+Math.sin(c.ang)*c.r],ht=Math.max(22/S.z,2);
+  if(t==='compass'){const c=S.comp;
     if(!c.has){const p=snapPoint(w)||w;c.cx=p[0];c.cy=p[1];c.r=0;c.has=true;G={type:'compRad',id,pen:isPen};return}
-    if(dist(w,C)<ht){G={type:'compCenter',id,pen:isPen};return}
-    if(dist(w,Lp)<ht){G={type:'compRad',id,pen:isPen};return}
-    const a=Math.atan2(w[1]-c.cy,w[0]-c.cx);c.ang=a;G={type:'compArc',id,pen:isPen,a0:a,last:a,sweep:0};return}
+    const a=Math.atan2(w[1]-c.cy,w[0]-c.cx),alt=c.ang;c.ang=a;G={type:'compArc',id,pen:isPen,a0:a,last:a,sweep:0,tap:sp,alt};return}
 }
 function snapT(ed,t,w){
   const k=S.doc.calib,sp=snapPoint(w,12);
@@ -1096,7 +1158,7 @@ function updSeg(w){const k=S.doc.calib,a=G.a;let b=snapPoint(w);snapAt=b;
   G.b=b;G.line={t:'l',x1:a[0],y1:a[1],x2:b[0],y2:b[1],c:G.col||S.color,w:G.wd||S.pw,m:G.m};
   const L=dist(a,b),deg=normA(-Math.atan2(b[1]-a[1],b[0]-a[0]))/DEG%180;
   if(L>.2)badge(fmt(L/k/10,2)+' cm · '+fdeg(deg)+'°',0)}
-function startPinch(a,b){const p1=ptrs.get(a).s,p2=ptrs.get(b).s;G={type:'pinch',a,b,d0:dist(p1,p2),m0:[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2],z0:S.z,o0:[S.ox,S.oy],t0:performance.now(),moved:false};snapAt=null;req()}
+function startPinch(a,b){const p1=ptrs.get(a).s,p2=ptrs.get(b).s;G={type:'pinch',a,b,d0:dist(p1,p2),m0:[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2],z0:S.z,o0:[S.ox,S.oy],t0:performance.now(),moved:false,edge:viewEdges(),m1:null,sc:0};snapAt=null;req()}
 function startGeoTwo(a,b){const f1=s2w(...ptrs.get(a).s),f2=s2w(...ptrs.get(b).s);G={type:'geoTwo',a,b,f1,f2,g0:{x:S.geo.x,y:S.geo.y,a:S.geo.a},s0:[ptrs.get(a).s,ptrs.get(b).s],t0:performance.now(),moved:false}}
 function onMove(e){
   const P=ptrs.get(e.pointerId);
@@ -1104,7 +1166,7 @@ function onMove(e){
   e.preventDefault();P.s=evPos(e);if(!G)return;
   if(G.type==='pinch'){if(e.pointerId!==G.a&&e.pointerId!==G.b)return;const p1=ptrs.get(G.a),p2=ptrs.get(G.b);if(!p1||!p2)return;
     const d=dist(p1.s,p2.s),m=[(p1.s[0]+p2.s[0])/2,(p1.s[1]+p2.s[1])/2];if(Math.abs(d-G.d0)>10||dist(m,G.m0)>10)G.moved=true;
-    const z=clamp(G.z0*d/G.d0,.4,80),wx=(G.m0[0]-G.o0[0])/G.z0,wy=(G.m0[1]-G.o0[1])/G.z0;
+    G.m1=m;G.sc=Math.abs(d/G.d0-1);const z=clamp(G.z0*d/G.d0,.4,80),wx=(G.m0[0]-G.o0[0])/G.z0,wy=(G.m0[1]-G.o0[1])/G.z0;
     S.z=z;S.ox=m[0]-wx*z;S.oy=m[1]-wy*z;updZoom();req();return}
   if(G.type==='geoTwo'){if(e.pointerId!==G.a&&e.pointerId!==G.b)return;const q1=ptrs.get(G.a),q2=ptrs.get(G.b);if(!q1||!q2)return;
     if(dist(q1.s,G.s0[0])>8||dist(q2.s,G.s0[1])>8)G.moved=true;
@@ -1146,7 +1208,7 @@ function moveOne(e,w){
   case 'compCenter':{const c=S.comp,p=snapPoint(w)||w;c.cx=p[0];c.cy=p[1];snapAt=snapPoint(w);break}
   case 'compRad':{const c=S.comp,sp=snapPoint(w);let r=dist(sp||w,[c.cx,c.cy]);snapAt=sp;
     if(!sp&&S.set.snap){const st=.5*S.doc.calib;r=Math.round(r/st)*st}c.r=r;c.ang=Math.atan2(w[1]-c.cy,w[0]-c.cx);badge('r = '+fmt(r/S.doc.calib/10,2)+' cm',0);break}
-  case 'compArc':{const c=S.comp,a=Math.atan2(w[1]-c.cy,w[0]-c.cx);G.sweep=clamp(G.sweep+angDiff(a,G.last),-2*Math.PI,2*Math.PI);G.last=a;c.ang=a;break}
+  case 'compArc':{const c=S.comp,a=Math.atan2(w[1]-c.cy,w[0]-c.cx);G.sweep=clamp(G.sweep+angDiff(a,G.last),-2*Math.PI,2*Math.PI);G.last=a;c.ang=G.a0+G.sweep;if(G.tap&&dist(evPos(e),G.tap)>8)G.tap=null;break}
   }
 }
 function onUp(e){
@@ -1154,11 +1216,13 @@ function onUp(e){
   if(G.type==='pinch'||G.type==='geoTwo'){if(e.pointerId===G.a||e.pointerId===G.b){
       if(!G.moved&&performance.now()-G.t0<320){if(G.type==='geoTwo')Object.assign(S.geo,G.g0);if(doUndo(S.undo,S.redo))badge('Rückgängig',900)}
       else if(G.type==='geoTwo')scheduleSave();
+      else if(G.m1&&G.sc<.25){const g2=G;G=null;if(swipeEnd(g2.m1[0]-g2.m0[0],g2.m1[1]-g2.m0[1],performance.now()-g2.t0,g2.edge)==='bleibt'){S.z=g2.z0;[S.ox,S.oy]=g2.o0;updZoom()}}
       G=null;req()}return}
   if(e.pointerId!==G.id)return;
   const g=G;G=null;clearTimeout(g.holdT);const w=s2w(...evPos(e));
   switch(g.type){
   case 'stroke':setItems([...page().items,g.it]);break;
+  case 'pan':if(g.touch&&e.type==='pointerup'){const q=evPos(e);if(swipeEnd(q[0]-g.s[0],q[1]-g.s[1],performance.now()-g.t0,g.edge)==='bleibt')[S.ox,S.oy]=g.o}break;
   case 'edge':if(g.line&&Math.abs(g.t1-g.t0)>.3)setItems([...page().items,g.line]);hideBadge();break;
   case 'seg':if(g.line&&dist(g.a,g.b)>.4)setItems([...page().items,g.line]);hideBadge();break;
   case 'erase':if(page().items!==g.before){const now=page().items;page().items=g.before;setItems(now)}
@@ -1182,7 +1246,9 @@ function onUp(e){
   case 'geoMove':case 'geoRot':scheduleSave();updSub();break;
   case 'compRad':hideBadge();updSub();scheduleSave();break;
   case 'compCenter':scheduleSave();break;
-  case 'compArc':{const c=S.comp;if(Math.abs(g.sweep)>.02&&c.r>.2){const a0=Math.min(g.a0,g.a0+g.sweep),a1=Math.max(g.a0,g.a0+g.sweep);setItems([...page().items,{t:'a',cx:c.cx,cy:c.cy,r:c.r,a0,a1,c:S.color,w:S.pw}])}break}
+  case 'compArc':{const c=S.comp;
+      if(g.tap&&Math.abs(g.sweep)<.05){const q=snapPoint(w)||w;c.ang=g.alt;c.cx=q[0];c.cy=q[1];scheduleSave();break} // kurzes Tippen versetzt die Nadel
+      if(Math.abs(g.sweep)>.02&&c.r>.2){const a0=Math.min(g.a0,g.a0+g.sweep),a1=Math.max(g.a0,g.a0+g.sweep);setItems([...page().items,{t:'a',cx:c.cx,cy:c.cy,r:c.r,a0,a1,c:S.color,w:S.pw}])}break}
   }
   snapAt=null;req();
 }
@@ -1361,10 +1427,9 @@ const colorGrp=()=>`<div class="grp">${swatches(PEN,S.color,'data-col')}</div>`;
 const widthGrp=()=>`<div class="grp">${widths(PW,S.pw,'data-pw',1.6)}</div>`;
 function updSub(){
   const t=S.tool,s=$('#sub');let h='';
-  if(t==='pen'||t==='line'||t==='compass'){h+=colorGrp()+VS+widthGrp()}
-  if(t==='compass'){const c=S.comp;h+=VS+`<span class="lbl">Radius</span><input class="num" id="cR" type="text" inputmode="decimal" value="${fmt(c.has?c.r/S.doc.calib/10:4,1)}" aria-label="Radius in cm"><span class="unit">cm</span>
-    <button class="pill" id="cFull"${c.has&&c.r>.2?'':' disabled'}>Vollkreis</button><button class="pill" id="cNew">Neu ansetzen</button>
-    <span class="hint">${c.has?'Blauer Griff: Einstich · farbiger Griff: Radius · woanders ziehen: Bogen':'Einstich setzen und zum Radius ziehen'}</span>`}
+  if(t==='pen'||t==='line'){h+=colorGrp()+VS+widthGrp()}
+  if(t==='compass'){const c=S.comp;h+=`<span class="lbl">Radius</span><button class="pill step" id="cMinus" aria-label="Radius 5 Millimeter kleiner" data-knopf="kein">−</button><input class="num" id="cR" type="text" inputmode="decimal" value="${fmt(c.has?c.r/S.doc.calib/10:4,1)}" aria-label="Radius in cm"><button class="pill step" id="cPlus" aria-label="Radius 5 Millimeter größer" data-knopf="kein">+</button><span class="unit">cm</span>
+    <button class="pill" id="cFull"${c.has&&c.r>.2?'':' disabled'}>Vollkreis</button><button class="pill" id="cNew">Neu ansetzen</button><span class="hint">${c.has?'Blauen Griff ziehen zeichnet · Tippen versetzt die Nadel':'Tippen setzt die Nadel, Ziehen stellt den Radius ein'}</span>`+VS+colorGrp()+VS+widthGrp()}
   if(t==='line')h+=VS+`<span class="hint">${S.geo.on?'Frei ziehen oder an der Geodreieck-Kante':'Endpunkte rasten an Punkten ein, Richtung in 15°-Schritten'}</span>`;
   if(t==='marker')h+=`<div class="grp">${swatches(MARK,S.mcolor,'data-mcol')}</div>${VS}<div class="grp">${widths(MW,S.mw,'data-mw',8)}</div>`;
   if(t==='eraser')h+=`<div class="seg">${[['obj','Ganz'],['part','Genau']].map(([v,l])=>`<button class="${v===S.emode?'on':''}" data-emode="${v}">${l}</button>`).join('')}</div>${VS}
@@ -1405,6 +1470,8 @@ $('#sub').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
   else if(b.id==='aCancel')S.ang=[];
   else if(b.id==='cFull'){const c=S.comp;if(c.has&&c.r>.2)setItems([...page().items,{t:'a',cx:c.cx,cy:c.cy,r:c.r,a0:0,a1:2*Math.PI,c:S.color,w:S.pw}])}
   else if(b.id==='cNew')S.comp.has=false;
+  else if(b.id==='cMinus'||b.id==='cPlus'){const c=S.comp,k=10*S.doc.calib;if(!c.has){const q=s2w(W/2,H/2);c.cx=q[0];c.cy=q[1];c.ang=-.6;c.has=true;c.r=4*k}
+    else c.r=clamp(Math.round(c.r/k*2+(b.id==='cPlus'?1:-1))/2,.5,40)*k}
   else if(b.id==='tDone'){commitText();return}
   else return;
   updSub();req();scheduleSave()});
@@ -2071,8 +2138,31 @@ function transformItem(it,art,cx,cy){
 function selTransform(art){if(!S.sel.length)return;const b=bboxOf(S.sel),cx=b.x+b.w/2,cy=b.y+b.h/2;
   const map=new Map(S.sel.map(it=>[it,transformItem(it,art,cx,cy)]));setItems(page().items.map(it=>map.get(it)||it));S.sel=[...map.values()];S.selVer++;req()}
 
+/* ---------- Blättern durch Wischen ---------- */
+function viewEdges(){const p=page();return {l:S.ox>=-8,r:S.ox+p.w*S.z<=W+8,t:S.oy>=-8,b:S.oy+p.h*S.z<=H+8}}
+/* true = die Geste war ein Wischen und wurde verarbeitet */
+function swipeEnd(dx,dy,ms,edge){const art=S.set.swipe||'h';if(art==='off'||ms>650)return false;
+  const main=art==='h'?dx:dy,quer=art==='h'?dy:dx;if(Math.abs(main)<70||Math.abs(main)<Math.abs(quer)*1.6)return false;
+  const d=main<0?1:-1; // nach links bzw. oben = nächste Seite
+  if(!(art==='h'?(d>0?edge.r:edge.l):(d>0?edge.b:edge.t)))return false;
+  const ix=bookIdx(),j=ix[ix.indexOf(S.pi)+d];
+  if(j==null){if(d>0){askNewPage();return 'bleibt'}badge('Das ist die erste Seite',1200);return 'bleibt'}
+  goPage(j);badge('Seite '+(ix.indexOf(j)+1)+' von '+ix.length,900);
+  if(cv.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)cv.animate([{transform:art==='h'?`translateX(${d*70}px)`:`translateY(${d*70}px)`,opacity:.35},{transform:'none',opacity:1}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
+  return true}
+
+/* ---------- Neue Seite: gleiche oder andere Vorlage? ---------- */
+function addSamePage(){pushPagesUndo();const p=page(),land=p.w>p.h;S.doc.pages.splice(S.pi+1,0,{...newPage(p.bg?'kariert':p.paper,land?297:210,land?210:297),...(p.cfg&&!p.bg?{cfg:{...p.cfg}}:{}),bk:curBk()});changed();goPage(S.pi+1)}
+function askNewPage(){commitText();closePanels();const p=page();
+  $('#askSame').innerHTML=`Gleiche Vorlage<small>${esc(p.bg?'Kariert':paperName(p.paper)||'Kariert')}</small>`;$('#ask').hidden=false;$('#askSame').focus({preventScroll:true})}
+function wireAsk(){const d=$('#ask'),zu=()=>d.hidden=true;
+  d.onclick=e=>{if(e.target===d)zu()};$('#askNo').onclick=zu;
+  $('#askSame').onclick=()=>{zu();addSamePage();badge('Neue Seite',1200)};
+  $('#askOther').onclick=()=>{zu();closePanels();$('#bTpl').click()};
+  window.addEventListener('keydown',e=>{if(!d.hidden){e.stopImmediatePropagation();if(e.key==='Escape')zu()}},true)}
+
 /* ---------- Einstellungen ---------- */
-function syncSet(){$('#sPencil').checked=S.set.pencilOnly;$('#sSnap').checked=S.set.snap;$('#sLabels').checked=S.set.labels;$('#sHold').checked=S.set.hold;
+function syncSet(){$$('#sSwipe button').forEach(b=>{const on=b.dataset.sw===(S.set.swipe||'h');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});$('#sPencil').checked=S.set.pencilOnly;$('#sSnap').checked=S.set.snap;$('#sLabels').checked=S.set.labels;$('#sHold').checked=S.set.hold;
   $('#sCal').value=Math.round(S.doc.calib*100);$('#sCalV').textContent=Math.round(S.doc.calib*100)+' %';
   $('#mImport').innerHTML=svg('import')+'Importieren<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+ICON.chev+'</svg>';
   $('#mAcct').innerHTML=svg('cloud')+'Konto & Geräte<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+ICON.chev+'</svg>';
@@ -2080,6 +2170,7 @@ function syncSet(){$('#sPencil').checked=S.set.pencilOnly;$('#sSnap').checked=S.
   $('#keys').innerHTML=[...TOOLS.map(([,n,k])=>[k,n]),['G','Geodreieck ein/aus'],['Leertaste','gedrückt halten: Blatt verschieben'],['⌘Z / ⇧⌘Z','Rückgängig / Wiederholen'],
     ['⌘ + / ⌘ − / ⌘0','Zoom / ganze Seite'],['Entf','Auswahl löschen'],['⌘D','Auswahl duplizieren'],['Pfeiltasten','Auswahl um 1 mm schieben'],['Bild ↑ / ↓','Seite wechseln']]
     .map(([k,n])=>`<kbd>${k}</kbd><span>${n}</span>`).join('')+'<kbd>2 Finger</kbd><span>kurz tippen: Rückgängig</span>'}
+$('#sSwipe').onclick=e=>{const b=e.target.closest('[data-sw]');if(!b)return;S.set.swipe=b.dataset.sw;syncSet();scheduleSave()};
 $('#sPencil').onchange=e=>{S.set.pencilOnly=e.target.checked;scheduleSave()};
 $('#sHold').onchange=e=>{S.set.hold=e.target.checked;scheduleSave()};
 $('#sSnap').onchange=e=>{S.set.snap=e.target.checked;scheduleSave()};
@@ -2393,7 +2484,7 @@ function wire(){
   $('#expPng').onclick=()=>{if(!expCanvas)makeExport();expCanvas.toBlob(b=>download(b,'Geoheft-Seite-'+(bookIdx().indexOf(S.pi)+1)+'.png'),'image/png')};
   $('#expPdf').onclick=()=>heftPdf();
   $('#bPrev').onclick=()=>stepPage(-1);$('#bNext').onclick=()=>stepPage(1);
-  $('#bAdd').onclick=()=>{pushPagesUndo();const p=page(),land=p.w>p.h;S.doc.pages.splice(S.pi+1,0,{...newPage(p.bg?'kariert':p.paper,land?297:210,land?210:297),...(p.cfg&&!p.bg?{cfg:{...p.cfg}}:{}),bk:curBk()});changed();goPage(S.pi+1)};
+  $('#bAdd').onclick=askNewPage;wireAsk();
   $('#zLbl').onclick=()=>{if(isTablet()){const breit=Math.abs(S.z-fitZ)<.01&&!S.whole;S.whole=breit;fit(breit)}else Math.abs(S.z-fitZ)<.01?realSize():fit()};
   $('#mImport').onclick=()=>{$('#pSet').hidden=true;$('#file').click()};$('#mAcct').onclick=()=>togglePanel('pAcct',renderAcct);$('#mHelp').onclick=()=>{$('#pSet').hidden=true;$('#bHelp').click()};
 }
@@ -2419,7 +2510,7 @@ function wire(){
   { sel: "#grip", title: "Leiste", text: "<p>Am Griff ziehen verschiebt die Werkzeugleiste, am Rand stellt sie sich hochkant. Der Pfeil blendet sie aus.</p>" },
   { sel: "#bGeo", title: "Geodreieck", text: "<p>Mit einem Finger verschieben, mit zwei Fingern oder am runden Griff drehen. Es rastet bei 15°-Schritten, parallel und senkrecht zu Linien und mit dem Nullpunkt auf Punkten ein. Mit dem Stift an einer Kante entlang ziehen ergibt eine gerade Linie mit Längenanzeige.</p>" },
   { sel: "[data-tool=\"line\"]", title: "Strecke und Punkte", text: "<p>Strecken rasten an Punkten und in 15°-Schritten ein und zeigen Länge und Winkel. Punkte werden automatisch A, B, C … benannt und rasten an Schnittpunkten ein.</p>" },
-  { sel: "[data-tool=\"compass\"]", title: "Zirkel", text: "<p>Einstich setzen und zum Radius ziehen, dann woanders ziehen für einen Bogen. Den Radius kannst du auch in cm eingeben.</p>" },
+  { sel: "[data-tool=\"compass\"]", title: "Zirkel", text: "<p>Tippen setzt die Nadel, Ziehen stellt den Radius ein. Am blauen Griff drehst du und zeichnest den Bogen. Ein kurzes Tippen versetzt die Nadel bei gleichem Radius.</p>" },
   { sel: "[data-tool=\"angle\"]", title: "Winkel markieren", text: "<p>Scheitelpunkt und je einen Punkt auf beiden Schenkeln antippen – Bogen und Gradzahl erscheinen von selbst, rechte Winkel mit Punkt. Statt der Gradzahl geht auch α, β, γ.</p>" },
   { sel: "[data-tool=\"lasso\"]", title: "Auswählen und beschriften", text: "<p>Mit der Auswahl einkreisen und dann verschieben, umfärben, duplizieren oder löschen. Mit „T“ schreibst du Text mit Zeichen wie α, ⊥ und ∥ aufs Blatt.</p>" },
   { sel: "#bImport", title: "Arbeitsblätter", text: "<p>PDF oder Foto importieren. PDFs behalten ihre Originalgröße, das Geodreieck misst darauf echte Zentimeter.</p>" },
