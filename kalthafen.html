@@ -1221,6 +1221,10 @@ const DIFF = {
   mittel: { react: .48, err: .058, turn: 5, head: .2, dmg: .8, view: 1.1 },
   schwer: { react: .27, err: .032, turn: 8, head: .38, dmg: 1, view: 1.25 }
 };
+/* Bots an der Seite von Menschen: mindestens „mittel“, sonst Stufe der Gegner, dazu etwas schneller und genauer.
+   Das gleicht aus, dass Menschen im Team seltener treffen als ein Bot auf ihrem Platz. */
+const MITSPIELER = .85;
+const mitDiff = d => { const b = DIFF[d === 'leicht' ? 'mittel' : d], f = d === 'leicht' ? 1 : MITSPIELER; return { ...b, react: b.react * f, err: b.err * f, turn: b.turn / f, head: b.head / f }; };
 const NAMES = [['Enno', 'Wiebke', 'Fiete', 'Imke', 'Ocke'], ['Tjark', 'Levke', 'Momme', 'Jette', 'Sönke']];
 const TEAM = { def: 'Lotsen', att: 'Brandung' };
 const T_ROUND = 105, T_FUSE = 40, T_PLANT = 3, T_DEFUSE = 8, MAXMONEY = 12000; let T_KAUF = 14;
@@ -1251,8 +1255,9 @@ function startMatch(cfg, saved) {
   clearMatch(); G.cfg = cfg; G.demo = !!cfg.demo; G.score = saved ? saved.score.slice() : [0, 0]; G.round = saved ? saved.round : 0; G.swapped = saved ? saved.swapped : false; G.loss = [0, 0]; G.clock = 0; G.over = false;
   G.side0 = cfg.side === 'zufall' ? pick(['att', 'def']) : cfg.side; if (saved) G.side0 = saved.side0;
   G.log = {}; funkNeu(true);
-  if (cfg.roster) { cfg.roster.forEach((r, k) => { const e = makeEnt(r.s, r.i, !!r.p); e.nid = k; e.name = r.n; e.pid = r.p; e.diff = DIFF[cfg.diff]; e.fern = G.net.host ? !!r.p && r.p !== 'host' : r.p !== lobby.ich; G.ents.push(e); if (r.p && r.p === lobby.ich) player = e; }); if (cli()) { assignSides(); G.ents.forEach((e, i) => resetBody(e, i - 4, e.side === 'att' ? 25 : -25)); G.state = 'freeze'; G.t = 8; G.time = cfg.mode === 'gefecht' ? 300 : T_ROUND; return; } }
-  else for (let s = 0; s < 2; s++) for (let i = 0; i < (cfg.uebung && s === 0 ? 1 : cfg.size); i++) { const e = makeEnt(s, i, !G.demo && s === 0 && i === 0); G.ents.push(e); e.nid = G.ents.length - 1; e.diff = DIFF[s === 1 ? cfg.diff : 'mittel']; if (e.human) player = e; }
+  const allein = !!cfg.roster && new Set(cfg.roster.filter(r => r.p).map(r => r.s)).size === 1; // Menschen nur in einem Team
+  if (cfg.roster) { cfg.roster.forEach((r, k) => { const e = makeEnt(r.s, r.i, !!r.p); e.nid = k; e.name = r.n; e.pid = r.p; e.diff = allein && cfg.roster.some(q => q.p && q.s === r.s) ? mitDiff(cfg.diff) : DIFF[cfg.diff]; e.fern = G.net.host ? !!r.p && r.p !== 'host' : r.p !== lobby.ich; G.ents.push(e); if (r.p && r.p === lobby.ich) player = e; }); if (cli()) { assignSides(); G.ents.forEach((e, i) => resetBody(e, i - 4, e.side === 'att' ? 25 : -25)); G.state = 'freeze'; G.t = 8; G.time = cfg.mode === 'gefecht' ? 300 : T_ROUND; return; } }
+  else for (let s = 0; s < 2; s++) for (let i = 0; i < (cfg.uebung && s === 0 ? 1 : cfg.size); i++) { const e = makeEnt(s, i, !G.demo && s === 0 && i === 0); G.ents.push(e); e.nid = G.ents.length - 1; e.diff = G.demo ? DIFF[s === 1 ? cfg.diff : 'mittel'] : s === 1 ? DIFF[cfg.diff] : mitDiff(cfg.diff); if (e.human) player = e; }
   if (saved && saved.money) G.ents.forEach((e, i) => { e.money = saved.money[i] || 800; const s = saved.stats && saved.stats[i]; if (s) { e.kills = s[0]; e.deaths = s[1]; } });
   if (cfg.mode === 'gefecht') { G.time = cfg.lauf ? 480 : 300; G.since = 99; assignSides(); for (const e of G.ents) spawnFree(e, true); G.state = 'live'; G.t = 0; if (cfg.uebung) { G.time = 0; Stand.start(); } else if (cfg.lauf) ui.banner('Waffenlauf', 'Jeder Abschuss bringt die nächste Waffe. Wer mit allen ' + LAUF.length + ' trifft, gewinnt', 4.5); else ui.banner('Gefecht', 'Erstes Team mit ' + killGoal() + ' Abschüssen gewinnt'); say('start'); if (G.net) { G.net.out(G.net.runde(false)); G.net.alleInv(); } }
   else nextRound();
