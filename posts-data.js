@@ -1821,7 +1821,7 @@ const posts = [
    },
    {
     title: "Grand Tour Gleiberg",
-    excerpt: "Krofdorf-Gleiberg, Launsbach und Wißmar als offene 3D-Welt: zu Fuß, mit dem Rad oder im Auto. Die Burg lässt sich bis auf den Bergfried begehen, dazu kommt eine eigene Wohnung. Gelände, Häuser und Burgmauern stammen aus amtlichen Vermessungsdaten. Mit sieben Aufträgen, Verkehr und Ordnungsamt, Tag und Nacht, Radio und versteckten Handkäsen. Tasten am Computer frei wählbar. Für iPhone, iPad und Computer.",
+    excerpt: "Krofdorf-Gleiberg, Launsbach und Wißmar als offene 3D-Welt: zu Fuß, mit dem Rad oder im Auto. Die Burg lässt sich bis auf den Bergfried begehen, dazu kommen der Wißmarer See, 19 offene Häuser wie Rathaus, Sporthalle und Bücherei und eine eigene Wohnung. Gelände, Häuser und Burgmauern stammen aus amtlichen Vermessungsdaten. Mit sieben Aufträgen, Verkehr und Ordnungsamt, Tag und Nacht, Radio und versteckten Handkäsen. Tasten am Computer frei wählbar. Für iPhone, iPad und Computer.",
     date: "2026-12-28",
     category: "freizeit",
     subcategory: null,
@@ -1829,6 +1829,6 @@ const posts = [
     emoji: "🏰",
     tags: ["spiel", "einzelarbeit"],
     titleEn: "Grand Tour Gleiberg",
-    excerptEn: "The villages of Krofdorf-Gleiberg, Launsbach and Wißmar as an open 3D world: explore them on foot, by bike or by car, climb the castle tower and walk around your own flat. Terrain, houses and castle walls are based on official survey data. With seven missions, traffic and the local wardens, target shooting, day and night, radio and hidden collectibles. For iPhone, iPad and computer."
+    excerptEn: "The villages of Krofdorf-Gleiberg, Launsbach and Wißmar as an open 3D world: explore them on foot, by bike or by car, climb the castle tower, visit the lake at Wißmar, 19 open buildings and your own flat. Terrain, houses and castle walls are based on official survey data. With seven missions, traffic and the local wardens, target shooting, day and night, radio and hidden collectibles. For iPhone, iPad and computer."
    },
 ];
