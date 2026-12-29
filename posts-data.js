@@ -1771,4 +1771,16 @@ const posts = [
     titleEn: "Grand Tour Gleiberg",
     excerptEn: "The villages of Krofdorf-Gleiberg, Launsbach and Wißmar as an open 3D world: explore them on foot, by bike or by car, climb the castle tower, visit the lakes at Wißmar and Launsbach, 19 open buildings and your own flat. Terrain, houses and castle walls are based on official survey data. With seven missions, traffic and the local wardens, target shooting, day and night, radio and hidden collectibles. For iPhone, iPad and computer."
    },
+   {
+    title: "Noppenbach",
+    excerpt: "3D-Abenteuer in einer Hafenstadt, in der alles aus Bausteinen besteht: Kisten und Rostlinge zerlegen, Brücke, Zahnradwerk und Kanonen zusammenbauen und zwischen drei Figuren mit eigenen Fähigkeiten wechseln, um den Leuchtturm vom Krabbenkran zu befreien. Mit zehn versteckten Bauplänen und fünf Goldsteinen. Allein oder mit bis zu vier Geräten per QR-Code, auf iPhone, iPad und Computer.",
+    date: "2026-12-29",
+    category: "freizeit",
+    subcategory: null,
+    url: "noppenbach.html",
+    emoji: "🧱",
+    tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete"],
+    titleEn: "Noppenbach",
+    excerptEn: "3D adventure in a harbour town made entirely of toy bricks: smash crates and rust bots, assemble a bridge, a gear machine and cannons, and switch between three characters with their own abilities to free the lighthouse from the crab crane. With ten hidden blueprints and five golden bricks. Play alone or on up to four devices via QR code, on iPhone, iPad and computer."
+   },
 ];

@@ -125,9 +125,17 @@ Damit Spiele und Tools nicht aus einzelnen flachen Teilen bestehen, gibt es drei
 
 Regeln und Bots stehen je Spiel in `regGame({ … })` (Zustand als reines JSON), die 3D-Ansicht getrennt davon in `VIEWS3D.<id>` (`build`, `sync` = letzten Zug animieren, `marks` = mögliche Züge, `tap`, `hint`, `win`). `Stage` ist die gemeinsame 3D-Bühne (Licht, Holz/Filz, Kamera, Animationen, Würfel) und regelt die Auflösung selbst, deshalb ohne `flott.js`/`szene.js`. Ohne WebGL oder über Menü › Ansicht läuft alles in 2D (`render`). Neue Spiele: `regGame`, `VIEWS3D`, `MENU_GROUPS` und Vorschaubild `assets/spielesalon/<id>.webp` (640 × 480) ergänzen; Spielregeln zum Auswählen über `opts`, Punkteblock über `sheet` (Beispiel Wizard). Kartenspiele laufen über `cardTable` (Kartenbilder werden gezeichnet, keine Bilddateien). Die früheren Einzelseiten `wizard-kartenspiel.html`, `wizard-scoreboard.html` und `minispiele.html` sind entfernt und leiten nur noch hierher weiter (alte Links und QR-Codes).
 
+### Noppenbach (`noppenbach.html`)
+
+Bausteinabenteuer und Grundlage für weitere Ausbaustufen (Marcs Wunsch). Eigene Marke und eigene Figuren: **keine Namen, Logos oder Minifiguren von Lego** verwenden. Aufbau steht als Kommentar am Anfang des Skripts (Abschnitte 1–15).
+- **Steine**: überall dieselbe Angabe `[x, y, z, breite, tiefe, höhe, farbe, art, drehung]` (1 Noppe = 1, Stein = 1,2, Platte = 0,4). Feste Welt über `Welt.b(…)` plus `Welt.fest(…)` für Zusammenstöße, Boden über `Welt.rect/kreis` und `BODEN`, Häuser über `haus({…})`. Verdeckte Noppen fallen automatisch weg.
+- **Ablauf**: Alles Bleibende ist ein Ereignis `Spiel.tun('id')`; es wird gespeichert, im Raum geteilt und beim Laden sofort nachgeholt. Neue Aufgaben: Eintrag in `ZIELE`, Wirkung in `E` in `tun`, Id in der Prüfung in `Netz.nachricht`, Rücksetzen in `leeren()`.
+- **Neue Inhalte**: Zerlegbares in `FORM` + `Dinge.neu`, Bauhaufen mit `new Bau({ id, l, haufen, box })`, Figuren in `HELDEN`/`LEUTE`/`KOPF`. Reihenfolge von `Dinge` nicht ändern, nur anhängen (Speicherstände).
+- **Bild**: eigene Nachbearbeitung und eigene Grafikstufen (`STUFEN`), deshalb ohne `flott.js`/`szene.js`. Prüfen über `window.NOPPEN`.
+
 ## Tempo (`flott.js`, `sw.js`)
 
-- **3D-Seiten (Three.js)** laden direkt nach `three.min.js` `<script src="flott.js"></script>`: misst die Bildrate und senkt bei Ruckeln stufenweise Effekte und Auflösung (nie unter 1 Bildpunkt je CSS-Pixel). Bei Three.js als Modul `BuildspaceFlott.anpassen(renderer)` aufrufen. Prüfen: `BuildspaceFlott.stand()`. Nicht in Spielen, die ihre Auflösung selbst fein regeln (`nachtwache.html`, `sprudelsturm.html`, `spielesalon.html`).
+- **3D-Seiten (Three.js)** laden direkt nach `three.min.js` `<script src="flott.js"></script>`: misst die Bildrate und senkt bei Ruckeln stufenweise Effekte und Auflösung (nie unter 1 Bildpunkt je CSS-Pixel). Bei Three.js als Modul `BuildspaceFlott.anpassen(renderer)` aufrufen. Prüfen: `BuildspaceFlott.stand()`. Nicht in Spielen, die ihre Auflösung selbst fein regeln (`nachtwache.html`, `sprudelsturm.html`, `spielesalon.html`, `noppenbach.html`).
 - **Bibliotheken nie in den `<head>`**, sondern direkt vor das Hauptskript, damit die Oberfläche sofort erscheint. Was nur auf Knopfdruck gebraucht wird (jsPDF, JSZip, html2canvas), mit `async`.
 - **`sw.js`** fragt pro Datei nur nach Änderungen (ETag) und liefert Unverändertes aus dem Cache. Bei Änderungen an `sw.js` selbst oder an der `SHELL`-Liste die Versionsnummer in `CACHE` erhöhen; für normale Änderungen ist das nicht nötig.
 
