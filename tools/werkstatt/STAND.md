@@ -9,7 +9,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] prozent-werkstatt
 - [x] dezimal-werkstatt
 - [x] stellenwert-werkstatt
-- [ ] zahlenstrahl-werkstatt
+- [x] zahlenstrahl-werkstatt
 - [ ] geometrie-werkstatt
 - [ ] dreieck-werkstatt
 - [ ] winkelwerkstatt
@@ -36,4 +36,11 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [ ] akte-wahrheit-1938, mission-erde, lichtlabor, tueren-challenge, vokabel-arena, adventsquiz, sternenglocke-escape, wichtelweg
 - [ ] sol-zusammenleben-schule, ue-zusammenleben-schule-5, kerncurriculum-gesellschaftslehre
 - [ ] sitzplan-studio, klassen-cockpit, mindmap-werkstatt, los-werk, lernwerk, mitmach-werk, klassenbuch-werk, druck-werk, stundenblick, placemat, spielerunde, rubbelwerk, blattwerk, html-werkstatt, praesentations-bewertung, foerderplan-bausteine, vertretungsmappe, raetsel-des-tages, kurse-projekte, ki-guide-lehrkraefte
-- [ ] millionenquiz, wizard-kartenspiel, blockwerk, spielesalon, turnier-arena, kritzelei
+- [ ] millionenquiz, blockwerk, spielesalon, turnier-arena, kritzelei
+
+## Inhalte ergänzen (Marc zugesagt am 29.12.2026)
+- [x] Kurz-Check mit 4 Smileys: bruch, prozent, dezimal, stellenwert, zahlenstrahl
+- [ ] Kurz-Check: flaechenwerkstatt
+- [ ] Typische Fehler (falsch gedacht / so stimmt es) wie in der Zahlenstrahl-Werkstatt: flaechenwerkstatt, bruch, prozent, dezimal, stellenwert
+- [ ] Bruch: das Ganze bestimmen, Brüche in Termen (A/B)
+- [ ] Prozent: Sachaufgaben, Jahreszinsen (A/B), Monats- und Tageszinsen (A)
