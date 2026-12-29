@@ -158,7 +158,7 @@ html[data-look="dunkel"]:not(#_m){--paper:#131a2b;--grid:rgba(180,200,255,.06);-
     <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
       <rect x="4" y="4" width="56" height="56" rx="12" fill="var(--ink)"/>
       <polygon points="14,48 14,18 42,48" fill="#f3c64d" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>
-      <polyline points="14,41 21,41 21,48" fill="none" stroke="#1c2a45" stroke-width="2"/>
+      <path d="M14,38 A10,10 0 0 1 24,48" fill="none" stroke="#1c2a45" stroke-width="2"/><circle cx="18" cy="44" r="1.6" fill="#1c2a45"/>
     </svg>
     <div>
       <h1>Pythagoras-Werkstatt</h1>
@@ -185,8 +185,8 @@ html[data-look="dunkel"]:not(#_m){--paper:#131a2b;--grid:rgba(180,200,255,.06);-
         <div>
           <h2>Flächen vergleichen</h2>
           <p class="muted" style="margin-top:6px">Zieh an den Reglern: Die beiden Katheten <b style="color:var(--a)">a</b> und <b style="color:var(--b)">b</b> bilden den rechten Winkel. Über jeder Seite steht ein Quadrat.</p>
-          <div class="sl"><label for="sa">Kathete a</label><input type="range" id="sa" min="1" max="12" step="1" value="3"><output id="sao">3</output></div>
-          <div class="sl"><label for="sb">Kathete b</label><input type="range" id="sb" min="1" max="12" step="1" value="4"><output id="sbo">4</output></div>
+          <div class="sl"><label for="sa">Kathete a</label><input type="range" id="sa" min="1" max="12" step="1" value="6"><output id="sao">6</output></div>
+          <div class="sl"><label for="sb">Kathete b</label><input type="range" id="sb" min="1" max="12" step="1" value="8"><output id="sbo">8</output></div>
           <div class="row" style="margin-top:6px" id="tripleRow"></div>
           <div class="eq" id="sqEq"></div>
           <div class="note" id="sqNote"></div>
@@ -295,6 +295,8 @@ function showTab(name){
 $$(".tab").forEach(function(b){b.addEventListener("click",function(){showTab(b.dataset.tab)})});
 
 /* ---------- Dreieck-Zeichnung (für Rechner und Training) ---------- */
+/* rechter Winkel: immer Viertelkreis mit Punkt (Schenkel nach oben und nach rechts) */
+function rwinkel(x,y,r){return '<path class="rt" d="M'+x+","+(y-r)+" A"+r+","+r+" 0 0 1 "+(x+r)+","+y+'"/><circle cx="'+(x+r*.42)+'" cy="'+(y-r*.42)+'" r="'+Math.max(1.6,Math.min(3,r*.13)).toFixed(1)+'" style="fill:var(--ink)"/>'}
 function triSvg(a,b,c,unk){
   var W=340,H=250,pad=40;
   var S=Math.min((W-2*pad)/a,(H-2*pad)/b);
@@ -305,7 +307,7 @@ function triSvg(a,b,c,unk){
   var mx=(A[0]+B[0])/2,my=(A[1]+B[1])/2;
   var nx=b,ny=a,nl=Math.hypot(nx,ny);nx/=nl;ny/=nl;
   var s='<polygon class="tri-p" points="'+C+" "+B+" "+A+'"/>';
-  s+='<polyline class="rt" points="'+C[0]+","+(C[1]-rs)+" "+(C[0]+rs)+","+(C[1]-rs)+" "+(C[0]+rs)+","+C[1]+'"/>';
+  s+=rwinkel(C[0],C[1],rs*1.35);
   s+='<text class="lab a'+(unk==="a"?" q":"")+'" x="'+((C[0]+B[0])/2)+'" y="'+(C[1]+28)+'" text-anchor="middle">'+lab("a",a)+'</text>';
   s+='<text class="lab b'+(unk==="b"?" q":"")+'" x="'+(C[0]-12)+'" y="'+((C[1]+A[1])/2)+'" text-anchor="end">'+lab("b",b)+'</text>';
   s+='<text class="lab c'+(unk==="c"?" q":"")+'" x="'+(mx+nx*20)+'" y="'+(my-ny*20)+'" text-anchor="start">'+lab("c",c)+'</text>';
@@ -323,6 +325,7 @@ function koerperSvg(q){
   else{T=K.pyramide(d.a,d.h);cam=K.passe([T],box,{yaw:.62,pitch:.32});D=[[d.a/2,d.a/2,0],[d.a/2,0,0],[d.a/2,d.a/2,d.h]];M=[d.a/2,d.a/2,0]}
   s=K.zeichne([T],cam,o)+'<polygon points="'+D.map(function(p){return cam.p(p).map(function(v){return v.toFixed(1)}).join(",")}).join(" ")+'" fill="#FFD75E" fill-opacity=".62"/>';
   s+=seg(D[0],D[1],"#1E7F55")+seg(q.t==="quader"?D[1]:D[0],D[2],"#1E7F55")+seg(q.t==="quader"?D[0]:D[1],D[2],"#C0392B");
+  s+=q.t==="quader"?K.rechterWinkel(cam,D[1],D[0],D[2]):K.rechterWinkel(cam,D[0],D[1],D[2]);
   var mo=function(m){return {mitte:m,fs:fs,textfarbe:"var(--ink)"}};
   if(q.t==="quader")s+=K.mass(cam,[0,0,0],[d.l,0,0],d.l+" cm",mo(M))+K.mass(cam,[d.l,0,0],[d.l,d.b,0],d.b+" cm",mo(M))+K.mass(cam,[0,0,0],[0,0,d.h],d.h+" cm",mo(M))+mitteText(D[0],D[2],"e = ?",-6,-12)+mitteText(D[0],D[1],"f",4,11);
   else if(q.t==="kegel")s+=mitteText(D[0],D[1],"r = "+d.r+" cm",0,13)+mitteText(D[0],D[2],"h = "+d.h+" cm",-8,0,"end")+mitteText(D[1],D[2],"s = ?",12,-6,"start");
@@ -338,7 +341,7 @@ function drawSquares(){
   var sqa=[[0,0],[a,0],[a,-a],[0,-a]];
   var sqb=[[0,0],[0,b],[-b,b],[-b,0]];
   var sqc=[[a,0],[0,b],[b,b+a],[a+b,a]];
-  var minx=-b,maxx=a+b,miny=-a,maxy=a+b;
+  var MX=+$("#sa").max,minx=-MX,maxx=2*MX,miny=-MX,maxy=2*MX; /* fester Maßstab: ein Regler ändert nur seine eigene Seite */
   var pad=24,Wp=600-2*pad,Hp=520-2*pad;
   var S=Math.min(Wp/(maxx-minx),Hp/(maxy-miny));
   var ox=pad+(Wp-S*(maxx-minx))/2, oy=pad+(Hp-S*(maxy-miny))/2;
@@ -351,7 +354,7 @@ function drawSquares(){
   for(i=1;i<b;i++){s+='<line class="cell" x1="'+X(-i)+'" y1="'+Y(0)+'" x2="'+X(-i)+'" y2="'+Y(b)+'"/><line class="cell" x1="'+X(0)+'" y1="'+Y(i)+'" x2="'+X(-b)+'" y2="'+Y(i)+'"/>'}
   s+='<polygon class="tri-p" points="'+P([[0,0],[a,0],[0,b]])+'"/>';
   var r=Math.min(a,b)*0.28;
-  s+='<polyline class="rt" points="'+X(0)+","+Y(r)+" "+X(r)+","+Y(r)+" "+X(r)+","+Y(0)+'"/>';
+  s+=rwinkel(X(0),Y(0),r*S*1.25);
   s+='<text class="lab a" x="'+X(a/2)+'" y="'+(Y(-a/2)+7)+'" text-anchor="middle">a² = '+fmt(a*a)+'</text>';
   s+='<text class="lab b" x="'+X(-b/2)+'" y="'+(Y(b/2)+7)+'" text-anchor="middle">b² = '+fmt(b*b)+'</text>';
   var cx=(sqc[0][0]+sqc[2][0])/2,cy=(sqc[0][1]+sqc[2][1])/2;
