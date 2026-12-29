@@ -2109,6 +2109,32 @@ const PROGRAMS = [
     download: { href: "downloads/cockpit-mac.zip", name: "Cockpit-Mac.zip", size: "2,9 MB", type: "ZIP" },
     manual: { href: "downloads/cockpit-anleitung.pdf", name: "Cockpit-Anleitung.pdf", size: "4,0 MB", type: "PDF" },
     share: "programme/cockpit.html"
+  },
+  {
+    id: "padwerk",
+    title: "Padwerk",
+    version: "1.0",
+    platform: "macOS 14 oder neuer · MacBook-Trackpad oder Magic Trackpad",
+    platformEn: "macOS 14 or later · MacBook trackpad or Magic Trackpad",
+    icon: "assets/programme/padwerk-icon.png",
+    shot: "assets/programme/padwerk-vorschau.jpg",
+    text: "Macht dein Trackpad zum Bedienfeld. Halte die rechte ⌘-Taste, und die Ränder werden zu Reglern für Lautstärke, Helligkeit, Zoom oder Tabs. Oben liegen bis zu acht Tasten, in der Mitte zeichnest du Formen oder nutzt ein Tastenfeld. Lässt du los, ist das Trackpad wieder normal. Alles lässt sich frei belegen, auch für jede App anders: Apps, Dateien und Webseiten öffnen, Tastenkürzel, Kurzbefehle, fertige Texte, Fenster anordnen. Mit Vorlagen für Unterricht am Beamer, Korrigieren, PowerPoint, Safari und mehr.",
+    textEn: "Turns your trackpad into a control pad. Hold the right ⌘ key and the edges become sliders for volume, brightness, zoom or tabs. Up to eight buttons sit along the top, and in the middle you draw shapes or use a button grid. Let go and the trackpad is back to normal. Everything can be customised, even per app: open apps, files and websites, keyboard shortcuts, Shortcuts, text snippets, window layouts. Includes templates for teaching with a projector, marking, PowerPoint, Safari and more. The app itself is in German.",
+    steps: [
+      "ZIP herunterladen und mit Doppelklick entpacken.",
+      "<b>Padwerk</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
+      "Padwerk führt dich zur Freigabe <b>Bedienungshilfen</b>. Einschalten, rechte ⌘-Taste halten, am Rand streichen."
+    ],
+    stepsEn: [
+      "Download the ZIP and double-click to unpack it.",
+      "Drag <b>Padwerk</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
+      "Padwerk takes you to the <b>Accessibility</b> permission. Turn it on, hold the right ⌘ key and slide along an edge."
+    ],
+    note: "Padwerk speichert keine Berührungen und geht nicht ins Internet. Deine Belegungen liegen nur auf deinem Mac.",
+    noteEn: "Padwerk records no touches and never goes online. Your layouts stay on your Mac.",
+    download: { href: "downloads/padwerk-mac.zip", name: "Padwerk-Mac.zip", size: "0,9 MB", type: "ZIP" },
+    manual: { href: "downloads/padwerk-anleitung.pdf", name: "Padwerk-Anleitung.pdf", size: "0,4 MB", type: "PDF" },
+    share: "programme/padwerk.html"
   }
 ];
 

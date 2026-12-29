@@ -127,7 +127,7 @@ function vBelegung() {
   return `<div class="werk">
   <aside class="liste" aria-label="Belegungen"><h3>Belegungen</h3>${C.layouts.filter((x) => !x.app).map(eintrag).join("")}
     ${mit.length ? `<div class="gr">Nur in dieser App</div>${mit.map(eintrag).join("")}` : ""}
-    <button class="bel" id="appNeu"><span class="kachel">${ic("plus")}</span><span>App hinzufügen</span></button></aside>
+    <button class="bel" id="appNeu"><span class="kachel">${ic("plus")}</span><span>App wählen</span></button></aside>
   <section class="buehne" aria-label="Trackpad">
     <div class="kopfz"><h1>${esc(l.name)}</h1><button class="knopf klein" id="teilen">${ic("upload")}Sichern als Datei</button>${l.app ? `<button class="knopf klein halten" data-halten="belWeg">${ic("trash-2")}<span>Halten zum Löschen</span></button>` : ""}</div>
     <div class="pad">${padBild(l)}</div>

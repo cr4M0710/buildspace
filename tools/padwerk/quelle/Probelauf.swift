@@ -43,6 +43,7 @@ final class Probelauf {
         }, userInfo: ich)
         if let h = horcher { CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, h, 0), .commonModes) }
 
+        if Ton.wert != nil { Ton.wert = 0.3; warte(0.1) }
         let vorher = Ton.wert
         strich(0.9)
         pruefe(app.gesten.sitzung == nil && Ton.wert == vorher, "ohne Taste bleibt das Trackpad normal")
@@ -55,7 +56,7 @@ final class Probelauf {
         maus(CGPoint(x: 600, y: 500))
         pruefe(abs(ort.x - 340) < 3, "Zeiger steht beim Bedienen still: \(ort)")
         strich(0.8)
-        if let v = vorher { pruefe(abs((Ton.wert ?? v) - v) > 0.05 || v > 0.95, "Lautstärke geändert: \(v) → \(Ton.wert ?? -1)") }
+        if let v = vorher { pruefe(abs((Ton.wert ?? v) - v) > 0.05, "Lautstärke geändert: \(v) → \(Ton.wert ?? -1)") }
 
         gesehen = []
         var haken: [(Double, Double)] = []
