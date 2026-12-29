@@ -277,6 +277,14 @@
     return '<text x="' + n1(x) + '" y="' + n1(y) + '" text-anchor="' + (o.anker || 'middle') + '" dominant-baseline="central" style="font-size:' + (o.fs || 15) + 'px;font-weight:' + (o.fett || 700) + ';fill:' + (o.farbe || 'var(--ink,#1B2F4A)') +
       ';user-select:none;-webkit-user-select:none;stroke:' + (o.hof || 'var(--card,#fff)') + ';stroke-width:' + n1((o.fs || 15)*.28) + 'px;paint-order:stroke;stroke-linejoin:round"' + (o.klasse ? ' class="' + o.klasse + '"' : '') + '>' + t + '</text>';
   }
+  /* rechter Winkel im Raum: Viertelkreis mit Punkt, perspektivisch richtig in der Ebene S–A–B */
+  function rechterWinkel(cam, S, A, B, o){
+    o = o || {}; var u = sub(A, S), v = sub(B, S), lu = Math.hypot(u[0],u[1],u[2]), lv = Math.hypot(v[0],v[1],v[2]), r = Math.min((o.r || 20)/cam.U, lu*0.4, lv*0.4), k = 0.5523;
+    u = norm(u); v = norm(v);
+    function P(a, b){ return pt(cam.p([S[0]+(u[0]*a+v[0]*b)*r, S[1]+(u[1]*a+v[1]*b)*r, S[2]+(u[2]*a+v[2]*b)*r])); }
+    var m = P(0.42, 0.42).split(','), f = o.farbe || '#0F2340';
+    return '<path d="M' + P(1,0) + ' C' + P(1,k) + ' ' + P(k,1) + ' ' + P(0,1) + '" fill="none" stroke="' + f + '" stroke-width="1.8"/><circle cx="' + m[0] + '" cy="' + m[1] + '" r="2.1" fill="' + f + '"/>';
+  }
   /* Maßlinie neben einer Kante A–B, vom Punkt „mitte“ weggerückt */
   function mass(cam, A, B, t, o){
     o = o || {}; var a = cam.p(A), b = cam.p(B), m = o.mitte ? cam.p(o.mitte) : [cam.x, cam.y], dx = b[0]-a[0], dy = b[1]-a[1], L = Math.hypot(dx, dy);
@@ -289,6 +297,6 @@
     return s + text((a[0]+b[0])/2 + nx*r, (a[1]+b[1])/2 + ny*r, t, { fs: fs, anker: ax, farbe: o.textfarbe, hof: o.hof });
   }
 
-  window.BuildspaceKoerper = { kamera: kamera, passe: passe, zeichne: zeichne, schatten: schatten, eben: eben, rund: rund, kugelFuell: kugelFuell, bogen: bogen, mass: mass, text: text, wuerfelbau: wuerfelbau, huelle: huelle,
+  window.BuildspaceKoerper = { kamera: kamera, passe: passe, zeichne: zeichne, schatten: schatten, eben: eben, rund: rund, kugelFuell: kugelFuell, bogen: bogen, mass: mass, text: text, wuerfelbau: wuerfelbau, huelle: huelle, rechterWinkel: rechterWinkel,
     quader: quader, prisma: prisma, pyramide: pyramide, zylinder: zylinder, kegel: kegel, kugel: kugel, halbkugel: halbkugel, ecken: ecken, mische: mische, ton: ton, version: 1 };
 })();
