@@ -132,8 +132,8 @@ PATCHES = {
  },
  'millionenquiz.html': {},   # blendet das Klassenspiel ohne PeerJS selbst aus
  'spielesalon.html': {
-   'css': '.card:has(#inCode)>.lbl:not(:first-child),.card:has(#inCode) .joinrow,.card:has(#inCode) .hint,#joinNote,#mFriends{display:none!important}',
-   'replace': [('<p class="sub">Klassische Gesellschaftsspiele – allein gegen Bots oder mit Freunden per Code und QR-Code.</p>', '<p class="sub">Klassische Gesellschaftsspiele – gegen Bots in drei Stufen.</p>')],
+   'css': '.card:has(#inCode),#joinNote,#mFriends{display:none!important}',
+   'replace': [('allein gegen Bots, zu zweit an einem Gerät oder mit Freunden per Code.</p>', 'gegen Bots in drei Stufen oder zu zweit an einem Gerät.</p>')],
    'js': tour_filter(['#inCode', '#btnJoin']) + note('#gGrid', HINT),
  },
  'turnier-arena.html': {
@@ -178,6 +178,11 @@ if __name__ == '__main__':
                 (im, '<script>\n' + read('tools/lib/three-0.160.0.min.js') + '\n</script>'),
                 ("import * as THREE from 'three';", 'const THREE = window.THREE;'),
             ]
+        if name == 'spielesalon.html':   # Vorschaubilder der Spiele einbetten
+            import json
+            d = os.path.join(REPO, 'assets/spielesalon')
+            b = {f[:-5]: 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(d, f), 'rb').read()).decode() for f in sorted(os.listdir(d)) if f.endswith('.webp')}
+            p = dict(p); p['replace'] = p['replace'] + [('<main id="sMenu"', '<script>window.SALON_BILDER=' + json.dumps(b) + ';</script>\n<main id="sMenu"')]
         if name == 'lernwerk.html':
             p = dict(p); p['replace'] = p['replace'] + [('<div id="app"></div>', '<div id="app"></div>\n<script>\n' + read('tools/lib/qrcodejs-1.0.0.min.js') + '\n</script>')]
         if name == 'geoheft.html':
