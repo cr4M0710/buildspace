@@ -987,18 +987,6 @@ const posts = [
     excerptEn: "Discover and practise the Pythagorean theorem: compare squares on the sides with sliders, watch the rearrangement proof as an animation, calculate any side with step-by-step working, and train on three levels (basic, advanced, expert) from the hypotenuse to space diagonals."
    },
    {
-    title: "Körper-Werkstatt",
-    excerpt: "Würfel, Quader, Prisma, Zylinder, Pyramide, Kegel und Kugel erkunden: Körper per Fingerwisch drehen, Netze ansehen, Volumen und Oberfläche mit Rechenweg bestimmen, mit dem Faktor k vergrößern (Länge ×k, Fläche ×k², Volumen ×k³) und auf drei Niveaus trainieren.",
-    date: "2026-10-21",
-    category: "schule",
-    subcategory: "mathematik",
-    url: "koerper-werkstatt.html",
-    emoji: "🧊",
-    tags: ["tool", "spiel", "geometrie", "einzelarbeit", "partnerarbeit", "jg8", "jg9", "jg10"],
-    titleEn: "Solids Workshop",
-    excerptEn: "Explore cube, cuboid, prism, cylinder, pyramid, cone and sphere: rotate solids with a swipe, view their nets, calculate volume and surface area with step-by-step working, scale them by a factor k (length ×k, area ×k², volume ×k³) and train on three levels."
-   },
-   {
     title: "Statistik-Detektiv",
     excerpt: "Diagramme kritisch lesen und Kennwerte entdecken: Im Diagramm-Check entlarvst du sechs Fälle mit Schlagzeile (abgeschnittene Achse, gewählter Zeitraum, Flächen-Trick, krumme Skala, zwei y-Achsen oder fair) und siehst die faire Version. Im Kennwerte-Labor setzt du Punkte und siehst Mittelwert, Median, Quartile und Boxplot live, dazu Aufträge und ein Training auf drei Niveaus.",
     date: "2026-10-21",
@@ -1337,16 +1325,16 @@ const posts = [
     excerptEn: "Understand angles with a digital angle disc: set angles and classify them, practise recognising, estimating, measuring and setting angles with animated explanations (picture and calculation), solo speed round, 1-vs-1 and class quiz. Plus a worksheet generator with solutions and a printable angle disc template (PDF)."
    },
    {
-    title: "Flächenwerkstatt",
-    excerpt: "Flächeninhalt, Umfang und Volumen anschaulich: Figuren mit Reglern verändern, Kästchen zählen und ausmalen, Umfang ablaufen, animierte Herleitungen (Kreis in Tortenstücke zum Rechteck, Dreieck zum Rechteck ergänzt, Parallelogramm, Trapez, Kreisumfang abrollen), Körper im Schrägbild mit Füll- und Umschütt-Animation. Übungen mit Erklärung (Bild und Rechnung), Solo, 1 gegen 1 und Klassenquiz sowie Arbeitsblatt-Generator mit Lösungen (PDF).",
+    title: "Flächen- und Körper-Werkstatt",
+    excerpt: "Flächeninhalt, Umfang, Netze, Oberfläche und Volumen in einem Tool. Oben schaltest du um: nur Flächen, nur Körper oder beides. Figuren mit Reglern verändern, Kästchen zählen, animierte Herleitungen, Körper per Fingerwisch drehen und befüllen, Netze im 1-cm-Raster, Vergrößern mit dem Faktor k. Dazu Übungen mit Erklärung, Training auf drei Niveaus, 1 gegen 1, Klassenquiz und Arbeitsblätter mit Lösungen (PDF).",
     date: "2026-11-18",
     category: "schule",
     subcategory: "mathematik",
     url: "flaechenwerkstatt.html",
     emoji: "📏",
     tags: ["tool", "spiel", "geometrie", "einzelarbeit", "partnerarbeit", "klassenquiz", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
-    titleEn: "Area Workshop",
-    excerptEn: "Area, perimeter and volume made visible: change shapes with sliders, count and colour squares, walk the perimeter, animated derivations (circle cut into slices forming a rectangle, triangle completed to a rectangle, parallelogram, trapezium, rolling out the circumference), solids in oblique view with filling and pouring animations. Practice with explanations (picture and calculation), solo, 1-vs-1 and class quiz, plus a worksheet generator with solutions (PDF)."
+    titleEn: "Area and Solids Workshop",
+    excerptEn: "Area, perimeter, nets, surface area and volume in one tool. Switch at the top between shapes only, solids only or both. Change shapes with sliders, count squares, watch animated derivations, rotate and fill solids, see nets on a 1 cm grid and scale by a factor k. Plus practice with explanations, training on three levels, 1-vs-1, class quiz and worksheets with solutions (PDF)."
    },
    {
     title: "Geoheft",
