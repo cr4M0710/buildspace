@@ -83,6 +83,11 @@ for (const pg of todo) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 750 }, deviceScaleFactor: 1, locale: "de-DE", colorScheme: "light" });
   const tourKey = "bs-tour:" + (pg.file.split("/").pop() === "index.html" && pg.pagePath.endsWith("/") ? "index" : pg.file.split("/").pop());
   await ctx.addInitScript((key) => {
+    /* Foto-Modus: Seiten dürfen darauf reagieren (window.BS_FOTO). Vor dem Bild wird die Animation angehalten,
+       sonst kommt der Screenshot bei 3D-Spielen ohne Grafikkarte nie zum Zug. */
+    window.BS_FOTO = true;
+    const raf = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (f) => window.__fotoHalt ? 0 : raf((t) => { if (!window.__fotoHalt) f(t); });
     try {
       localStorage.setItem("buildspace_access_v1", "full");   // kein Anmelde-Fenster auf dem Bild
       localStorage.setItem(key, "1");                          // Einführungs-Tour nicht starten
@@ -97,9 +102,10 @@ for (const pg of todo) {
     await page.addStyleTag({ content: "*{caret-color:transparent!important} ::-webkit-scrollbar{display:none}" +
       "#protect-back-link,#protect-poster-btn,#protect-share-btn,.protect-feedback-widget,#protect-ui-handle,.protect-highscore-btn," +
       ".protect-update-banner,.protect-install-banner,#protect-legal,[data-tour-btn]{display:none!important}" }).catch(() => {});
-    await page.waitForTimeout(150);
+    await page.evaluate(() => { window.__fotoHalt = true; });
+    await page.waitForTimeout(1200);
     const file = slug(pg.pagePath) + ".jpg";
-    await page.screenshot({ path: path.join(outDir, file), type: "jpeg", quality: 72 });
+    await page.screenshot({ path: path.join(outDir, file), type: "jpeg", quality: 72, timeout: 90000 });
     manifest[pg.pagePath] = { file, hash: md5(fs.readFileSync(path.join(root, pg.file))), v: Date.now().toString(36) };
     done++;
     console.log("  ✓ " + pg.pagePath);
