@@ -203,6 +203,8 @@ header.top{padding-left:150px;padding-right:66px}
 <footer class="ft">Selbstlernpfad Trigonometrie · Jahrgang 10 · Fortschritt wird nur auf diesem Gerät gespeichert</footer>
 <script id="preset" type="application/json">{}</script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script defer src="flott.js"></script>
+<script defer src="szene.js"></script>
 <script>
 /* ===== Kern: Mathe-Helfer, Zufall, SVG-Skizzen ===== */
 const D2R = Math.PI / 180;
@@ -2069,6 +2071,7 @@ function boot() {
 var GQ = { tasks: [], st: { ans: {}, checked: {}, hints: {} }, target: null };
 const Game = (() => {
   let R, scene, cam, player, clock, raf, root, keys = {}, joy = { x: 0, y: 0 }, towers = [], coins = [], lh = null, beacon = null, near = null, heading = 0, qOpen = false, mini, t0 = 0, walk = 0;
+  let look = null;
   const ISL = 24, TR = 14;
   const col = h => new THREE.Color(h);
   function mat(c, o = {}) { return new THREE.MeshLambertMaterial(Object.assign({ color: c }, o)); }
@@ -2141,9 +2144,13 @@ const Game = (() => {
     player.legs = [-.25, .25].map(x => { const l = new THREE.Mesh(new THREE.BoxGeometry(.3, .7, .3), mat(0x1b2a3a)); l.position.set(x, .45, 0); player.add(l); return l; });
     player.position.set(0, 0.35, 7); heading = 0; scene.add(player);
     updateBeacon();
+    // Licht, Schatten und natürliche Farben (szene.js); ohne die Datei bleibt der einfache Look
+    look = null;
+    if (window.BuildspaceSzene) try { look = BuildspaceSzene.aufwerten(R, scene, { sonne: sun, himmel: [0x5fb4ec, 0xcdeefb], grund: 0x86b46a, schattenRadius: 28, belichtung: .66, sonnenKraft: 1.25 }); refreshCrystals(); } catch (e) { look = null; }
   }
-  function updateBeacon() { const all = MODULES.every(x => S.game.towers[x.id] && S.game.towers[x.id].length); beacon.material.color.set(all ? 0xfff27a : 0x777777); lh.userData.on = all; }
-  function refreshCrystals() { towers.forEach(t => { const p = towerState(t.m), c = stateColor(p); t.cry.material.color.setHex(c); t.cry.material.emissive.setHex(c); t.cry.material.emissiveIntensity = p === null ? 0 : .45; }); updateBeacon(); hud(); }
+  const setz = (f, c) => { f.setHex(c); if (look) f.convertSRGBToLinear(); };
+  function updateBeacon() { const all = MODULES.every(x => S.game.towers[x.id] && S.game.towers[x.id].length); setz(beacon.material.color, all ? 0xfff27a : 0x777777); lh.userData.on = all; }
+  function refreshCrystals() { towers.forEach(t => { const p = towerState(t.m), c = stateColor(p); setz(t.cry.material.color, c); setz(t.cry.material.emissive, c); t.cry.material.emissiveIntensity = p === null ? 0 : .45; }); updateBeacon(); hud(); }
   function hud() {
     const n = MODULES.filter(x => S.game.towers[x.id] && S.game.towers[x.id].length).length;
     root.querySelector('#gStat').innerHTML = `🏰 ${n}/6 Türme · ⭐ ${S.game.coins || 0}${S.game.done ? ' · 🏆' : ''}`;
@@ -2178,6 +2185,7 @@ const Game = (() => {
     towers.forEach(tw => { if (Math.hypot(tw.pos.x - player.position.x, tw.pos.z - player.position.z) < 4.6) nn = { type: 'tower', m: tw.m }; });
     if (Math.hypot(player.position.x, player.position.z) < 4.8) nn = { type: 'finale' };
     if ((nn && nn.type + nn.m) !== (near && near.type + near.m)) { near = nn; promptUpdate(); }
+    if (look) look.update(player.position);
     R.render(scene, cam);
     drawMini();
   }
