@@ -61,6 +61,11 @@ def convert(name, patch):
     # 6b) Spickzettel-Bilder (in JS zusammengesetzte Pfade) von buildspace laden
     for q in ('`', "'", '"'):
         s = s.replace(q + 'assets/spickzettel/', q + SITE + 'assets/spickzettel/')
+    # 6c) Bilder der Flächen- und Körper-Werkstatt als Daten einbetten (fremde Server sind auf Schulspace gesperrt)
+    def bild(m):
+        with open(os.path.join(REPO, m.group(0)), 'rb') as f:
+            return 'data:image/webp;base64,' + base64.b64encode(f.read()).decode()
+    s = re.sub(r'assets/flaechen-koerper/[a-z]+\.webp', bild, s)
     # 7) dateispezifische Anpassungen
     if patch:
         for a, b in patch.get('replace', []):
