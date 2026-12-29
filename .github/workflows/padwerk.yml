@@ -1,0 +1,34 @@
+name: Padwerk bauen
+# Baut die Mac-App aus tools/padwerk/ auf einem echten Mac, prüft sie und legt sie als Artefakt ab.
+on:
+  push:
+    paths: ["tools/padwerk/**", ".github/workflows/padwerk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bauen:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/padwerk/bauen.sh "$RUNNER_TEMP/aus"
+      - name: Prüfen (nachgespielte Finger, Formen, Systemfunktionen)
+        run: |
+          node tools/padwerk/test/daten.mjs > "$RUNNER_TEMP/standard.json"
+          "$RUNNER_TEMP/aus/Padwerk.app/Contents/MacOS/Padwerk" --selbsttest "$RUNNER_TEMP/standard.json"
+      - name: App öffnen und fotografieren
+        run: |
+          mkdir -p "$RUNNER_TEMP/fotos"
+          "$RUNNER_TEMP/aus/Padwerk.app/Contents/MacOS/Padwerk" --fotos "$RUNNER_TEMP/fotos" & P=$!
+          for i in $(seq 40); do kill -0 $P 2>/dev/null || break; sleep 1; done
+          if kill -0 $P 2>/dev/null; then kill $P; echo "App hängt"; exit 1; fi
+          wait $P
+      - run: cd "$RUNNER_TEMP/aus" && ditto -c -k --keepParent Padwerk.app padwerk-mac.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: padwerk
+          path: |
+            ${{ runner.temp }}/aus/padwerk-mac.zip
+            ${{ runner.temp }}/fotos
