@@ -33,7 +33,8 @@ main{max-width:1240px;margin:0 auto;padding:14px}
 .btn.warm{background:var(--org);color:#2b1a00}
 .btn.sm{padding:7px 11px;font-size:.88rem}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
-svg{display:block;width:100%;height:auto}
+svg{display:block}
+svg:where(:not([width="16"],[width="18"],[width="20"],[width="22"],[width="24"])){width:100%;height:auto}
 .stage{background:var(--paper);border-radius:14px;border:1px solid var(--line);touch-action:none}
 .sl{margin:8px 0}
 .sl label{display:flex;justify-content:space-between;font-weight:700;color:var(--head);font-size:.95rem}
@@ -119,7 +120,7 @@ select.tin{padding:7px}
 @page{size:A4;margin:0}
 @media print{
  body{background:#fff}
- header.top,nav.tabs,.noprint,.tab:not(#t-blatt){display:none!important}
+ body>div,header.top,nav.tabs,.noprint,.tab:not(#t-blatt){display:none!important}
  #t-blatt{display:block!important}
  main{padding:0;max-width:none}
  .wsWrap{background:none;padding:0;overflow:visible;border-radius:0}
@@ -198,6 +199,7 @@ html[data-look="dunkel"] .small{color:#d0d0d0}
 </style>
 <script>try{var lk=localStorage.getItem("buildspace:werkstatt-look");if(lk==="modern"||lk==="dunkel")document.documentElement.setAttribute("data-look",lk)}catch(e){}</script>
   <script src="knopf.js"></script>
+  <script src="koerper.js"></script>
 </head>
 <body>
 <header class="top"><h1>📐 Flächenwerkstatt</h1><p>Flächeninhalt · Umfang · Volumen – entdecken, verstehen, üben, spielen</p></header>
@@ -543,6 +545,13 @@ const rectB=(a,b,x=0,y=0)=>[[x,y],[x+a,y],[x+a,y+b],[x,y+b]];
 const circB=(cx,cy,r,n=64)=>Array.from({length:n},(_,i)=>[cx+r*Math.cos(i/n*2*PI),cy+r*Math.sin(i/n*2*PI)]);
 const boxPts=(a,b,c)=>[[0,0,0],[a,0,0],[a,b,0],[0,b,0],[0,0,c],[a,0,c],[a,b,c],[0,b,c]];
 function visRange(vis){const n=vis.length;let i0=-1;for(let i=0;i<n;i++)if(vis[i]&&!vis[(i-1+n)%n]){i0=i;break;}if(i0<0)return null;const idx=[];let i=i0;while(vis[i%n]&&idx.length<n){idx.push(i%n);i++;}return idx;}
+/* Licht und Verläufe kommen aus koerper.js; ohne die Datei bleiben die Flächen einfarbig */
+const K3=window.BuildspaceKoerper||null;const camOf=o=>K3?K3.kamera({schraeg:true,kc:o.kc??KC,ks:o.ks??KS,U:o.U,x:o.x,y:o.y}):null;
+const vEben=(o,Q,n,c)=>K3?K3.eben(camOf(o),Q,n,c):['',c];
+/* runder Mantel: hochz>0 = Spitze oben, <0 = Spitze unten, 0 = Zylinder */
+function vRund(o,base,z,hochz,c){if(!K3)return ['',c];const n=base.length,m=base.reduce((a,q)=>[a[0]+q[0]/n,a[1]+q[1]/n],[0,0]),r=Math.hypot(base[0][0]-m[0],base[0][1]-m[1]),cam=camOf(o),h=Math.abs(hochz),nz=hochz?r*Math.sign(hochz):0;
+ return K3.rund(t=>pj([m[0]+r*Math.cos(t),m[1]+r*Math.sin(t),z],o),t=>[(h||1)*Math.cos(t),(h||1)*Math.sin(t),nz],Math.atan2(-cam.d[1],-cam.d[0]),PI/2,[0,-1],cam,c);}
+function boden3(teile,o){return K3?K3.schatten(teile,camOf(o)):''}
 /* st: fill, sideFill, topFill, op, smooth, part:'hidden'|'visible'|'faces', noHidden */
 function drawPrism(base,z0,z1,o,st={}){const VD=vdOf(o);base=ccw(base);const n=base.length,sm=!!st.smooth,stroke=st.stroke||COL.dark,sw=st.sw||2,op=st.op??1;
  const B=i=>pj([base[(i+n)%n][0],base[(i+n)%n][1],z0],o),T=i=>pj([base[(i+n)%n][0],base[(i+n)%n][1],z1],o);
@@ -553,9 +562,9 @@ function drawPrism(base,z0,z1,o,st={}){const VD=vdOf(o);base=ccw(base);const n=b
   if(vi)lines+=line(B(i),B(i+1),sol);else hid+=line(B(i),B(i+1),dash);
   if(sm){if(vi!==vp)lines+=line(B(i),T(i),sol);}else{if(vi||vp)lines+=line(B(i),T(i),sol);else hid+=line(B(i),T(i),dash);}
   lines+=line(T(i),T(i+1),sol);
-  if(!sm&&vi)faces+=`<polygon points="${PTS([B(i),B(i+1),T(i+1),T(i)])}" fill="${st.sideFill||st.fill||'#9DBCE3'}" fill-opacity="${op}"/>`;}
- if(sm){const r=visRange(vis);if(r){const bp=r.map(i=>B(i)).concat([B(r[r.length-1]+1)]);const tp=r.map(i=>T(i)).concat([T(r[r.length-1]+1)]).reverse();faces+=`<polygon points="${PTS(bp.concat(tp))}" fill="${st.sideFill||st.fill||'#9DBCE3'}" fill-opacity="${op}"/>`;}}
- faces+=`<polygon points="${PTS(base.map((_,i)=>T(i)))}" fill="${st.topFill||st.fill||'#9DBCE3'}" fill-opacity="${op}"/>`;
+  if(!sm&&vi){const a=base[i],b=base[(i+1)%n],Q=[B(i),B(i+1),T(i+1),T(i)],g=vEben(o,Q,[b[1]-a[1],a[0]-b[0],0],st.sideFill||st.fill||'#9DBCE3');faces+=g[0]+`<polygon points="${PTS(Q)}" fill="${g[1]}" fill-opacity="${op}"/>`;}}
+ if(sm){const r=visRange(vis);if(r){const bp=r.map(i=>B(i)).concat([B(r[r.length-1]+1)]);const tp=r.map(i=>T(i)).concat([T(r[r.length-1]+1)]).reverse();const g=vRund(o,base,z0,0,st.sideFill||st.fill||'#9DBCE3');faces+=g[0]+`<polygon points="${PTS(bp.concat(tp))}" fill="${g[1]}" fill-opacity="${op}"/>`;}}
+  const TQ=base.map((_,i)=>T(i)),tg=vEben(o,TQ,[0,0,1],st.topFill||st.fill||'#9DBCE3');faces+=tg[0]+`<polygon points="${PTS(TQ)}" fill="${tg[1]}" fill-opacity="${op}"/>`;
  if(st.part==='hidden')return hid;if(st.part==='visible')return lines;if(st.part==='faces')return faces;
  return faces+(st.noHidden?'':hid)+lines;}
 function sliceLines(base,z,o,col='#fff',w=1.6){const VD=vdOf(o);base=ccw(base);const n=base.length;let s='';base.forEach((a,i)=>{const b=base[(i+1)%n];if(dt3([b[1]-a[1],-(b[0]-a[0]),0],VD)<-1e-9)s+=line(pj([a[0],a[1],z],o),pj([b[0],b[1],z],o),`stroke="${col}" stroke-width="${w}" opacity=".9"`)});return s}
@@ -567,19 +576,21 @@ function drawPyramid(base,zb,apex,o,st={}){const VD=vdOf(o);base=ccw(base);const
  let hid='',faces='',lines='';
  for(let i=0;i<n;i++){const vi=vis[i],vp=vis[(i-1+n)%n];if(vi||baseVis)lines+=line(Bp[i],Bp[(i+1)%n],sol);else hid+=line(Bp[i],Bp[(i+1)%n],dash);
   if(sm){if(vi!==vp)lines+=line(Bp[i],Ap,sol);}else{if(vi||vp)lines+=line(Bp[i],Ap,sol);else hid+=line(Bp[i],Ap,dash);}
-  if(!sm&&vi)faces+=`<polygon points="${PTS([Bp[i],Bp[(i+1)%n],Ap])}" fill="${st.sideFill||st.fill||'#9DBCE3'}" fill-opacity="${op}"/>`;}
- if(sm){if(vis.every(v=>v))faces+=`<polygon points="${PTS(Bp)}" fill="${st.sideFill||st.fill||'#9DBCE3'}" fill-opacity="${op}"/>`;else{const r=visRange(vis);if(r){const bp=r.map(i=>Bp[i]).concat([Bp[(r[r.length-1]+1)%n]]);faces+=`<polygon points="${PTS(bp.concat([Ap]))}" fill="${st.sideFill||st.fill||'#9DBCE3'}" fill-opacity="${op}"/>`;}}}
- if(baseVis)faces+=`<polygon points="${PTS(Bp)}" fill="${st.topFill||st.fill||'#9DBCE3'}" fill-opacity="${op}"/>`;
+  if(!sm&&vi){const a=B3[i],b=B3[(i+1)%n];let nn=cr3(v3(b,a),v3(apex,a));if(dt3(nn,v3([(a[0]+b[0]+apex[0])/3,(a[1]+b[1]+apex[1])/3,(a[2]+b[2]+apex[2])/3],C))<0)nn=nn.map(x=>-x);const Q=[Bp[i],Bp[(i+1)%n],Ap],g=vEben(o,Q,nn,st.sideFill||st.fill||'#9DBCE3');faces+=g[0]+`<polygon points="${PTS(Q)}" fill="${g[1]}" fill-opacity="${op}"/>`;}}
+ if(sm){const g=vRund(o,base,zb,apex[2]-zb,st.sideFill||st.fill||'#9DBCE3');faces+=g[0];if(vis.every(v=>v))faces+=`<polygon points="${PTS(Bp)}" fill="${g[1]}" fill-opacity="${op}"/>`;else{const r=visRange(vis);if(r){const bp=r.map(i=>Bp[i]).concat([Bp[(r[r.length-1]+1)%n]]);faces+=`<polygon points="${PTS(bp.concat([Ap]))}" fill="${g[1]}" fill-opacity="${op}"/>`;}}}
+ if(baseVis){const g=vEben(o,Bp,[0,0,1],st.topFill||st.fill||'#9DBCE3');faces+=g[0]+`<polygon points="${PTS(Bp)}" fill="${g[1]}" fill-opacity="${op}"/>`;}
  if(st.part==='hidden')return hid;if(st.part==='visible')return lines;if(st.part==='faces')return faces;
  return faces+(st.noHidden?'':hid)+lines;}
 const CB=['#5E8CC4','#3F6FA8','#A9C6EA'],CB2=['#7FA6D6','#5E8CC4','#C5D8EF'],CO=['#E8A33D','#C98522','#F6D39A'];
 function cubeSvg(x,y,z,o,c){const P=(a,b,d)=>pj([x+a,y+b,z+d],o);const st=`stroke="${COL.dark}" stroke-width="1" stroke-linejoin="round"`;
  return `<polygon points="${PTS([P(0,0,0),P(1,0,0),P(1,0,1),P(0,0,1)])}" fill="${c[0]}" ${st}/><polygon points="${PTS([P(1,0,0),P(1,1,0),P(1,1,1),P(1,0,1)])}" fill="${c[1]}" ${st}/><polygon points="${PTS([P(0,0,1),P(1,0,1),P(1,1,1),P(0,1,1)])}" fill="${c[2]}" ${st}/>`}
+/* viele Einheitswürfel mit gemeinsamen Verläufen (schnell genug für die Animation) */
+function cubes(L,o,farbe){const pal=c=>c===CO?'#EFA23A':c===CB2?'#8FB6E3':c===CB?'#4F86C6':'#9DBFE6';return K3?K3.wuerfelbau(L,camOf(o),(x,y,z)=>pal(farbe(z)),{sw:1.1,kante:COL.dark}):L.map(([x,y,z])=>cubeSvg(x,y,z,o,farbe(z))).join('');}
 function cubeList(a,b,c,k){const L=[];let idx=0;for(let z=0;z<c;z++)for(let y=b-1;y>=0;y--)for(let x=0;x<a;x++){if(idx<k)L.push([x,y,z]);idx++;}return L.sort((p,q)=>(q[1]-p[1])||(p[2]-q[2])||(p[0]-q[0]));}
-function lab3(P,o,t,dx=0,dy=0,cls='',anchor='middle'){const p=pj(P,o);return `<text x="${(p[0]+dx).toFixed(1)}" y="${(p[1]+dy).toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" class="lbl ${cls}">${t}</text>`}
+function lab3(P,o,t,dx=0,dy=0,cls='',anchor='middle'){const p=pj(P,o);return `<text x="${(p[0]+dx).toFixed(1)}" y="${(p[1]+dy).toFixed(1)}" text-anchor="${anchor}" dominant-baseline="middle" class="lbl ${cls}">${String(t).replace('h_G','h<tspan dy="3" style="font-size:.72em">G</tspan><tspan dy="-3">&#8203;</tspan>')}</text>`}
 
 /* ===================== VOLUMEN ===================== */
-const VT={wuerfel:{n:'Würfel',ps:[['a','Kante a',1,6,1,3]]},quader:{n:'Quader',ps:[['a','Länge a',1,7,1,4],['b','Breite b',1,5,1,3],['c','Höhe c',1,5,1,3]]},prisma:{n:'Dreiecksprisma',ps:[['g','Grundseite g',2,7,1,4],['hg','Höhe des Dreiecks h_G',1,5,1,3],['h','Körperhöhe h',1,7,1,4]]},zylinder:{n:'Zylinder',ps:[['r','Radius r',1,4,.5,2],['h','Höhe h',1,7,1,4]]},pyramide:{n:'Pyramide',ps:[['a','Grundkante a',2,6,1,4],['h','Höhe h',2,9,1,6]]},kegel:{n:'Kegel',ps:[['r','Radius r',1,4,.5,2],['h','Höhe h',2,8,1,5]]}};
+const VT={wuerfel:{n:'Würfel',ps:[['a','Kante a',1,6,1,3]]},quader:{n:'Quader',ps:[['a','Länge a',1,7,1,4],['b','Breite b',1,5,1,3],['c','Höhe c',1,5,1,3]]},prisma:{n:'Dreiecksprisma',ps:[['g','Grundseite g',2,7,1,4],['hg','Höhe des Dreiecks h<sub>G</sub>',1,5,1,3],['h','Körperhöhe h',1,7,1,4]]},zylinder:{n:'Zylinder',ps:[['r','Radius r',1,4,.5,2],['h','Höhe h',1,7,1,4]]},pyramide:{n:'Pyramide',ps:[['a','Grundkante a',2,6,1,4],['h','Höhe h',2,9,1,6]]},kegel:{n:'Kegel',ps:[['r','Radius r',1,4,.5,2],['h','Höhe h',2,8,1,5]]}};
 const VOL={type:'quader',p:{},t:1,raf:null};for(const k in VT){VOL.p[k]={};VT[k].ps.forEach(q=>VOL.p[k][q[0]]=q[5]);}
 function vChips(){chipRow($('#vChips'),Object.keys(VT).map(k=>[k,VT[k].n]),k=>k===VOL.type,k=>{vStop();VOL.type=k;VOL.t=1;vChips();vSliders();vRender();});}
 function vSliders(){const v=VT[VOL.type],p=VOL.p[VOL.type];$('#vSliders').innerHTML=`<h4>${v.n}</h4>`+v.ps.map(q=>`<div class="sl"><label>${q[1]} <output id="vo_${q[0]}">${f(p[q[0]])} cm</output></label><input type="range" id="vr_${q[0]}" min="${q[2]}" max="${q[3]}" step="${q[4]}" value="${p[q[0]]}"></div>`).join('');
@@ -587,22 +598,22 @@ function vSliders(){const v=VT[VOL.type],p=VOL.p[VOL.type];$('#vSliders').innerH
  const pour=VOL.type==='pyramide'||VOL.type==='kegel';$('#vTl').firstChild.textContent=pour?'Umschütten ':'Füllen ';$('#vPlay').textContent=pour?'▶ Umschütten':'▶ Befüllen';}
 function vRender(){const ty=VOL.type,p=VOL.p[ty],t=VOL.t;let s=`<rect width="760" height="440" fill="${COL.paper}"/>`,info='';
  if(ty==='quader'||ty==='wuerfel'){const a=p.a,b=ty==='wuerfel'?p.a:p.b,c=ty==='wuerfel'?p.a:p.c;const o=fit3(boxPts(a,b,c),{x:60,y:30,w:560,h:360},72);const N=a*b*c,k=Math.round(t*N),G=a*b;const cl=(k%G)?Math.floor(k/G):-1;
-  s+=drawPrism(rectB(a,b),0,c,o,{part:'hidden'});cubeList(a,b,c,k).forEach(([x,y,z])=>s+=cubeSvg(x,y,z,o,z===cl?CO:(z%2?CB2:CB)));s+=drawPrism(rectB(a,b),0,c,o,{part:'visible',sw:2.5});
+  s+=boden3([{unten:rectB(a,b),z0:0,z1:c}],o)+drawPrism(rectB(a,b),0,c,o,{part:'hidden'});s+=cubes(cubeList(a,b,c,k),o,z=>z===cl?CO:(z%2?CB2:CB));s+=drawPrism(rectB(a,b),0,c,o,{part:'visible',sw:2.5});
   s+=lab3([a/2,0,0],o,`a = ${a} cm`,0,20)+lab3([a,b/2,0],o,`b = ${b} cm`,14,8,'','start')+lab3([0,0,c/2],o,`c = ${c} cm`,-12,0,'','end');
   const full=Math.floor(k/G);s+=txt(380,416,`${k} von ${N} Würfeln eingefüllt · ${full} volle Schicht${full===1?'':'en'}`,'acc');
   info=`<div class="fbox"><h4>Grundfläche G</h4><div class="fl">${ty==='wuerfel'?'G = a · a':'G = a · b'} = ${a} · ${b} = ${G} cm²<br><span class="muted">→ ${G} Würfel passen in eine Schicht</span></div></div>
   <div class="fbox"><h4>Volumen V</h4><div class="fl">${c} Schichten übereinander<br>${ty==='wuerfel'?'V = a · a · a = a³':'V = a · b · c'}<br>V = ${a} cm · ${b} cm · ${c} cm = ${N} cm³</div></div>
   <div class="fbox w"><h4>Oberfläche O (Zusatz)</h4><div class="fl">${ty==='wuerfel'?`O = 6 · a² = 6 · ${a*a} = ${6*a*a} cm²`:`O = 2 · (a·b + a·c + b·c)<br>O = 2 · (${a*b} + ${a*c} + ${b*c}) = ${2*(a*b+a*c+b*c)} cm²`}</div></div>`;}
  else if(ty==='prisma'||ty==='zylinder'){const isZ=ty==='zylinder',h=p.h;const base=isZ?circB(p.r,p.r,p.r):[[0,0],[p.g,0],[p.g*.3,p.hg]];const G=isZ?PI*p.r*p.r:p.g*p.hg/2;
-  const pts3=[];base.forEach(q=>{pts3.push([q[0],q[1],0],[q[0],q[1],h])});const o=fit3(pts3,{x:110,y:40,w:440,h:340},80,isZ?ROUND:{});const H=t*h;
-  s+=drawPrism(base,0,h,o,{part:'hidden',smooth:isZ});
+  const pts3=[];base.forEach(q=>{pts3.push([q[0],q[1],0],[q[0],q[1],h])});const o=fit3(pts3,{x:110,y:36,w:440,h:isZ?340:326},80,isZ?ROUND:{});const H=t*h;
+  s+=boden3([{unten:base,z0:0,z1:h}],o)+drawPrism(base,0,h,o,{part:'hidden',smooth:isZ});
   if(H>0){s+=drawPrism(base,0,H,o,{fill:'#7FA6D6',sideFill:'#5E8CC4',topFill:'#F6D39A',op:.92,smooth:isZ,noHidden:true,sw:1.5,stroke:'#3F6FA8'});for(let z=1;z<H-1e-6;z++)s+=sliceLines(base,z,o);
    const bc=base.reduce((a,q)=>[a[0]+q[0]/base.length,a[1]+q[1]/base.length],[0,0]);s+=lab3([bc[0],bc[1],H],o,'G',0,0,'org');}
   s+=drawPrism(base,0,h,o,{part:'visible',smooth:isZ,sw:2.5});
   if(isZ){s+=line(pj([p.r,p.r,h],o),pj([2*p.r,p.r,h],o),`stroke="${COL.head}" stroke-width="2"`)+lab3([1.5*p.r,p.r,h],o,`r = ${f(p.r)} cm`,0,-12)+lab3([0,p.r,h/2],o,`h = ${f(h)} cm`,-10,0,'','end');}
   else{s+=line(pj([p.g*.3,0,h],o),pj([p.g*.3,p.hg,h],o),`stroke="${COL.t2}" stroke-width="2" stroke-dasharray="5 4"`)+lab3([p.g*.3,p.hg/2,h],o,'h_G',-8,0,'org','end')+lab3([p.g/2,0,0],o,`g = ${p.g} cm`,0,20)+lab3([0,0,h/2],o,`h = ${h} cm`,-10,0,'','end');}
   s+=txt(380,418,`Gefüllt bis ${f(H,1)} cm Höhe → ${f(G*H)} cm³`,'acc');
-  info=`<div class="fbox"><h4>Grundfläche G</h4><div class="fl">${isZ?`G = π · r² = π · ${f(p.r)}² ≈ ${f(G)} cm²`:`G = g · h_G : 2 = ${p.g} · ${p.hg} : 2 = ${f(G)} cm²`}</div></div>
+  info=`<div class="fbox"><h4>Grundfläche G</h4><div class="fl">${isZ?`G = π · r² = π · ${f(p.r)}² ≈ ${f(G)} cm²`:`G = g · h<sub>G</sub> : 2 = ${p.g} · ${p.hg} : 2 = ${f(G)} cm²`}</div></div>
   <div class="fbox"><h4>Volumen V</h4><div class="fl">Jede 1 cm hohe Schicht enthält G = ${f(G)} cm³.<br>${f(h)} Schichten übereinander:<br>V = G · h ${isZ?'≈':'='} ${f(G)} · ${f(h)} ${isZ?'≈':'='} ${f(G*h)} cm³</div></div>
   ${isZ?`<div class="fbox w"><h4>Oberfläche O (Zusatz)</h4><div class="fl">O = 2 · π · r² + 2 · π · r · h<br>O ≈ ${f(2*G)} + ${f(2*PI*p.r*h)} ≈ ${f(2*G+2*PI*p.r*h)} cm²</div></div>`:''}`;}
  else{const isK=ty==='kegel',h=p.h;const size=isK?2*p.r:p.a;const base=isK?circB(p.r,p.r,p.r):rectB(p.a,p.a);const ctr=[size/2,size/2];const G=isK?PI*p.r*p.r:p.a*p.a;
@@ -612,16 +623,16 @@ function vRender(){const ty=VOL.type,p=VOL.p[ty],t=VOL.t;let s=`<rect width="760
   const apexL=[ctr[0],ctr[1],zL];s+=drawPyramid(base,zL+h,apexL,o,{part:'hidden',smooth:isK});
   if(fp>0.001){const sc=Math.cbrt(fp),Hw=h*sc;const wb=base.map(q=>[ctr[0]+(q[0]-ctr[0])*sc,ctr[1]+(q[1]-ctr[1])*sc]);s+=drawPyramid(wb,zL+Hw,apexL,o,{fill:'#7FA6D6',sideFill:'#5E8CC4',topFill:'#A9C6EA',op:.9,smooth:isK,noHidden:true,sw:1,stroke:'#3F6FA8'});}
   s+=drawPyramid(base,zL+h,apexL,o,{part:'visible',smooth:isK,sw:2.5});
-  s+=drawPrism(baseR,0,h,o,{part:'hidden',smooth:isK});
+  s+=boden3([{unten:baseR,z0:0,z1:h}],o)+drawPrism(baseR,0,h,o,{part:'hidden',smooth:isK});
   if(level>0.001){s+=drawPrism(baseR,0,h*level,o,{fill:'#7FA6D6',sideFill:'#5E8CC4',topFill:'#A9C6EA',op:.9,smooth:isK,noHidden:true,sw:1,stroke:'#3F6FA8'});}
   for(let i=1;i<3;i++)s+=sliceLines(baseR,h*i/3,o,COL.t2,1.4);
   s+=drawPrism(baseR,0,h,o,{part:'visible',smooth:isK,sw:2.5});
   if(pour>0&&pour<1&&t<1){const A=pj([size,ctr[1],zL+h],o),B=pj([dx+ctr[0],ctr[1],h],o);s+=`<path d="M${P2(A)} Q${P2([(A[0]+B[0])/2,Math.min(A[1],B[1])-40])} ${P2(B)}" fill="none" stroke="#5E8CC4" stroke-width="7" stroke-linecap="round" opacity=".85"/>`;}
-  s+=lab3([ctr[0],ctr[1],zL+h],o,isK?'Kegel':'Pyramide',0,-30)+lab3([dx+ctr[0],ctr[1],h],o,isK?'Zylinder':'Quader (Prisma)',0,-26);
+  s+=lab3([ctr[0],size,zL+h],o,isK?'Kegel':'Pyramide',0,-14)+lab3([dx+ctr[0],size,h],o,isK?'Zylinder':'Quader (Prisma)',isK?0:14,-14);
   s+=lab3([dx+size,0,h*1/3],o,'⅓',14,0,'org','start')+lab3([dx+size,0,h*2/3],o,'⅔',14,0,'org','start');
   s+=txt(380,416,t>=1?'3 Füllungen – der '+(isK?'Zylinder':'Quader')+' ist voll!':`${k+1}. Füllung`,'big');
   info=`<div class="fbox"><h4>Gleiche Grundfläche, gleiche Höhe</h4><div class="fl">G = ${isK?`π · r² ≈ ${f(G)}`:`a · a = ${G}`} cm², h = ${h} cm</div></div>
-  <div class="fbox"><h4>Beobachtung</h4><div class="fl">Der ${isK?'Kegel':'die Pyramide'} passt genau 3-mal in ${isK?'den Zylinder':'den Quader'}.<br>V = ⅓ · G · h = G · h : 3</div></div>
+  <div class="fbox"><h4>Beobachtung</h4><div class="fl">${isK?'Der Kegel':'Die Pyramide'} passt genau 3-mal in ${isK?'den Zylinder':'den Quader'}.<br>V = ⅓ · G · h = G · h : 3</div></div>
   <div class="fbox w"><h4>Rechnung</h4><div class="fl">V = ${f(G)} cm² · ${h} cm : 3<br>V ${isK?'≈':'='} ${f(G*h)} cm³ : 3 ${isK?'≈':'='} ${f(G*h/3)} cm³</div></div>`;}
  $('#vSvg').innerHTML=s;$('#vInfo').innerHTML=info;$('#vT').value=Math.round(t*1000);$('#vTo').textContent=Math.round(t*100)+' %';}
 function vStop(){if(VOL.raf)cancelAnimationFrame(VOL.raf);VOL.raf=null;vSliders();}
@@ -700,7 +711,7 @@ function gridFig(set,w,h,mode){const C=26,M=10,W=w*C+2*M,H=h*C+2*M;let g=svgOpen
  return g+'</svg>';}
 /* --- Volumen-Figuren --- */
 function volFig(kind,p,un){const W=360,H=240;let g=svgOpen(W,H);const L=v=>un?`${f(v)} ${un}`:f(v);const stl={fill:'#B5CDEB',sideFill:'#8DB0DC',topFill:'#D3E2F4'};
- if(kind==='cubes'){const {a,b,c}=p;const o=fit3(boxPts(a,b,c),{x:20,y:15,w:W-40,h:H-30},50);cubeList(a,b,c,a*b*c).forEach(([x,y,z])=>g+=cubeSvg(x,y,z,o,['#A9C6EA','#7FA6D6','#D3E2F4']));}
+ if(kind==='cubes'){const {a,b,c}=p;const o=fit3(boxPts(a,b,c),{x:20,y:15,w:W-40,h:H-30},50);const BL=['#A9C6EA','#7FA6D6','#D3E2F4'];g+=cubes(cubeList(a,b,c,a*b*c),o,()=>BL);}
  else if(kind==='quader'){const {a,b,c}=p;const o=fit3(boxPts(a,b,c),{x:70,y:25,w:W-150,h:H-55},80);g+=drawPrism(rectB(a,b),0,c,o,stl)+lab3([a/2,0,0],o,'a = '+L(a),0,16)+lab3([a,b/2,0],o,'b = '+L(b),10,6,'','start')+lab3([0,0,c/2],o,'c = '+L(c),-8,0,'','end');}
  else if(kind==='wuerfel'){const {a}=p;const o=fit3(boxPts(a,a,a),{x:90,y:25,w:W-180,h:H-55},80);g+=drawPrism(rectB(a,a),0,a,o,stl)+lab3([a/2,0,0],o,'a = '+L(a),0,16);}
  else if(kind==='prisma'){const {g:gg,hg,h}=p;const base=[[0,0],[gg,0],[gg*.3,hg]];const pts=[];base.forEach(q=>pts.push([q[0],q[1],0],[q[0],q[1],h]));const o=fit3(pts,{x:80,y:25,w:W-160,h:H-55},80);
@@ -713,7 +724,7 @@ function volFig(kind,p,un){const W=360,H=240;let g=svgOpen(W,H);const L=v=>un?`$
  return g+'</svg>';}
 function exVol(kind,p,un){const W=360,H=250;let g=svgOpen(W,H);
  if(kind==='quader'||kind==='wuerfel'||kind==='cubes'){const a=p.a,b=p.b??p.a,c=p.c??p.a;
-  if([a,b,c].every(v=>Number.isInteger(v)&&v<=7)){const o=fit3(boxPts(a,b,c),{x:30,y:15,w:W-60,h:H-60},44);for(let z=0;z<c;z++){g+=`<g class="pop" style="animation-delay:${(z*.7).toFixed(1)}s">`;cubeList(a,b,1,a*b).forEach(([x,y])=>g+=cubeSvg(x,y,z,o,z%2?CB2:CB));g+='</g>';}
+  if([a,b,c].every(v=>Number.isInteger(v)&&v<=7)){const o=fit3(boxPts(a,b,c),{x:30,y:15,w:W-60,h:H-60},44);for(let z=0;z<c;z++){g+=`<g class="pop" style="animation-delay:${(z*.7).toFixed(1)}s">`;g+=cubes(cubeList(a,b,1,a*b).map(([x,y])=>[x,y,z]),o,()=>z%2?CB2:CB);g+='</g>';}
    g+=txt(W/2,H-28,`1 Schicht = ${a} · ${b} = ${a*b} Würfel`,'acc','style="font-size:13px"')+txt(W/2,H-10,`${c} Schichten → V = ${a*b} · ${c} = ${a*b*c} Würfel`,'org pop',`style="animation-delay:${(c*.7).toFixed(1)}s;font-size:13px"`);}
   else{const o=fit3(boxPts(a,b,c),{x:60,y:20,w:W-120,h:H-70},80);const nl=Math.min(6,Math.ceil(c));for(let i=0;i<nl;i++)g+=`<g class="pop" style="animation-delay:${(i*.5).toFixed(1)}s">${drawPrism(rectB(a,b),c*i/nl,c*(i+1)/nl,o,{fill:i%2?'#7FA6D6':'#A9C6EA',sideFill:i%2?'#5E8CC4':'#7FA6D6',topFill:i===nl-1?'#F6D39A':'#C5D8EF',noHidden:true,sw:1.2})}</g>`;
    g+=txt(W/2,H-28,`Grundfläche G = a · b = ${f(a*b)} ${un}²`,'acc','style="font-size:13px"')+txt(W/2,H-10,`V = G · c = ${f(a*b)} · ${f(c)} = ${f(a*b*c)} ${un}³`,'org pop','style="animation-delay:3s;font-size:13px"');}}
@@ -766,7 +777,7 @@ function tVol(type,d){const un=d===0?'cm':pick(['cm','m','dm']);const u2=un+'²'
  case 'zaehlen':{const a=R(2,4),b=R(2,3),c=R(2,4);t.unit='cm³';t.q='Der Quader ist aus Einheitswürfeln (1 cm³) gebaut. Wie groß ist sein Volumen?';t.fig=volFig('cubes',{a,b,c});t.ans=a*b*c;t.steps=[`Eine Schicht: ${a} · ${b} = ${a*b} Würfel`,`${c} Schichten: ${a*b} · ${c} = ${a*b*c} Würfel`,`V = ${a*b*c} cm³`];t.wrong=[a*b+c,a*b,a*b*c+a];t.ex=exVol('cubes',{a,b,c},'cm');t.P={a,b,c};break;}
  case 'quader':{const a=N(2),b=N(2),c=N(2);t.q='Berechne das Volumen V des Quaders.';t.fig=volFig('quader',{a,b,c},un);t.ans=a*b*c;t.steps=['V = a · b · c',`V = ${L(a)} · ${L(b)} · ${L(c)}`,`V = ${f(a*b*c)} ${u3}`];t.wrong=[2*(a*b+a*c+b*c),a+b+c,a*b+c];t.ex=exVol('quader',{a,b,c},un);break;}
  case 'wuerfel':{const a=N(2);t.q='Berechne das Volumen V des Würfels.';t.fig=volFig('wuerfel',{a},un);t.ans=a*a*a;t.steps=['V = a · a · a',`V = ${L(a)} · ${L(a)} · ${L(a)}`,`V = ${f(a*a*a)} ${u3}`];t.wrong=[6*a*a,3*a,a*a];t.ex=exVol('wuerfel',{a},un);break;}
- case 'prisma':{const g=N(2),hg=N(2),h=N(2),G=g*hg/2;t.q='Berechne das Volumen V des Dreiecksprismas.';t.fig=volFig('prisma',{g,hg,h},un);t.ans=G*h;t.steps=['G = g · h_G : 2',`G = ${L(g)} · ${L(hg)} : 2 = ${f(G)} ${u2}`,'V = G · h',`V = ${f(G)} ${u2} · ${L(h)}`,`V = ${f(G*h)} ${u3}`];t.wrong=[g*hg*h,G+h,g*hg*h/3];t.ex=exVol('prisma',{g,hg,h},un);break;}
+ case 'prisma':{const g=N(2),hg=N(2),h=N(2),G=g*hg/2;t.q='Berechne das Volumen V des Dreiecksprismas.';t.fig=volFig('prisma',{g,hg,h},un);t.ans=G*h;t.steps=['G = g · h<sub>G</sub> : 2',`G = ${L(g)} · ${L(hg)} : 2 = ${f(G)} ${u2}`,'V = G · h',`V = ${f(G)} ${u2} · ${L(h)}`,`V = ${f(G*h)} ${u3}`];t.wrong=[g*hg*h,G+h,g*hg*h/3];t.ex=exVol('prisma',{g,hg,h},un);break;}
  case 'zylinder':{const r=N(1),h=N(2),G=PI*r*r;t.pi=true;t.q='Berechne das Volumen V des Zylinders.';t.fig=volFig('zylinder',{r,h},un);t.ans=G*h;t.steps=['G = π · r²',`G = π · ${L(r)} · ${L(r)} ≈ ${f(G)} ${u2}`,'V = G · h',`V ≈ ${f(G)} ${u2} · ${L(h)}`,`V ≈ ${f(G*h)} ${u3}`];t.wrong=[2*PI*r*h,PI*r*h,4*PI*r*r*h];t.ex=exVol('zylinder',{r,h},un);break;}
  case 'pyramide':{const a=N(2),h=d===0?3*R(1,3):N(2),G=a*a;t.q='Berechne das Volumen V der quadratischen Pyramide.';t.fig=volFig('pyramide',{a,h},un);t.ans=G*h/3;t.steps=['V = G · h : 3',`G = ${L(a)} · ${L(a)} = ${f(G)} ${u2}`,`V = ${f(G)} ${u2} · ${L(h)} : 3`,`V = ${f(G*h)} ${u3} : 3`,`V ${Number.isInteger(G*h/3)?'=':'≈'} ${f(G*h/3)} ${u3}`];t.wrong=[G*h,G*h/2,a*h/3];t.ex=exVol('pyramide',{a,h},un);break;}
  case 'kegel':{const r=N(1),h=N(2),G=PI*r*r;t.pi=true;t.q='Berechne das Volumen V des Kegels.';t.fig=volFig('kegel',{r,h},un);t.ans=G*h/3;t.steps=['V = G · h : 3 = π · r² · h : 3',`G = π · ${L(r)} · ${L(r)} ≈ ${f(G)} ${u2}`,`V ≈ ${f(G)} ${u2} · ${L(h)} : 3`,`V ≈ ${f(G*h/3)} ${u3}`];t.wrong=[G*h,PI*r*h/3,2*PI*r*h/3];t.ex=exVol('kegel',{r,h},un);break;}}
@@ -775,7 +786,8 @@ const CATS=[['zaehlen','🟦 Kästchen zählen'],['flaeche','Flächeninhalt'],['
 const POLYS=['quadrat','rechteck','dreieck','parallelogramm','trapez'];
 function makeTask(cats,d){const c=pick(cats.length?cats:['flaeche']);switch(c){case 'zaehlen':return tCount(d);case 'flaeche':return tShape(pick(POLYS),'A',d);case 'umfang':return tShape(pick(POLYS),'u',d);case 'kreis':return tShape('kreis',pick(['A','u']),d);case 'rueck':return tBack(d);default:return tVol(pick(['zaehlen','quader','wuerfel','prisma','zylinder','pyramide','kegel']),d);}}
 function isRight(t,x){const a=t.ans;if(t.pi)return Math.abs(x-a)<=Math.max(.011*Math.abs(a),.06);if(Number.isInteger(Math.round(a*1e6)/1e6))return Math.abs(x-a)<1e-6;return Math.abs(x-a)<=.051;}
-const parseNum=s=>parseFloat(String(s).trim().replace(/\s/g,'').replace(',','.'));
+/* deutsche Schreibweise: 1.234,5 – Tausenderpunkte weg, Komma wird Punkt */
+const parseNum=s=>{s=String(s).replace(/\s/g,'');if(s.includes(',')||/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');return parseFloat(s.replace(',','.'));};
 function mcOptions(t){const fm=v=>(t.pi?'≈ ':'')+f(v,2)+' '+t.unit;const seen=new Set([fm(t.ans)]);const opts=[{txt:fm(t.ans),ok:true}];
  for(const w of shuffle((t.wrong||[]).slice())){if(opts.length>=4)break;if(!(w>0)||!isFinite(w))continue;const s=fm(w);if(seen.has(s))continue;seen.add(s);opts.push({txt:s,ok:false});}
  let g=0;while(opts.length<4&&g++<80){let w=t.ans*pick([.5,.75,1.25,1.5,2])+(Number.isInteger(t.ans)?pick([-2,-1,1,2]):0);if(Number.isInteger(t.ans))w=Math.round(w);const s=fm(w);if(w>0&&!seen.has(s)){seen.add(s);opts.push({txt:s,ok:false});}}
