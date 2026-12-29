@@ -596,8 +596,10 @@ function vChips(){chipRow($('#vChips'),Object.keys(VT).map(k=>[k,VT[k].n]),k=>k=
 function vSliders(){const v=VT[VOL.type],p=VOL.p[VOL.type];$('#vSliders').innerHTML=`<h4>${v.n}</h4>`+v.ps.map(q=>`<div class="sl"><label>${q[1]} <output id="vo_${q[0]}">${f(p[q[0]])} cm</output></label><input type="range" id="vr_${q[0]}" min="${q[2]}" max="${q[3]}" step="${q[4]}" value="${p[q[0]]}"></div>`).join('');
  v.ps.forEach(q=>{$('#vr_'+q[0]).oninput=e=>{p[q[0]]=+e.target.value;$('#vo_'+q[0]).textContent=f(p[q[0]])+' cm';vRender();}});
  const pour=VOL.type==='pyramide'||VOL.type==='kegel';$('#vTl').firstChild.textContent=pour?'Umschütten ':'Füllen ';$('#vPlay').textContent=pour?'▶ Umschütten':'▶ Befüllen';}
+/* fester Maßstab je Körper (aus den größten Reglerwerten), damit ein Regler nur seine eigene Kante ändert */
+function vFit(pts,box,maxU,pr){const m={};VT[VOL.type].ps.forEach(q=>m[q[0]]=q[3]);return fit3(pts(VOL.p[VOL.type]),box,fit3(pts(m),box,maxU,pr).U,pr);}
 function vRender(){const ty=VOL.type,p=VOL.p[ty],t=VOL.t;let s=`<rect width="760" height="440" fill="${COL.paper}"/>`,info='';
- if(ty==='quader'||ty==='wuerfel'){const a=p.a,b=ty==='wuerfel'?p.a:p.b,c=ty==='wuerfel'?p.a:p.c;const o=fit3(boxPts(a,b,c),{x:60,y:30,w:560,h:360},72);const N=a*b*c,k=Math.round(t*N),G=a*b;const cl=(k%G)?Math.floor(k/G):-1;
+ if(ty==='quader'||ty==='wuerfel'){const a=p.a,b=ty==='wuerfel'?p.a:p.b,c=ty==='wuerfel'?p.a:p.c;const o=vFit(q=>boxPts(q.a,q.b??q.a,q.c??q.a),{x:60,y:30,w:560,h:360},72);const N=a*b*c,k=Math.round(t*N),G=a*b;const cl=(k%G)?Math.floor(k/G):-1;
   s+=boden3([{unten:rectB(a,b),z0:0,z1:c}],o)+drawPrism(rectB(a,b),0,c,o,{part:'hidden'});s+=cubes(cubeList(a,b,c,k),o,z=>z===cl?CO:(z%2?CB2:CB));s+=drawPrism(rectB(a,b),0,c,o,{part:'visible',sw:2.5});
   s+=lab3([a/2,0,0],o,`a = ${a} cm`,0,20)+lab3([a,b/2,0],o,`b = ${b} cm`,14,8,'','start')+lab3([0,0,c/2],o,`c = ${c} cm`,-12,0,'','end');
   const full=Math.floor(k/G);s+=txt(380,416,`${k} von ${N} Würfeln eingefüllt · ${full} volle Schicht${full===1?'':'en'}`,'acc');
@@ -605,7 +607,7 @@ function vRender(){const ty=VOL.type,p=VOL.p[ty],t=VOL.t;let s=`<rect width="760
   <div class="fbox"><h4>Volumen V</h4><div class="fl">${c} Schichten übereinander<br>${ty==='wuerfel'?'V = a · a · a = a³':'V = a · b · c'}<br>V = ${a} cm · ${b} cm · ${c} cm = ${N} cm³</div></div>
   <div class="fbox w"><h4>Oberfläche O (Zusatz)</h4><div class="fl">${ty==='wuerfel'?`O = 6 · a² = 6 · ${a*a} = ${6*a*a} cm²`:`O = 2 · (a·b + a·c + b·c)<br>O = 2 · (${a*b} + ${a*c} + ${b*c}) = ${2*(a*b+a*c+b*c)} cm²`}</div></div>`;}
  else if(ty==='prisma'||ty==='zylinder'){const isZ=ty==='zylinder',h=p.h;const base=isZ?circB(p.r,p.r,p.r):[[0,0],[p.g,0],[p.g*.3,p.hg]];const G=isZ?PI*p.r*p.r:p.g*p.hg/2;
-  const pts3=[];base.forEach(q=>{pts3.push([q[0],q[1],0],[q[0],q[1],h])});const o=fit3(pts3,{x:110,y:36,w:440,h:isZ?340:326},80,isZ?ROUND:{});const H=t*h;
+  const o=vFit(q=>(isZ?circB(q.r,q.r,q.r):[[0,0],[q.g,0],[q.g*.3,q.hg]]).flatMap(e=>[[e[0],e[1],0],[e[0],e[1],q.h]]),{x:110,y:36,w:440,h:isZ?340:326},80,isZ?ROUND:{});const H=t*h;
   s+=boden3([{unten:base,z0:0,z1:h}],o)+drawPrism(base,0,h,o,{part:'hidden',smooth:isZ});
   if(H>0){s+=drawPrism(base,0,H,o,{fill:'#7FA6D6',sideFill:'#5E8CC4',topFill:'#F6D39A',op:.92,smooth:isZ,noHidden:true,sw:1.5,stroke:'#3F6FA8'});for(let z=1;z<H-1e-6;z++)s+=sliceLines(base,z,o);
    const bc=base.reduce((a,q)=>[a[0]+q[0]/base.length,a[1]+q[1]/base.length],[0,0]);s+=lab3([bc[0],bc[1],H],o,'G',0,0,'org');}
@@ -618,7 +620,7 @@ function vRender(){const ty=VOL.type,p=VOL.p[ty],t=VOL.t;let s=`<rect width="760
   ${isZ?`<div class="fbox w"><h4>Oberfläche O (Zusatz)</h4><div class="fl">O = 2 · π · r² + 2 · π · r · h<br>O ≈ ${f(2*G)} + ${f(2*PI*p.r*h)} ≈ ${f(2*G+2*PI*p.r*h)} cm²</div></div>`:''}`;}
  else{const isK=ty==='kegel',h=p.h;const size=isK?2*p.r:p.a;const base=isK?circB(p.r,p.r,p.r):rectB(p.a,p.a);const ctr=[size/2,size/2];const G=isK?PI*p.r*p.r:p.a*p.a;
   const zL=h*.55,dx=size*1.9;const baseR=base.map(q=>[q[0]+dx,q[1]]);
-  const all=[];base.forEach(q=>all.push([q[0],q[1],zL+h],[q[0],q[1],zL]));baseR.forEach(q=>all.push([q[0],q[1],0],[q[0],q[1],h]));const o=fit3(all,{x:30,y:30,w:700,h:360},70,isK?ROUND:{});
+  const o=vFit(q=>{const s=isK?2*q.r:q.a;return (isK?circB(q.r,q.r,q.r):rectB(q.a,q.a)).flatMap(e=>[[e[0],e[1],q.h*1.55],[e[0],e[1],q.h*.55],[e[0]+s*1.9,e[1],0],[e[0]+s*1.9,e[1],q.h]])},{x:30,y:30,w:700,h:360},70,isK?ROUND:{});
   const rt=t*3;const k=Math.min(2,Math.floor(rt)),u=t>=1?1:rt-k;const pour=ease(clamp((u-.15)/.7));const fp=t>=1?0:1-pour;const level=t>=1?1:(k+pour)/3;
   const apexL=[ctr[0],ctr[1],zL];s+=drawPyramid(base,zL+h,apexL,o,{part:'hidden',smooth:isK});
   if(fp>0.001){const sc=Math.cbrt(fp),Hw=h*sc;const wb=base.map(q=>[ctr[0]+(q[0]-ctr[0])*sc,ctr[1]+(q[1]-ctr[1])*sc]);s+=drawPyramid(wb,zL+Hw,apexL,o,{fill:'#7FA6D6',sideFill:'#5E8CC4',topFill:'#A9C6EA',op:.9,smooth:isK,noHidden:true,sw:1,stroke:'#3F6FA8'});}
