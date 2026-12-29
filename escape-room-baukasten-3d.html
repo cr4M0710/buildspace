@@ -1588,6 +1588,25 @@ function createWorld(stage){
     if(crossEl) crossEl.classList.toggle('hot',!!gazeId);
   }
 
+  /* ---------- Plastischer Look: Deckenlicht mit weichen Schatten, dunklere Raumkanten ---------- */
+  var deckenlicht=new THREE.SpotLight(TH.neon?0xbfd8ff:0xffe9cc,TH.neon?0.3:0.42,16,1.36,0.75,0.9);
+  deckenlicht.position.set(0.6,RH-0.12,0.5); deckenlicht.target.position.set(0,0,0); scene.add(deckenlicht); scene.add(deckenlicht.target);
+  renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate=false; renderer.shadowMap.needsUpdate=true;
+  deckenlicht.castShadow=true; deckenlicht.shadow.mapSize.set(1024,1024); deckenlicht.shadow.radius=5; deckenlicht.shadow.bias=-0.0006; deckenlicht.shadow.normalBias=0.03; deckenlicht.shadow.camera.near=0.3; deckenlicht.shadow.camera.far=16;
+  function schattenAn(o){ if(!o.isMesh||!o.material||o.material.isMeshBasicMaterial) return; o.receiveShadow=true; var w=o.geometry.type==='PlaneGeometry'||new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).y>RH-0.4; o.castShadow=!w; }
+  scene.updateMatrixWorld(true); scene.traverse(schattenAn);
+  (function(){ /* Kanten zwischen Wand und Boden/Decke: weicher dunkler Verlauf */
+    var tex=ctex(4,64,function(c,w,hh){ var gr=c.createLinearGradient(0,0,0,hh); gr.addColorStop(0,'rgba(0,0,0,0)'); gr.addColorStop(1,'rgba(0,0,0,.62)'); c.fillStyle=gr; c.fillRect(0,0,w,hh); });
+    var m=new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false});
+    [[RW,0,-RD/2,0],[RW,0,RD/2,Math.PI],[RD,-RW/2,0,Math.PI/2],[RD,RW/2,0,-Math.PI/2]].forEach(function(k){
+      var g=new THREE.Group(); g.position.set(k[1],0,k[2]); g.rotation.y=k[3];
+      var bo=new THREE.Mesh(new THREE.PlaneGeometry(k[0],1.5),m); bo.rotation.x=-Math.PI/2; bo.rotation.z=Math.PI; bo.position.set(0,0.018,0.75); g.add(bo);
+      var de=new THREE.Mesh(new THREE.PlaneGeometry(k[0],1.3),m); de.rotation.x=Math.PI/2; de.rotation.z=Math.PI; de.position.set(0,RH-0.012,0.65); g.add(de);
+      scene.add(g);
+    });
+  })();
+  baseCenter*=0.8; if(!TH.neon) centerLight.intensity=baseCenter;
+  var schattenZeit=0;
   var lastT=0;
   function update(dt){
     time+=dt;
@@ -1628,6 +1647,7 @@ function createWorld(stage){
       r.g.position.y=Math.sin(time*8+r.x)*0.0;
     });
     stations.forEach(function(st){ if(st.level<st.target) st.level=Math.min(st.target,st.level+dt/1.4); applyLamp(st,time); });
+    if(doorOpening||(schattenZeit+=dt)>0.5){ schattenZeit=0; renderer.shadowMap.needsUpdate=true; }
     if(doorOpening){
       doorOpening.t=Math.min(1,doorOpening.t+dt/1.5);
       pivot.rotation.y=-1.75*ease(doorOpening.t);
