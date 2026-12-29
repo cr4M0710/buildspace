@@ -108,11 +108,12 @@ Marc möchte, dass bei den Spielen in **Freizeit** jeder am eigenen Gerät in de
 - Testen mit mindestens drei Browser-Fenstern: beitreten, Runde zu Ende spielen, Gerät neu laden, Host schließt den Raum.
 - Eigene, ältere Online-Teile haben: Wizard, Nachtwache (bis 4), Pummelparty, Kart Krawall, Blockwerk, Jelly Rush, Turnier-Arena, Spielesalon, Hitwerk.
 
-## Gemeinsamer Look für Grafiken (`szene.js` 3D, `stil.js` 2D)
+## Gemeinsamer Look für Grafiken (`szene.js` 3D, `stil.js` 2D, `koerper.js` Geometrie)
 
-Damit Spiele und Tools nicht aus einzelnen flachen Teilen bestehen, gibt es zwei gemeinsame Stil-Dateien (wie `knopf.js` als lokale Datei eingebunden; `tools/schulspace.py` bettet sie ein):
+Damit Spiele und Tools nicht aus einzelnen flachen Teilen bestehen, gibt es drei gemeinsame Stil-Dateien (wie `knopf.js` als lokale Datei eingebunden; `tools/schulspace.py` bettet sie ein):
 - **`szene.js`** (Three.js ab r128, nach `three.min.js` laden): `BuildspaceSzene.aufwerten(renderer, scene, { himmel, boden: statischeMeshes, schattenRadius })` nach dem Aufbau der Welt, pro Bild `look.update(figur.position)`. Bringt Umgebungslicht, ACES-Filmlook, weiche Schatten, Bodenverdunkelung, Vignette; `BuildspaceSzene.rundbox()`/`kapsel()` für runde Figuren. Beispiel: `schokoladenfabrik.html`.
 - **`stil.js`** (SVG, im `<head>`): `BuildspaceStil.f('schatten' | 'schatten-klein' | 'anheben')` als Filter-Attribut, `fill="url(#bs-papier) #fff"`, `BuildspaceStil.verlauf(farbe, cx, cy, r)` für Flächen, `url(#bs-glanz)` über Griffen, Klasse `bs-buehne` für den Zeichen-Container. Immer mit Rückfall schreiben (`const BS=window.BuildspaceStil||null, SF=n=>BS?BS.f(n):''`), damit die Seite ohne die Datei flach weiterläuft. Beispiel: `winkelwerkstatt.html`.
+- **`koerper.js`** (SVG, im `<head>`): zeichnet geometrische Körper (Quader, Prisma, Pyramide, Zylinder, Kegel, Kugel, Halbkugel, Würfelbauten) mit Licht, Verläufen, Schatten, verdeckten Kanten und Maßlinien: `K.zeichne(teile, K.passe(teile, kasten, {yaw,pitch} | {schraeg:true}), {farbe, grund, schatten, stil:'druck'})` + `K.mass(…)`; Aufbau steht oben in der Datei. Beispiele: `koerper-werkstatt.html` (drehbar), `flaechenwerkstatt.html` (Schrägbild), `mathe-warmup-generator.html` (Druck). In den Lernpfaden (`rsa-lernpfad.html`, `mathewettbewerb-lernpfad.html`) stehen die damit erzeugten Zeichnungen fest im HTML. Gesuchte Größen in Aufgabenskizzen immer mit „?“ beschriften, nie den Wert verraten. **Neue Körper nie von Hand zeichnen.**
 - **Bei neuen Spielen/Tools mit Grafik** die passende Datei einbinden.
 
 ### Spielesalon (`spielesalon.html`)
