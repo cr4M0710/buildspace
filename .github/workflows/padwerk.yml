@@ -1,0 +1,47 @@
+name: Padwerk bauen
+# Baut die Mac-App aus tools/padwerk/ auf einem echten Mac, prüft sie und legt sie als Artefakt ab.
+on:
+  push:
+    paths: ["tools/padwerk/**", ".github/workflows/padwerk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bauen:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: tools/padwerk/bauen.sh "$RUNNER_TEMP/aus"
+      - name: Prüfen (nachgespielte Finger, Formen, Systemfunktionen)
+        run: |
+          node tools/padwerk/test/daten.mjs > "$RUNNER_TEMP/standard.json"
+          "$RUNNER_TEMP/aus/Padwerk.app/Contents/MacOS/Padwerk" --selbsttest "$RUNNER_TEMP/standard.json"
+      - name: App öffnen und fotografieren
+        run: |
+          mkdir -p "$RUNNER_TEMP/fotos"
+          "$RUNNER_TEMP/aus/Padwerk.app/Contents/MacOS/Padwerk" --fotos "$RUNNER_TEMP/fotos" & P=$!
+          for i in $(seq 40); do kill -0 $P 2>/dev/null || break; sleep 1; done
+          if kill -0 $P 2>/dev/null; then kill $P; echo "App hängt"; exit 1; fi
+          wait $P
+      - name: Probelauf (Taste drücken, Finger nachspielen, Wirkung messen)
+        run: |
+          perl -e 'alarm 60; exec @ARGV' "$RUNNER_TEMP/aus/Padwerk.app/Contents/MacOS/Padwerk" --probelauf "$RUNNER_TEMP/standard.json"
+      - run: cd "$RUNNER_TEMP/aus" && ditto -c -k --keepParent Padwerk.app padwerk-mac.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: padwerk
+          path: |
+            ${{ runner.temp }}/aus/padwerk-mac.zip
+            ${{ runner.temp }}/fotos
+      # Auf dem Bau-Zweig landet das fertige ZIP gleich in downloads/. Von dort nach main übernehmen.
+      - name: ZIP und Fotos auf dem Bau-Zweig ablegen
+        if: github.ref == 'refs/heads/padwerk-bau'
+        run: |
+          mkdir -p tools/padwerk/fotos
+          cp "$RUNNER_TEMP/aus/padwerk-mac.zip" downloads/
+          cp "$RUNNER_TEMP"/fotos/*.png tools/padwerk/fotos/
+          git config user.name "padwerk-bau"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add downloads/padwerk-mac.zip tools/padwerk/fotos
+          git commit -m "Padwerk: fertiges Programm [still]" && git push
