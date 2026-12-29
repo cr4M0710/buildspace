@@ -35,8 +35,8 @@ final class Trackpad {
     var anzahl: Int { geraete.count }
 
     static var symboleDa: Bool {
-        ["MTDeviceCreateList", "MTRegisterContactFrameCallback", "MTDeviceStart", "MTDeviceStop"]
-            .allSatisfy { mtGriff != nil && dlsym(mtGriff, $0) != nil }
+        let namen: [String] = ["MTDeviceCreateList", "MTRegisterContactFrameCallback", "MTDeviceStart", "MTDeviceStop"]
+        return mtGriff != nil && namen.allSatisfy { (n: String) in dlsym(mtGriff, n) != nil }
     }
 
     private static let rueckruf: MTRueckruf = { geraet, daten, anzahl, _, _ in

@@ -3,7 +3,8 @@ const D = window.PadDaten, SYM = window.PadSymbole;
 const $ = (s, w = document) => w.querySelector(s), $$ = (s, w = document) => [...w.querySelectorAll(s)];
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ic = (n) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${SYM[n] || SYM["circle-dashed"]}</svg>`;
-const icA = (a) => ic((D.AKTIONEN[a.k] || D.AKTIONEN.nichts).ic);
+const PFEIL = { 123: "arrow-left", 124: "arrow-right", 36: "play", 49: "play", 53: "x" };
+const icA = (a) => ic((a.k === "tasten" && !(a.m || []).includes("cmd") && PFEIL[a.code]) || (D.AKTIONEN[a.k] || D.AKTIONEN.nichts).ic);
 const klon = (x) => JSON.parse(JSON.stringify(x));
 
 /* ---------- Verbindung zur Mac-App ---------- */
@@ -11,7 +12,7 @@ const bruecke = window.webkit && window.webkit.messageHandlers && window.webkit.
 const senden = (t, d = {}) => { if (bruecke) bruecke.postMessage({ t, ...d }); else if (window.padProbe) window.padProbe(t, d); };
 
 let C = D.pruefen(null), status = { erlaubt: true, pads: 1, ort: true, login: false, version: "" };
-let tab = "belegung", akt = "standard", wahl = "top:0", suche = "", apps = null, kurzbefehle = null, warten = null, frueher = null;
+let tab = "belegung", akt = "standard", wahl = "top:0", suche = "", apps = null, kurzbefehle = null, warten = null;
 const L = () => C.layouts.find((l) => l.id === akt) || C.layouts[0];
 
 let spaeter;
@@ -35,7 +36,7 @@ function toast(text, zurueck) {
 }
 
 window.padwerk = (m) => {
-  if (m.t === "config") { frueher = m.config; C = D.pruefen(m.config); if (!m.config) sichern(true); if (!C.layouts.some((l) => l.id === akt)) akt = C.layouts[0].id; senden("vorschau", { id: akt }); if (!apps) senden("apps"); zeichne(); }
+  if (m.t === "config") { C = D.pruefen(m.config); if (!m.config) sichern(true); if (!C.layouts.some((l) => l.id === akt)) akt = C.layouts[0].id; senden("vorschau", { id: akt }); if (!apps) senden("apps"); zeichne(); }
   else if (m.t === "status") { const neu = JSON.stringify(m) !== JSON.stringify(status); const warErlaubt = status.erlaubt; status = m; if (neu) { rahmen(); if (tab === "einstellungen") zeichne(); if ($("#dialog").open && $("#dialog").dataset.art === "start") startDialog(); else if (!m.erlaubt && (warErlaubt || !startGezeigt)) startDialog(); } }
   else if (m.t === "apps") { apps = m.apps; zeichne(); if ($("#dialog").open && $("#dialog").dataset.art === "apps") $("#dialog").neu(); }
   else if (m.t === "kurzbefehle") { kurzbefehle = m.namen; if (warten) zeichneInsp(); }
@@ -103,7 +104,7 @@ function padBild(l) {
     else if (z === "middle" && l.middle.mode === "zeichnen") {
       titel = "Formen in der Mitte";
       const fs = C.shapes.filter((s) => l.middle.shapes[s.id] && l.middle.shapes[s.id].k !== "nichts");
-      innen = fs.length ? `<span class="formreihe">${fs.slice(0, 10).map((s) => `<span>${formBild(s)}<em>${esc(l.middle.shapes[s.id].n)}</em></span>`).join("")}</span>${fs.length > 10 ? `<b>und ${fs.length - 10} weitere</b>` : ""}` : `${ic("signature")}<b>Noch keine Form belegt</b>`;
+      innen = fs.length ? `<span class="formreihe">${fs.slice(0, 8).map((s) => `<span>${formBild(s)}<em>${esc(l.middle.shapes[s.id].n)}</em></span>`).join("")}</span>${fs.length > 8 ? `<b>und ${fs.length - 8} weitere</b>` : ""}` : `${ic("signature")}<b>Noch keine Form belegt</b>`;
     } else { kl += " aus"; titel = { top: "Tasten oben einschalten", left: "Regler links einschalten", right: "Regler rechts einschalten", bottom: "Regler unten einschalten", middle: "Mitte: normales Trackpad" }[z]; innen = z === "middle" ? `${ic("mouse-pointer-2")}<b>Normales Trackpad</b>` : ic("plus"); }
     return `<button class="${kl}${wahl === z ? " on" : ""}" data-z="${z}" style="${lage(f)}" aria-label="${esc(titel)}" title="${esc(titel)}" aria-pressed="${wahl === z}"><i>${innen}</i></button>`;
   }).join("");
@@ -258,7 +259,7 @@ let lehrer = null;
 function lernen() {
   const proben = [];
   const bild = (fehler) => {
-    dialog("lernen", `<h2>Neue Form beibringen</h2><p>Zeichne deine Form dreimal in dieselbe Richtung. ${bruecke ? `${kappen()} ${C.trigger.mode === "doppelt" ? "doppelt tippen" : "halten"} und mit einem Finger auf dem Trackpad zeichnen. Oder` : "Du kannst"} mit gedrückter Maustaste hier im Feld.</p>
+    dialog("lernen", `<h2>Neue Form beibringen</h2><p>Zeichne deine Form dreimal in dieselbe Richtung. ${bruecke ? `${kappen()} ${C.trigger.mode === "doppelt" ? "doppelt tippen" : "halten"} und mit einem Finger auf dem Trackpad zeichnen, oder` : "Zeichne"} mit gedrückter Maustaste hier im Feld.</p>
       <canvas class="tafel" width="1132" height="730" aria-label="Zeichenfeld"></canvas>
       <div class="proben">${[0, 1, 2].map((i) => `<div class="${proben[i] ? "da" : ""}">${proben[i] ? formBild({ samples: [proben[i]] }) : i + 1}</div>`).join("")}</div>
       <label class="feld">Name<input type="text" id="formName" maxlength="40" placeholder="Zum Beispiel Stern" value="${esc(name)}"></label>
