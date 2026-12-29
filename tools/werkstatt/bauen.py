@@ -20,7 +20,8 @@ def sprite(text):
 
 ic_html = lambda t: re.sub(r'\{\{([a-z0-9-]+)\}\}', r'<svg class="ic" aria-hidden="true"><use href="#i-\1"/></svg>', t)
 
-def seite(slug, titel, beschreibung, css, body, js, tour, extra_head='', extra_skripte='', kategorie='schule'):
+def seite(slug, titel, beschreibung, css, body, js, tour, extra_head='', extra_skripte='', kategorie='schule', kurzcheck=False):
+    if kurzcheck: js += '\n</script>\n<script id="kurzcheck">\n' + lies(HIER + '/kurzcheck.js')
     vorbild = lies(ROOT + '/flaechenwerkstatt.html')
     lk = vorbild[vorbild.index('/* Schalter hell/dunkel */'):]; lk = lk[:lk.index('</style>')]
     i = vorbild.index('<script>(function(){"use strict";\nif(/[?&]embed'); schalter = vorbild[i:vorbild.index('</script>', i) + 9]
@@ -80,7 +81,7 @@ if __name__ == '__main__':
     if sys.argv[1:2] == ['stil']:
         for p in sorted(glob.glob(ROOT + '/*.html')):
             t = lies(p); m = re.search(r'(<style id="werkstatt-stil">\n).*?(</style>)', t, re.S)
-            if m: open(p, 'w', encoding='utf8').write(t[:m.end(1)] + STIL() + t[m.start(2):]); print('Stil', os.path.basename(p))
+            if m: t = t[:m.end(1)] + STIL() + t[m.start(2):]; t = re.sub(r'(<script id="kurzcheck">\n).*?(\n</script>)', lambda k: k.group(1) + lies(HIER + '/kurzcheck.js').strip() + k.group(2), t, flags=re.S); open(p, 'w', encoding='utf8').write(t); print('Stil', os.path.basename(p))
     elif sys.argv[1:2] == ['symbole']:
         p = os.path.join(ROOT, sys.argv[2]); t = lies(p); o = re.sub(r'<svg id="symbole".*?</svg>', '', t, count=1, flags=re.S)
         open(p, 'w', encoding='utf8').write(re.sub(r'<svg id="symbole".*?</svg>', lambda _: sprite(o), t, count=1, flags=re.S))

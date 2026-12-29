@@ -65,7 +65,7 @@ def convert(name, patch):
     def bild(m):
         with open(os.path.join(REPO, m.group(0)), 'rb') as f:
             return 'data:image/webp;base64,' + base64.b64encode(f.read()).decode()
-    s = re.sub(r'assets/(?:flaechen-koerper|brueche|prozent|dezimal|stellenwert)/[a-z]+\.webp', bild, s)
+    s = re.sub(r'assets/(?:flaechen-koerper|brueche|prozent|dezimal|stellenwert|strahl)/[a-z]+\.webp', bild, s)
     # 7) dateispezifische Anpassungen
     if patch:
         for a, b in patch.get('replace', []):
