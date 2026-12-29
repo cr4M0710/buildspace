@@ -320,6 +320,7 @@ details.learn .lb{ padding:0 0 12px; font-size:17px; line-height:1.5; }
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="flott.js"></script>
+<script src="szene.js"></script>
 <script>
 (function(){
 'use strict';
@@ -997,7 +998,7 @@ function buildFabrik(a){
   const scr = canvasSprite(512,256,4.4,drawMachine); scr.position.set(3.8,5.2,2.2); g.add(scr);
   cRect(a.x+3.8,a.z+2.2,6.1,1.6);
   const o1 = addObj({id:'o_f1',area:a.id,name:'Prüfmaschine',tasks:['f1','f1b','f1c'],x:a.x+3.8,z:a.z+2.2,hitR:2.6,hitH:6,markerY:7.7});
-  o1.fx = { set(done){ lampMat.color.setHex(done?0x43a047:0xe53935); } };
+  o1.fx = { set(done){ farbSetz(lampMat, done?0x43a047:0xe53935); } };
   person(g,-4.2,0,{body:0xf2b632,hat:'helmet',hatColor:0xffd23f,skin:0xe3ae80,pants:0x2d3748}); blobShadow(g,-4.2,0);
   cCircle(a.x-4.2,a.z,.7);
   addObj({id:'o_f2',area:a.id,name:'Vorarbeiter Jonas',tasks:['f2','f2b','f2c'],x:a.x-4.2,z:a.z,hitR:1.5,hitH:3.6,markerY:4.0});
@@ -1119,7 +1120,7 @@ const player = {x:0, z:7, ang:Math.PI, phase:0, speed:7.2};
 function applyObjects(inst){
   OBJS.forEach((o,k) => {
     const done = objDone(o);
-    o.marker.material.color.setHex(done ? 0x37c871 : 0xffc928);
+    farbSetz(o.marker.material, done ? 0x37c871 : 0xffc928);
     o.marker.scale.setScalar(done ? .7 : 1);
     o.marker.visible = !o.requires || objDone(objById(o.requires));
     if(o.fx) o.fx.set(done, inst);
@@ -1607,12 +1608,16 @@ function update(dt){
   if(mapOn){ mapTick += dt; if(mapTick > .15){ mapTick = 0; drawMap(); } }
 }
 
+let szLook = null; const vNull = new THREE.Vector3();
+/* Farbwechsel im laufenden Spiel: mit szene.js rechnet Three.js linear */
+const farbSetz = (m,c) => { m.color.setHex(c); if(szLook) m.color.convertSRGBToLinear(); };
 let last = performance.now();
 function frame(now){
   requestAnimationFrame(frame);
   const raw = now - last; last = now;
   const dt = Math.min(.05, raw/1000);
   update(dt);
+  if(szLook) szLook.update(mode === 'start' ? vNull : playerRoot.position);
   renderer.render(scene, camera);
   // einfache Leistungsanpassung für ältere Geräte
   frameEma = frameEma*.95 + Math.min(raw,100)*.05;
@@ -1621,6 +1626,11 @@ function frame(now){
 
 /* Start */
 loadProg(); resize(); applyAll(true); buildStart(); updateHUD(); snapCamera();
+/* Licht, weiche Schatten und natürliche Farben (szene.js); ohne die Datei läuft die Insel wie bisher */
+if(window.BuildspaceSzene) try{
+  szLook = BuildspaceSzene.aufwerten(renderer, scene, {sonne:sun, himmel:[0x5fb4ec,0xcdeefb], grund:0x86b46a, schattenRadius:30, belichtung:.66, sonnenKraft:1.25});
+  shadowMat.opacity = 0;                       // gemalte Schattenscheiben: jetzt gibt es echte
+}catch(e){ szLook = null; }
 requestAnimationFrame(frame);
 
 /* Kleines Debug-/Testobjekt (für Lehrkräfte und Tests, beeinflusst das Spiel nicht) */
