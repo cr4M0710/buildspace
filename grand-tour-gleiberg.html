@@ -121,7 +121,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
   <h1><span>Grand Tour</span><span>Gleiberg</span></h1>
   <p>Krofdorf-Gleiberg, Launsbach und Wißmar als offene Welt: Lauf durch die Gassen, tritt in die Pedale, gib Gas und steig auf die Burg.</p>
   <div id="lade"><div class="spur"><i></i></div><span>Karte wird geladen</span></div>
-  <div id="quelle">Gelände, Häuser und Straßen: Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation, für das Spiel bearbeitet. Höhen, Burgmauern und Dächer aus DGM1/DOM1. Wißmar und Launsbach: © GeoBasis-DE / BKG 2026 (basemap.de), CC BY 4.0, bearbeitet. Verkehrsregeln: © OpenStreetMap-Mitwirkende (ODbL). Bewegungen: mocap.cs.cmu.edu. Burg und Fassaden von 49 Häusern nach Fotos auf Wikimedia Commons nachempfunden, alle übrigen im Ortsstil erfunden. Personen, Aufträge und Betriebe sind erfunden. <span id="bsl"><a href="index.html" style="color:inherit">Zu buildspace</a> · <a href="impressum.html" style="color:inherit">Impressum</a> · <a href="datenschutz.html" style="color:inherit">Datenschutz</a></span></div>
+  <div id="quelle">Gelände, Häuser und Straßen: Geobasisdaten © Hessische Verwaltung für Bodenmanagement und Geoinformation, für das Spiel bearbeitet. Höhen, Burgmauern und Dächer aus DGM1/DOM1. Wißmar und Launsbach: © GeoBasis-DE / BKG 2026 (basemap.de), CC BY 4.0, bearbeitet. Verkehrsregeln: © OpenStreetMap-Mitwirkende (ODbL). Oberflächen, Laub und Wolken: Bilder mit Canva erzeugt. Bewegungen: mocap.cs.cmu.edu. Burg und Fassaden von 49 Häusern nach Fotos auf Wikimedia Commons nachempfunden, alle übrigen im Ortsstil erfunden. Personen, Aufträge und Betriebe sind erfunden. <span id="bsl"><a href="index.html" style="color:inherit">Zu buildspace</a> · <a href="impressum.html" style="color:inherit">Impressum</a> · <a href="datenschutz.html" style="color:inherit">Datenschutz</a></span></div>
 </div>
 <div id="menue" class="weg" role="dialog" aria-label="Menü"><nav role="tablist"></nav><div class="seite"></div></div>
 <div id="laden" class="weg" role="dialog" aria-label="Fahrradladen"><div></div></div>
@@ -163,7 +163,7 @@ async function ladeWelt(melde2) {
     return i;
   };
   let hb, kb;
-  [W.boden, W.wege, W.licht, hb, kb] = await Promise.all([bild2("boden.webp"), bild2("wege.webp"), bild2("licht.webp"), bild2("hoehen.webp"), bild2("klassen.webp")]);
+  [W.boden, W.wege, W.licht, hb, kb, W.stoff, W.blatt, W.nadel, W.rinde, W.wolken] = await Promise.all([bild2("boden.webp"), bild2("wege.webp"), bild2("licht.webp"), bild2("hoehen.webp"), bild2("klassen.webp"), bild2("stoff.webp"), bild2("blatt.webp"), bild2("nadel.webp"), bild2("rinde.webp"), bild2("wolken.webp")]);
   melde2(0.45, "Häuser werden gebaut");
   hoehenLesen(hb, j.h0);
   const dez = (s) => {
@@ -557,6 +557,11 @@ function latlon(x, z) {
 
 // game/js/shader.js
 import * as THREE2 from "three";
+
+// game/js/stoffdaten.js
+var STOFF = { "g": 768, "n": ["asphalt", "gras", "schotter", "acker", "laub", "pflaster", "putz", "ziegel", "schiefer", "stein"], "m": [[0.2317, 0.234, 0.2116], [0.0886, 0.1586, 0.034], [0.4292, 0.3299, 0.2017], [0.3591, 0.2355, 0.1166], [0.1669, 0.0744, 0.0415], [0.2457, 0.2412, 0.2245], [0.6829, 0.631, 0.5405], [0.3821, 0.1087, 0.0431], [0.0792, 0.0911, 0.103], [0.4098, 0.3708, 0.3029]] };
+
+// game/js/shader.js
 var U = { nacht: { value: 0 }, nass: { value: 0 }, zeit: { value: 0 }, sonne: { value: new THREE2.Vector3(0, 1, 0) } };
 var RAUSCH = `
 float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
@@ -568,6 +573,49 @@ vec3 stein(vec2 p,out float fu){vec2 i=floor(p),f=fract(p);float d1=9.,d2=9.;vec
 `;
 var RELIEF = `{vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);vec3 r1=cross(sy,normal),r2=cross(normal,sx);float de=dot(sx,r1);
  vec2 dH=clamp(vec2(dFdx(relief),dFdy(relief)),-.03,.03);vec3 nn=abs(de)*normal-sign(de)*(dH.x*r1+dH.y*r2);if(dot(nn,nn)>1e-16)normal=normalize(nn);}`;
+var stapel = null;
+function stoffe(renderer2) {
+  if (stapel) return stapel;
+  const G2 = STOFF.g, n = STOFF.n.length, c = document.createElement("canvas");
+  c.width = c.height = G2;
+  const g = c.getContext("2d", { willReadFrequently: true }), d = new Uint8Array(G2 * G2 * 4 * n);
+  for (let i = 0; i < n; i++) {
+    g.drawImage(W.stoff, i % 5 * G2, (i / 5 | 0) * G2, G2, G2, 0, 0, G2, G2);
+    d.set(g.getImageData(0, 0, G2, G2).data, i * G2 * G2 * 4);
+  }
+  c.width = 1;
+  const t = stapel = new THREE2.DataArrayTexture(d, G2, G2, n);
+  t.format = THREE2.RGBAFormat;
+  t.type = THREE2.UnsignedByteType;
+  t.colorSpace = THREE2.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE2.RepeatWrapping;
+  t.minFilter = THREE2.LinearMipmapLinearFilter;
+  t.magFilter = THREE2.LinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = Math.min(matchMedia("(pointer:coarse)").matches ? 4 : 8, renderer2?.capabilities.getMaxAnisotropy() || 4);
+  t.needsUpdate = true;
+  t.onUpdate = () => {
+    t.image.data = null;
+    t.onUpdate = null;
+  };
+  return t;
+}
+var STOFFE = `uniform highp sampler2DArray tX;
+const vec3 MW[${STOFF.n.length}]=vec3[${STOFF.n.length}](${STOFF.m.map((m) => `vec3(${m.map((v) => v.toFixed(4)).join(",")})`).join(",")});
+vec3 st(int l,vec2 q,vec2 a,vec2 b){return textureGrad(tX,vec3(q,float(l)),a,b).rgb/MW[l];}
+float hell(vec3 c){return dot(c,vec3(.3,.59,.11));}
+`;
+var waldT = null;
+function waldTex() {
+  if (waldT) return waldT;
+  const w = W.kb, h = W.kh, d = new Uint8Array(w * h);
+  for (let i = 0; i < d.length; i++) d[i] = W.kl[i] === 4 ? 255 : 0;
+  const t = waldT = new THREE2.DataTexture(d, w, h, THREE2.RedFormat);
+  t.minFilter = t.magFilter = THREE2.LinearFilter;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
+}
 function gelaendeMaterial(renderer2) {
   const tx = (img, srgb) => {
     const t = new THREE2.Texture(img);
@@ -582,10 +630,12 @@ function gelaendeMaterial(renderer2) {
   const m = new THREE2.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   const boden3 = tx(W.boden, true), wege = tx(W.wege, false), licht = tx(W.licht, false);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tB: { value: boden3 }, tW: { value: wege }, tL: { value: licht }, uNass: U.nass });
+    Object.assign(s.uniforms, { tB: { value: boden3 }, tW: { value: wege }, tL: { value: licht }, tX: { value: stoffe(renderer2) }, tK: { value: waldTex() }, uNass: U.nass });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=position;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec3 vP;uniform sampler2D tB,tW,tL;uniform float uNass;float rauh=1.;float relief=0.;${RAUSCH}`).replace("#include <map_fragment>", `
+varying vec3 vP;uniform sampler2D tB,tW,tL,tK;uniform float uNass;float rauh=1.;float relief=0.;${RAUSCH}${STOFFE}
+// zwei verschieden große, gedrehte Lagen wechseln sich fleckweise ab: keine sichtbare Wiederholung
+vec3 lage(int l,vec2 p,vec2 a,vec2 b,float s,float m){const mat2 D=mat2(.809,.588,-.588,.809);if(m<.01)return st(l,p/s,a/s,b/s);float t=s*1.43;vec3 q=st(l,D*p/t+.37,D*a/t,D*b/t);return m>.99?q:mix(st(l,p/s,a/s,b/s),q,m);}`).replace("#include <map_fragment>", `
  vec2 uvw=vec2((vP.x-(${OX}.))/${BREITE}.,(vP.z-(${OZ}.))/${TIEFE}.);
  float innen=step(0.,uvw.x)*step(uvw.x,1.)*step(0.,uvw.y)*step(uvw.y,1.);
  vec3 luft=texture2D(tB,clamp(uvw,.002,.998)).rgb;vec4 w=texture2D(tW,uvw);
@@ -598,15 +648,21 @@ varying vec3 vP;uniform sampler2D tB,tW,tL;uniform float uNass;float rauh=1.;flo
  vec3 halm=mix(vec3(.066,.105,.026),vec3(.155,.18,.055),n1);
  vec3 erde=luft*vec3(.74,.69,.60)*(.76+.36*n1);
  vec3 c=mix(erde,mix(luft*.72,halm,.62),gr);
- float korn=mix(1.,.62+.5*n2+.28*n3,nah);c*=korn;relief=(n2*.016+n3*.007)*nah;
+ vec2 px=dFdx(p),py=dFdy(p);float wl=smoothstep(.38,.62,fbm(p*.31+5.));
+ float wald=smoothstep(.35,.65,texture2D(tK,uvw).r)*innen;
+ vec3 sg=vec3(1.),se=vec3(1.);if(gr>.01)sg=lage(1,p,px,py,2.3,wl);if(gr<.99)se=lage(3,p,px,py,2.2,wl);
+ sg=pow(sg,vec3(1.35));se=pow(se,vec3(1.35));
+ c=mix(erde*mix(vec3(hell(se)),se,.5),mix(luft*.72,halm,.62)*mix(vec3(hell(sg)),sg,.5),gr);float hs=mix(hell(se),hell(sg),gr);
+ if(wald>.01){vec3 sl=lage(4,p,px,py,1.9,wl);float lw=wald*smoothstep(.34,.60,fbm(p*.33+9.)*.75+fbm(p*1.7)*.35);c=mix(c,mix(luft*.8,vec3(.105,.062,.036),.72)*pow(sl,vec3(.9)),lw*.82);hs=mix(hs,hell(sl),lw);}
+ float korn=mix(1.,.80+.4*n2,nah);c*=korn;relief=(n2*.010+min(hs,2.)*.016)*nah;
  float weitweg=smoothstep(.0,1.,1.-innen);c=mix(c,mix(vec3(.14,.17,.07),vec3(.3,.27,.15),smoothstep(.4,.6,fbm(p*.006)))*(.7+.5*n1),weitweg);
  rauh=1.;
  // Wege
  float hw=w.b*8.,as=smoothstep(.25,.6,w.g),geh=step(2.92,hw)*step(.47,w.g),sd=(w.r-.5)*8.+.45*geh;float aa=clamp(fwidth(sd),.02,.6);
  float weg=smoothstep(-aa,aa,sd-.05)*innen;
  if(weg>.0){
-  float lap=ns(p*1.7),fl=fbm(p*.12);
-  vec3 asph=vec3(.098,.099,.102)*(.78+.5*fl)*(mix(1.,.7+.6*ns(p*44.),nah*FD(44.)));
+  vec3 so=vec3(1.),sa_=vec3(1.);if(as<.99)so=lage(2,p,px,py,1.9,wl);if(as>.01)sa_=lage(0,p,px,py,2.6,wl);float lap=ns(p*1.7),fl=fbm(p*.12);
+  vec3 asph=vec3(.098,.099,.102)*(.78+.5*fl)*mix(vec3(1.),sa_,.85);
   asph*=.94+.12*ns(p*.9);
   float flick=step(.80,ns(floor(p*vec2(.18,.24))*3.7));asph*=1.-.14*flick;
   float spur=smoothstep(.55,.0,abs(abs(hw-sd-0.)-1.5)-.25);asph*=1.-.1*spur;
@@ -616,17 +672,17 @@ varying vec3 vP;uniform sampler2D tB,tW,tL;uniform float uNass;float rauh=1.;flo
   vec2 q=normalize(gd+vec2(1e-5));float laengs=dot(p,vec2(-q.y,q.x));
   vec2 st=vec2(laengs*5.,sd*5.);st.x+=.5*mod(floor(st.y),2.);vec2 fu=abs(fract(st)-.5);
   float gf=1.-smoothstep(.10,.38,max(fwidth(laengs),aa)*5.);float fug=smoothstep(.40,.48,max(fu.x,fu.y))*nah*gf;
-  vec3 plat=vec3(.40,.375,.335)*(.82+.28*h1(floor(st)))*(.85+.3*n1);plat=mix(plat,vec3(.37,.345,.31),1.-nah*gf);plat*=1.-.45*fug;
+  vec2 pq=vec2(laengs,sd)/.8;vec3 sp=mix(vec3(1.),lage(5,vec2(laengs,sd),dFdx(vec2(laengs,sd)),dFdy(vec2(laengs,sd)),1.35,0.),nah*gf);vec3 plat=vec3(.335,.325,.305)*(.82+.36*n1)*sp;plat*=1.-.10*fug;
   float ab=aa*1.2;
   float imGeh=geh*(1.-smoothstep(1.33-ab,1.33+ab,sd));
   float bord=geh*smoothstep(1.33-ab,1.33+ab,sd)*(1.-smoothstep(1.5-ab,1.5+ab,sd));
   float rinne=geh*smoothstep(1.5-ab,1.5+ab,sd)*(1.-smoothstep(1.78-ab,1.78+ab,sd));
   asph*=1.-.35*rinne;
   vec3 k=mix(asph,plat,imGeh);k=mix(k,vec3(.52,.505,.475)*(.85+.2*n2),bord);
-  relief=mix(relief,ns(p*60.)*.006*nah*FD(60.),1.);relief+=imGeh*.09*(1.-fug*.10)+bord*.1;
+  relief=mix(mix(hell(so)*.022,hell(asph)*.09,as)*nah,relief,0.);relief+=imGeh*.09*(1.-fug*.10)+bord*.1;
   // Mittelmarkierung auf der Umgehung / Landstraße
   // Feldweg: Schotter mit Grasnarbe
-  float mitte=hw-sd;vec3 schot=mix(vec3(.36,.31,.235),luft*1.15,.45)*(.75+.35*n1)*mix(1.,.65+.7*ns(p*22.),nah*FD(22.));
+  float mitte=hw-sd;vec3 schot=mix(vec3(.36,.31,.235),luft*1.15,.45)*(.75+.35*n1)*so;
   float narbe=smoothstep(.55,.2,abs(mitte)+.25*n2)*smoothstep(1.2,1.7,hw);
   schot=mix(schot,halm*(.7+.6*n2),narbe*.85);
   vec3 wc=mix(schot,k,as);c=mix(c,wc,weg);
@@ -640,35 +696,38 @@ varying vec3 vP;uniform sampler2D tB,tW,tL;uniform float uNass;float rauh=1.;flo
   };
   return m;
 }
-function fassadenMaterial() {
+function fassadenMaterial(renderer2) {
   const m = new THREE2.MeshStandardMaterial({ vertexColors: true, side: THREE2.DoubleSide, roughness: 0.9, metalness: 0 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uNacht: U.nacht, uNass: U.nass });
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aW,aS;varying vec4 vW,vS;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=aW;vS=aS;");
+    Object.assign(s.uniforms, { uNacht: U.nacht, uNass: U.nass, tX: { value: stoffe(renderer2) } });
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aW,aS;varying vec4 vW,vS;varying vec3 vQ;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=aW;vS=aS;vQ=position;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec4 vW,vS;uniform float uNacht,uNass;float rauh=.92,relief=0.,metall=0.;vec3 leucht=vec3(0.);${RAUSCH}${STEIN}
+varying vec4 vW,vS;varying vec3 vQ;uniform float uNacht,uNass;float rauh=.92,relief=0.,metall=0.;vec3 leucht=vec3(0.);${RAUSCH}${STEIN}${STOFFE}
 vec2 fw;
 float kasten(vec2 p,vec2 c,vec2 h){vec2 d=abs(p-c);vec2 k=1.-smoothstep(h-fw,h+fw,d);return k.x*k.y;}
 void bau(inout vec3 c){
  float art=floor(vS.x+.5),sa=floor(vS.y*500.+.5)/500.,u=vW.x,v=vW.y,L=floor(vW.z*20.+.5)/20.,E=floor(vW.w*20.+.5)/20.;
  fw=clamp(fwidth(vec2(u,v))*.6,vec2(.004),vec2(.5));float fern=smoothstep(.12,.45,max(fw.x,fw.y));
+ vec2 uv_=vec2(u,-v),dx_=dFdx(uv_),dy_=dFdy(uv_),ver=vec2(sa*7.3,sa*3.1);
+#define STOFF(l,s) st(l,uv_/(s)+ver,dx_/(s),dy_/(s))
  float g=ns(vec2(u,v)*14.),fl=fbm(vec2(u*.5+sa*31.,v*.5));
- if(art>12.5){c*=.92+.08*mix(.5,g,1.-fern);return;}
+ if(art>12.5){vec3 qx=dFdx(vQ),qy=dFdy(vQ);vec3 qn=normalize(cross(qx,qy));float ob=smoothstep(.3,.5,abs(qn.y)),kr=smoothstep(.93,.985,abs(qn.y));vec3 bp=mix(STOFF(5,vec2(1.35)),mix(st(9,vQ.xz/3.7,qx.xz/3.7,qy.xz/3.7),st(5,vQ.xz/1.35,qx.xz/1.35,qy.xz/1.35),kr),ob);c*=mix(vec3(1.),bp,.75)*(.86+.28*fl);relief=hell(bp)*.012*(1.-fern);return;}
  if(art>9.5){ // Dächer
   if(art<10.5||art>11.5){bool schiefer=art>11.5;float rh=schiefer?.2:.34,rb=schiefer?.24:.24;float r=v/rh,ri=floor(r),rf=fract(r);float uu=u/rb+(schiefer?.5*mod(ri,2.):0.);float t=h1(vec2(floor(uu),ri)+sa*17.);
-   float well=schiefer?0.:.5+.5*cos(fract(uu)*6.283);
-   float sch=mix(1.,(.66+.42*smoothstep(0.,.3,rf))*(schiefer?(.8+.35*t):(.72+.34*well)*(.86+.24*t)),1.-fern);
-   c*=sch*(.8+.42*fl);relief=((1.-rf)*.03+well*.03)*(1.-fern);rauh=.86;
+   vec3 zt=schiefer?STOFF(8,vec2(1.5,1.7)):STOFF(7,vec2(1.75,2.05));zt=mix(vec3(hell(zt)),zt,schiefer?.8:.45);
+   c*=pow(zt,vec3(1.15))*(.8+.42*fl);relief=min(hell(zt),1.6)*.05*(1.-fern);rauh=schiefer?.68:.84;
    if(vS.z>.5){vec2 pa=vec2(1.05,1.7);vec2 q=vec2(u-L*.5,v-E*.5);vec2 hf=floor(vec2(L*.36,E*.38)/pa)*pa;if(abs(q.x)<hf.x&&abs(q.y)<hf.y){vec2 z=fract(q/pa);vec2 ff=fw/pa;float rahm=max(smoothstep(.465-ff.x,.485,abs(z.x-.5)),smoothstep(.475-ff.y,.49,abs(z.y-.5)));vec2 ze=abs(fract(z*vec2(6.,10.))-.5);float li=smoothstep(.44,.5,max(ze.x,ze.y))*(1.-fern);
      c=mix(vec3(.012,.018,.04)+li*.05,vec3(.35),rahm*(1.-fern*.6));rauh=.12;metall=.2;relief=0.;}}
   }else{c*=.75+.5*fl;c*=.9+.2*g;rauh=.95;}
   rauh=mix(rauh,.45,uNass);return;}
  c*=.93+.1*fl+.05*g*(1.-fern);
+ vec3 pz=STOFF(6,vec2(1.5));bool putz=art<2.5||art==5.||art==6.||art==3.;
  float sockel=smoothstep(.55,.5,v);
  if(art==4.){ // Bruchstein
-  float m;vec3 z=stein(vec2(u*2.3,v*3.7),m);vec3 sf=mix(vec3(.62,.62,.64),vec3(1.12,1.04,.90),z.x);sf=mix(sf,vec3(1.35,1.18,.92),step(.86,z.y));sf=mix(sf,vec3(1.05,.66,.52),step(.965,z.y));
-  vec3 mo=c*vec3(1.12,1.08,1.0);c*=mix(vec3(.98),sf*(.78+.44*z.z)*(.86+.28*g),1.-fern*.75);c=mix(mo*(.8+.3*g),c,mix(1.,m,1.-fern));
-  float alt=fbm(vec2(u*.21,v*.13));c*=.72+.55*alt;c=mix(c,c*vec3(.72,.86,.55),smoothstep(.55,.75,fbm(vec2(u*.5+9.,v*.4)))*.5);relief=m*.032*(1.-fern);rauh=.97;return;}
+  // Mauerkronen haben keine brauchbaren Wandmaße: dort von oben aufgelegt
+  vec3 qx=dFdx(vQ),qy=dFdy(vQ);float fl_=abs(dx_.x*dy_.y-dx_.y*dy_.x)/max(length(cross(qx,qy)),1e-9);vec3 qn=normalize(cross(qx,qy));float ob=max(smoothstep(.55,.25,fl_),smoothstep(.25,.45,abs(qn.y)));
+  vec3 sf=STOFF(9,vec2(3.7));if(ob>.01)sf=mix(sf,st(9,vQ.xz/3.7,qx.xz/3.7,qy.xz/3.7),ob);sf=mix(vec3(hell(sf)),sf,.5);c*=pow(sf,vec3(.80))*vec3(.92,.95,.99);float m=min(hell(sf),1.5);
+  float alt=fbm(vec2(u*.21,v*.13));c*=.72+.55*alt;c=mix(c,c*vec3(.72,.86,.55),smoothstep(.55,.75,fbm(vec2(u*.5+9.,v*.4)))*.5);relief=m*.055*(1.-fern);rauh=.97;return;}
  if(art==7.){c*=1.-.12*sockel;return;}
  if(art==3.){ // Garage, Schuppen
   if(vS.z>.5&&L>2.2){float n=max(1.,floor(L/3.));float b=L/n,x=u-(floor(u/b)+.5)*b;float t=kasten(vec2(x,v),vec2(0.,1.08),vec2(min(1.25,b*.5-.2),1.05));float ri=smoothstep(.1,.0,abs(fract(v*4.4)-.5)-.4);
@@ -686,10 +745,11 @@ void bau(inout vec3 c){
  // Giebelfenster
  float gb=9.;if(gz){fen=false;if(ng>.3){gb=(L*.5-(v-E)/ng-abs(xm))*ng/sqrt(1.+ng*ng);float ho=L*.5-(et*fh+mitte.y+halb.y+.1)/ng;halb=vec2(.46,.56);if(ho>1.75){float sg=xm<0.?-1.:1.;x=xm-sg*1.02;zu=h1(vec2(sg+et*3.,sa*77.));zv=h1(vec2(sg*2.+et*7.,sa*41.));fen=true;}else if(ho>.62){x=xm;fen=true;}else x=9.;}}
  // Baustoffe
- if(mat==2.){float r=v/.2,ri=floor(r),rf=fract(r),uu=u/.24+.5*mod(ri,2.);float t=h1(vec2(floor(uu),ri)+sa*17.);float fu=smoothstep(.46,.5,abs(fract(uu)-.5));c=mix(vec3(.052,.058,.068),vec3(.135,.145,.16),step(.55,fract(sa*7.)))*mix(1.,(.75+.4*t)*(.72+.35*smoothstep(0.,.35,rf))*(1.-.35*fu),1.-fern)*(.85+.3*fl);relief=((1.-rf)*.018)*(1.-fern);rauh=.62;}
+ if(mat==2.){float r=v/.2,ri=floor(r),rf=fract(r),uu=u/.24+.5*mod(ri,2.);vec3 zs=STOFF(8,vec2(1.3,1.45));c=mix(vec3(.052,.058,.068),vec3(.135,.145,.16),step(.55,fract(sa*7.)))*zs*(.85+.3*fl);relief=min(hell(zs),1.8)*.022*(1.-fern);rauh=.6;}
  else if(mat==3.){float q=u/.17,t=h1(vec2(floor(q),sa*9.));float fu=smoothstep(.42,.5,abs(fract(q)-.5));c=mix(vec3(.085,.040,.024),vec3(.13,.085,.055),step(.5,fract(sa*5.)))*(.72+.5*t*(1.-fern*.7))*(.75+.4*ns(vec2(u*40.,v*2.2)))*(1.-.6*fu*(1.-fern));relief=-fu*.015*(1.-fern);}
  else if(mat==4.){vec2 q=vec2(u/.25,v/.083);q.x+=.5*mod(floor(q.y),2.);vec2 f=abs(fract(q)-.5);float t=h1(floor(q)+sa);float fu=max(smoothstep(.45,.49,f.x),smoothstep(.38,.47,f.y));c=mix(vec3(.24,.085,.05)*(.7+.55*t),vec3(.32,.29,.25),fu*.8*(1.-fern))*(.85+.25*fl);}
- else if(mat==5.){float m;vec3 z=stein(vec2(u*2.3,v*3.7),m);c=vec3(.33,.295,.235)*mix(vec3(1.),mix(vec3(.62,.62,.64),vec3(1.2,1.06,.86),z.x)*(.75+.5*z.z)*mix(1.15,1.,m),1.-fern*.8)*(.75+.5*fl);relief=m*.05*(1.-fern);}
+ else if(mat==5.){vec3 sn=STOFF(9,vec2(3.3));c=vec3(.33,.295,.235)*sn*(.75+.5*fl);relief=min(hell(sn),1.5)*.05*(1.-fern);}
+ else if(putz){c*=mix(vec3(1.),pow(pz,vec3(1.5)),.9);relief=hell(pz)*.005*(1.-fern);}
  // Fachwerk: Schwelle, Rähm, Riegel, Ständer, Streben („Mann"), im Giebel Sparren
  if(mat==1.){float bk=0.;vec2 yy=vec2(0.,y);bk=max(bk,kasten(yy,vec2(0.),vec2(9.,.13)));bk=max(bk,kasten(yy,vec2(0.,fh),vec2(9.,.12)));bk=max(bk,kasten(yy,vec2(0.,.90),vec2(9.,.065)));bk=max(bk,kasten(yy,vec2(0.,2.12),vec2(9.,.05)));
   if(gz){float xs=abs(mod(xm+.51,1.02)-.51);bk=max(bk,kasten(vec2(xs,0.),vec2(0.),vec2(.085,9.)));if(ng>.3)bk=max(bk,1.-smoothstep(.17,.17+fw.x*1.5,gb));float pd=L*.5-1.2-abs(xm);if(et<.5&&L>6.)bk=max(bk,1.-smoothstep(.075,.075+fw.x,abs(pd-y*.55+.5)*.87));}
@@ -2708,7 +2768,7 @@ function hausFern(F, p, o) {
   } else oben(p, () => o.eave);
 }
 function baueOrt(szene2) {
-  const mat = W.fassade = fassadenMaterial(), CH = 152, netze = /* @__PURE__ */ new Map(), plaene = /* @__PURE__ */ new Map(), pk2 = (x, z) => Math.floor((x - OX) / CH) + "_" + Math.floor((z - OZ) / CH);
+  const mat = W.fassade = fassadenMaterial(W.renderer), CH = 152, netze = /* @__PURE__ */ new Map(), plaene = /* @__PURE__ */ new Map(), pk2 = (x, z) => Math.floor((x - OX) / CH) + "_" + Math.floor((z - OZ) / CH);
   const netz2 = (x, z) => {
     const k = pk2(x, z);
     let n = netze.get(k);
@@ -3802,14 +3862,24 @@ var Himmel = class {
     this.r = renderer2;
     this.regen = 0;
     this.wolken = 0.42;
-    this.u = { uS: { value: new THREE7.Vector3() }, uZ: { value: new THREE7.Color() }, uH: { value: new THREE7.Color() }, uG: { value: new THREE7.Color() }, uN: { value: 0 }, uW: { value: 0.4 }, uT: { value: 0 }, uSC: { value: new THREE7.Color() } };
+    this.u = { uS: { value: new THREE7.Vector3() }, uZ: { value: new THREE7.Color() }, uH: { value: new THREE7.Color() }, uG: { value: new THREE7.Color() }, uN: { value: 0 }, uW: { value: 0.4 }, uT: { value: 0 }, uSC: { value: new THREE7.Color() }, tC: { value: null } };
+    {
+      const t = this.u.tC.value = new THREE7.Texture(W.wolken);
+      t.colorSpace = THREE7.NoColorSpace;
+      t.flipY = false;
+      t.wrapS = THREE7.RepeatWrapping;
+      t.wrapT = THREE7.ClampToEdgeWrapping;
+      t.generateMipmaps = false;
+      t.minFilter = t.magFilter = THREE7.LinearFilter;
+      t.needsUpdate = true;
+    }
     this.mat = new THREE7.ShaderMaterial({
       side: THREE7.BackSide,
       depthWrite: false,
       fog: false,
       uniforms: this.u,
       vertexShader: "varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}",
-      fragmentShader: `varying vec3 d;uniform vec3 uS,uZ,uH,uG,uSC;uniform float uN,uW,uT;
+      fragmentShader: `varying vec3 d;uniform vec3 uS,uZ,uH,uG,uSC;uniform float uN,uW,uT;uniform sampler2D tC;
 float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.07+vec2(3.1,1.7);a*=.5;}return s;}
@@ -3818,7 +3888,11 @@ void main(){vec3 v=normalize(d);float y=max(v.y,0.);float mu=dot(v,uS);
  if(uN>.05&&v.y>0.){vec2 q=v.xz/(v.y+.35)*150.;vec2 id=floor(q);float st=h(id);vec2 f=fract(q)-.5;float s=step(.986,st)*smoothstep(.28,.0,length(f))*(.35+.65*h(id+9.));c+=vec3(.8,.87,1.)*s*uN*smoothstep(.03,.25,v.y);
   vec3 mo=normalize(vec3(-.55,.48,-.6));float m=dot(v,mo);c+=vec3(.85,.88,.95)*smoothstep(.99962,.99972,m)*uN*(.75+.25*n(v.xy*160.));c+=vec3(.12,.15,.22)*pow(max(m,0.),160.)*uN;}
  c+=uSC*smoothstep(.99955,.99985,mu)*9.*step(-.02,v.y);
- if(v.y>.012){vec2 p=v.xz/(v.y+.09)*1.15+uT*.004;float f=fb(p*1.3);float de=smoothstep(1.-uW-.12,1.-uW+.30,f);float f2=fb(p*1.3+uS.xz*.12);float li=clamp((f-f2)*2.6+.62,.12,1.25);vec3 wc=mix(uH*.62+uZ*.22,uSC*.62+uH*.55,li);wc=mix(wc,wc*.55,smoothstep(.6,1.,uW));c=mix(c,wc,de*smoothstep(.012,.16,v.y)*.94);}
+ float grau=smoothstep(.55,.85,uW);
+ // Wolkenfoto rundum (zweimal), im Zenit und bei Regen gerechnete Schleier
+ if(v.y>.0&&grau<1.){float el=asin(clamp(v.y,0.,1.));vec2 q=vec2(atan(v.z,v.x)/3.14159+uT*.00035,.93-el/1.12);vec4 w=texture2D(tC,q);float de=smoothstep(.02+max(0.,.42-uW),.85,w.r)*smoothstep(0.,.06,q.y)*smoothstep(.0,.05,v.y)*(1.-grau);
+  float so=.5+.5*mu;float li=w.g*w.g*(.75+.45*so)+.04;vec3 wc=mix(uH*.40+uZ*.24,uSC*1.02+uH*.42,clamp(li,0.,1.2));wc=mix(wc,uH*.95,smoothstep(.22,.0,v.y)*.55);c=mix(c,wc,de*.97);}
+ if(v.y>.012){vec2 p=v.xz/(v.y+.09)*1.15+uT*.004;float f=fb(p*1.3);float de=smoothstep(1.-uW-.12,1.-uW+.30,f)*mix(.35*smoothstep(.55,.9,v.y),1.,grau);float f2=fb(p*1.3+uS.xz*.12);float li=clamp((f-f2)*2.6+.62,.12,1.25);vec3 wc=mix(uH*.62+uZ*.22,uSC*.62+uH*.55,li);wc=mix(wc,wc*.55,smoothstep(.6,1.,uW));c=mix(c,wc,de*smoothstep(.012,.16,v.y)*.94);}
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
@@ -3923,72 +3997,17 @@ void main(){vec3 v=normalize(d);float y=max(v.y,0.);float mu=dot(v,uS);
     return el;
   }
 };
-function kroneTex() {
-  return tex(lein(512, 512, (g, w) => {
-    g.clearRect(0, 0, w, w);
-    const R = (a, b) => zufall(a, b);
-    g.strokeStyle = "#3a3020";
-    g.lineCap = "round";
-    for (let i = 0; i < 9; i++) {
-      const a = R(i, 11) * 6.28;
-      g.lineWidth = 4;
-      g.beginPath();
-      g.moveTo(256, 256);
-      g.quadraticCurveTo(256 + Math.cos(a) * 90, 256 + Math.sin(a) * 90, 256 + Math.cos(a + 0.4) * 190, 256 + Math.sin(a + 0.4) * 190);
-      g.stroke();
-    }
-    for (let c = 0; c < 30; c++) {
-      const a = R(c, 21) * 6.28, d = Math.sqrt(R(c, 22)) * 188, cx = 256 + Math.cos(a) * d, cy = 256 + Math.sin(a) * d, h = R(c, 29);
-      for (let i = 0; i < 62; i++) {
-        const b = R(c * 200 + i, 23) * 6.28, e = Math.sqrt(R(c * 200 + i, 24)) * 56, l = R(c * 200 + i, 25);
-        const x = cx + Math.cos(b) * e, y = cy + Math.sin(b) * e;
-        g.fillStyle = `hsl(${74 + l * 22 + h * 8},${24 + l * 13}%,${15 + l * 17 + h * 9}%)`;
-        g.save();
-        g.translate(x, y);
-        g.rotate(l * 19 + b);
-        g.beginPath();
-        g.ellipse(0, 0, 7 + l * 5, 3.4 + l * 2.2, 0, 0, 7);
-        g.fill();
-        g.restore();
-      }
-    }
-  }));
-}
-function nadelTex() {
-  return tex(lein(256, 512, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.lineCap = "round";
-    g.strokeStyle = "#33291c";
-    g.lineWidth = 6;
-    g.beginPath();
-    g.moveTo(128, h);
-    g.lineTo(128, 14);
-    g.stroke();
-    for (let i = 0; i < 54; i++) {
-      const t = i / 54, y = h - 14 - t * (h - 40), L = (1 - t) ** 0.8 * 112 + 12;
-      for (const s of [1, -1]) {
-        const y2 = y - L * 0.42;
-        g.strokeStyle = "#2c2a1a";
-        g.lineWidth = 2;
-        g.beginPath();
-        g.moveTo(128, y);
-        g.lineTo(128 + s * L, y2);
-        g.stroke();
-        for (let k = 0; k < L / 4.6; k++) {
-          const q = k * 4.6 / L, x = 128 + s * L * q, yy = y + (y2 - y) * q, l = zufall(i * 31 + k, s + 3);
-          g.strokeStyle = `hsl(${95 + l * 30},${20 + l * 14}%,${10 + l * 15}%)`;
-          g.lineWidth = 2.4;
-          g.beginPath();
-          g.moveTo(x, yy);
-          g.lineTo(x + s * (3 + l * 4), yy + 9 + l * 7);
-          g.moveTo(x, yy);
-          g.lineTo(x + s * (5 + l * 4), yy - 7 - l * 5);
-          g.stroke();
-        }
-      }
-    }
-  }));
-}
+var bildTex = (img, flip = true) => {
+  const t = new THREE7.Texture(img);
+  t.colorSpace = THREE7.SRGBColorSpace;
+  t.flipY = flip;
+  t.wrapS = t.wrapT = THREE7.RepeatWrapping;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+};
+var kroneTex = () => bildTex(W.blatt);
+var nadelTex = () => bildTex(W.nadel);
 function baumGeo(art, seed) {
   const P = [], N = [], T2 = [], C = [];
   const R = (i) => zufall(seed * 77 + i, i * 0.37);
@@ -4012,7 +4031,7 @@ function baumGeo(art, seed) {
       const t = e / (E2 - 1), y = 0.75 + t * 4.05, r = (1 - t) ** 0.85 * 1.12 + 0.16, n = Math.round(9 - t * 4);
       for (let i = 0; i < n; i++) {
         const a = i / n * 6.283 + e * 2.4 + R(e * 9 + i) * 0.4, ca = Math.cos(a), sa = Math.sin(a), l = r * (0.85 + 0.3 * R(e * 7 + i)), dr = misch(0.42, -0.35, t) * l, b = l * 0.36 + 0.05;
-        const p0 = [0, y + 0.1, 0], p12 = [ca * l, y - dr, sa * l], Q = [[p0[0] + sa * b, p0[1], p0[2] - ca * b, 0, 0], [p0[0] - sa * b, p0[1], p0[2] + ca * b, 1, 0], [p12[0] - sa * b, p12[1], p12[2] + ca * b, 1, 1], [p12[0] + sa * b, p12[1], p12[2] - ca * b, 0, 1]];
+        const p0 = [-ca * l * 0.2, y + 0.13, -sa * l * 0.2], p12 = [ca * l, y - dr, sa * l], Q = [[p0[0] + sa * b, p0[1], p0[2] - ca * b, 0, 0], [p0[0] - sa * b, p0[1], p0[2] + ca * b, 1, 0], [p12[0] - sa * b, p12[1], p12[2] + ca * b, 1, 1], [p12[0] + sa * b, p12[1], p12[2] - ca * b, 0, 1]];
         const f = 0.5 + 0.45 * t + 0.12 * R(i + e);
         for (const q of [0, 1, 2, 0, 2, 3]) {
           const v = Q[q], au = v[4];
@@ -4029,7 +4048,7 @@ function baumGeo(art, seed) {
       for (let i = 0; i < n; i++) {
         const a = i / n * 6.283 + e * 1.1, ca = Math.cos(a), sa = Math.sin(a), l = r * (0.85 + 0.25 * R(e * 5 + i + 300)), dr = misch(0.42, -0.3, t) * l, hh = 0.3 + 0.16 * (1 - t);
         const f = 0.55 + 0.42 * t + 0.1 * R(i + e + 40);
-        const Q = [[0, y + hh, 0, 0, 0], [0, y - hh * 0.7, 0, 1, 0], [ca * l, y - dr - hh * 0.55, sa * l, 1, 1], [ca * l, y - dr + hh * 0.25, sa * l, 0, 1]];
+        const Q = [[-ca * l * 0.22, y + hh + 0.05, -sa * l * 0.22, 0, 0], [-ca * l * 0.22, y - hh * 0.7, -sa * l * 0.22, 1, 0], [ca * l, y - dr - hh * 0.55, sa * l, 1, 1], [ca * l, y - dr + hh * 0.25, sa * l, 0, 1]];
         for (const q of [0, 1, 2, 0, 2, 3]) {
           const v = Q[q];
           P.push(v[0], v[1], v[2]);
@@ -4049,7 +4068,7 @@ function baumGeo(art, seed) {
       for (let i = 0; i < K; i++) {
         const y = 1 - 2 * (i + 0.5) / K, s = Math.sqrt(1 - y * y), a = i * 2.39996 + l, k = 0.8 + 0.22 * R(l * 20 + i), n = [Math.cos(a) * s, y, Math.sin(a) * s];
         const c = [lc[0] + n[0] * lr * k, lc[1] + n[1] * lr * k * (art === "oval" ? 1.15 : 0.92), lc[2] + n[2] * lr * k];
-        const au = klemm(0.62 + 0.3 * y + 0.28 * (c[1] - KM) / ho + 0.12 * (Math.hypot(c[0], c[2]) - 0.5), 0.46, 1.12);
+        const au = klemm(0.62 + 0.3 * y + 0.28 * (c[1] - KM) / ho + 0.12 * (Math.hypot(c[0], c[2]) - 0.5), 0.56, 1.12);
         karte(c, [n[0] + R(l * 20 + i + 50) * 0.9 - 0.45, n[1] + 0.3, n[2] + R(l * 20 + i + 90) * 0.9 - 0.45], 0.3 + 0.13 * R(l * 20 + i + 30), R(l * 20 + i + 9) * 6, au);
       }
     }
@@ -4085,6 +4104,7 @@ var Baeume = class {
         s.uniforms.uT = U.zeit;
         s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float uT;").replace("#include <begin_vertex>", "#include <begin_vertex>\n#ifdef USE_INSTANCING\nfloat ph=instanceMatrix[3].x*.3+instanceMatrix[3].z*.21;transformed.xz+=vec2(sin(uT*1.1+ph+position.y),cos(uT*.9+ph))*.018*position.y+vec2(sin(uT*3.7+position.x*7.),cos(uT*3.1+position.z*6.))*.009;\n#endif");
         s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_begin>", "vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;");
+        if (i !== 2) s.fragmentShader = s.fragmentShader.replace("#include <alphatest_fragment>", "diffuseColor.a*=smoothstep(.10,.42,abs(dot(normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))),normalize(vViewPosition))));\n#include <alphatest_fragment>");
       };
       const m = new THREE7.InstancedMesh(baumGeo(a, i + 1), mat, 170);
       m.castShadow = true;
@@ -4095,14 +4115,8 @@ var Baeume = class {
       szene2.add(m);
       return m;
     });
-    const bark = tex(lein(64, 128, (g, w, h) => {
-      g.fillStyle = "#4a3d30";
-      g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 260; i++) {
-        g.fillStyle = `rgba(${zufall(i, 1) > 0.5 ? "20,14,9" : "120,104,86"},.35)`;
-        g.fillRect(zufall(i, 2) * w, zufall(i, 3) * h, 1.5, 6 + zufall(i, 4) * 14);
-      }
-    }));
+    const bark = bildTex(W.rinde);
+    bark.repeat.set(1, 2);
     const sg = new THREE7.CylinderGeometry(0.045, 0.095, 2.1, 7, 1, true).translate(0, 1, 0);
     {
       const a = [];
@@ -4170,7 +4184,7 @@ var Baeume = class {
       uniforms: this.fu,
       side: THREE7.DoubleSide,
       vertexShader: `attribute vec4 iA;attribute vec3 iB;uniform vec3 uSp;uniform float uR;varying vec2 u;varying vec3 vI;varying float vD,vX;void main(){u=vec2((uv.x+iB.x)/4.,uv.y);vX=uv.x*2.-1.;vI=vec3(iB.z,iB.x,uv.y);vec3 c=iA.xyz;vec3 zk=cameraPosition-c;float dS=distance(uSp.xz,c.xz);vec2 r=normalize(vec2(zk.z,-zk.x)+1e-5);float an=step(uR-1.,dS);vec3 p=c+vec3(r.x*position.x*iA.w,position.y*iA.w*iB.y,r.y*position.x*iA.w)*an;vec4 mv=viewMatrix*vec4(p,1.);vD=-mv.z;gl_Position=projectionMatrix*mv;}`,
-      fragmentShader: `uniform sampler2D tA;uniform vec3 uSo,uSC,uAm,fogColor;uniform float fogDensity;varying vec2 u;varying vec3 vI;varying float vD,vX;void main(){vec4 t=texture2D(tA,u);float a=t.a*(1.+smoothstep(60.,500.,vD)*.55);if(a<.42)discard;vec3 c=t.rgb/max(t.a,.3);c*=1.2*mix(vec3(.95,1.08,.86),vec3(1.35,1.2,.86),vI.x)*(.8+.4*fract(vI.x*7.));vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);float so=clamp(dot(rt,uSo)*vX*.55+.42+.35*(vI.z-.4)*uSo.y,0.08,1.);c*=uAm+uSC*so;float f=1.-exp(-fogDensity*fogDensity*vD*vD);gl_FragColor=vec4(mix(c,fogColor,f),1.);
+      fragmentShader: `uniform sampler2D tA;uniform vec3 uSo,uSC,uAm,fogColor;uniform float fogDensity;varying vec2 u;varying vec3 vI;varying float vD,vX;void main(){vec4 t=texture2D(tA,u);float a=t.a*(1.+smoothstep(60.,500.,vD)*.55);if(a<.42)discard;vec3 c=t.rgb/max(t.a,.3);c*=1.55*mix(vec3(.92,1.02,.98),vec3(1.22,1.10,.98),vI.x)*(.8+.4*fract(vI.x*7.));vec3 rt=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);float so=clamp(dot(rt,uSo)*vX*.55+.42+.35*(vI.z-.4)*uSo.y,0.08,1.);c*=uAm+uSC*so;float f=1.-exp(-fogDensity*fogDensity*vD*vD);gl_FragColor=vec4(mix(c,fogColor,f),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }`
@@ -4238,7 +4252,7 @@ var Baeume = class {
       q.setFromAxisAngle(up, t.w);
       M.compose(v.set(t.x, t.y, t.z), q, sc.set(t.s, t.h, t.s));
       m.setMatrixAt(Z2[t.art], M);
-      c.setRGB(misch(0.95, 1.35, t.t), misch(1.08, 1.2, t.t), 0.86).multiplyScalar(2.15 * (0.8 + 0.4 * (t.t * 7 % 1)));
+      c.setRGB(misch(0.92, 1.22, t.t), misch(1.02, 1.1, t.t), 0.98).multiplyScalar(2.9 * (0.8 + 0.4 * (t.t * 7 % 1)));
       m.setColorAt(Z2[t.art]++, c);
       if (t.art !== 3 && s < 520) this.stamm.setMatrixAt(s++, M);
     }
@@ -6776,7 +6790,7 @@ async function aufbau() {
   cam = new THREE11.PerspectiveCamera(62, 1, 0.12, 7e3);
   G.cam = cam;
   G.szene = szene;
-  G.renderer = renderer;
+  G.renderer = W.renderer = renderer;
   await ladeWelt(melde);
   await atem();
   burgEbnen();
