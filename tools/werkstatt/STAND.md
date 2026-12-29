@@ -7,7 +7,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] flaechenwerkstatt
 - [x] bruch-werkstatt
 - [x] prozent-werkstatt
-- [ ] dezimal-werkstatt
+- [x] dezimal-werkstatt
 - [ ] stellenwert-werkstatt
 - [ ] zahlenstrahl-werkstatt
 - [ ] geometrie-werkstatt
