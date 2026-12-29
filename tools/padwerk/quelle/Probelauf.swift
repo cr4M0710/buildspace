@@ -21,6 +21,7 @@ final class Probelauf {
         for (x, y) in p { Trackpad.geteilt.empfaenger([Finger(id: 7, x: x, y: y)], 1.55); warte(0.008) }
         Trackpad.geteilt.empfaenger([], 1.55); warte(0.15)
     }
+    private func strich(_ y: Double) { finger((0...20).map { (i: Int) -> (Double, Double) in (0.95, y - Double(i) * 0.02) }) }
     private func maus(_ p: CGPoint) {
         CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left)?.post(tap: .cghidEventTap); warte(0.15)
     }
@@ -43,7 +44,7 @@ final class Probelauf {
         if let h = horcher { CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, h, 0), .commonModes) }
 
         let vorher = Ton.wert
-        finger((0...20).map { (0.95, 0.9 - Double($0) * 0.02) })
+        strich(0.9)
         pruefe(app.gesten.sitzung == nil && Ton.wert == vorher, "ohne Taste bleibt das Trackpad normal")
         maus(CGPoint(x: 300, y: 300)); maus(CGPoint(x: 340, y: 320))
         pruefe(abs(ort.x - 340) < 3, "Zeiger bewegt sich normal: \(ort)")
@@ -53,11 +54,13 @@ final class Probelauf {
         Trackpad.geteilt.empfaenger([Finger(id: 7, x: 0.95, y: 0.8)], 1.55); warte(0.05)
         maus(CGPoint(x: 600, y: 500))
         pruefe(abs(ort.x - 340) < 3, "Zeiger steht beim Bedienen still: \(ort)")
-        finger((0...20).map { (0.95, 0.8 - Double($0) * 0.02) })
+        strich(0.8)
         if let v = vorher { pruefe(abs((Ton.wert ?? v) - v) > 0.05 || v > 0.95, "Lautstärke geändert: \(v) → \(Ton.wert ?? -1)") }
 
         gesehen = []
-        let haken = (0...12).map { (0.35 + Double($0) * 0.006, 0.6 + Double($0) * 0.013) } + (1...20).map { (0.422 + Double($0) * 0.0073, 0.756 - Double($0) * 0.0176) }
+        var haken: [(Double, Double)] = []
+        for i in 0...12 { let t = Double(i); haken.append((0.35 + t * 0.006, 0.6 + t * 0.013)) }
+        for i in 1...20 { let t = Double(i); haken.append((0.422 + t * 0.0073, 0.756 - t * 0.0176)) }
         finger(haken)
         pruefe(gesehen.count == 1 && gesehen[0].0 == 8 && gesehen[0].1 == 0x10_0000, "Haken sendet ⌘C: \(gesehen)")
         taste(false)
