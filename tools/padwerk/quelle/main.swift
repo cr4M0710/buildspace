@@ -489,6 +489,14 @@ final class Padwerk: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WK
 let args = CommandLine.arguments
 if args.count > 2, args[1] == "--selbsttest" { exit(Selbsttest.alles(args[2])) }
 let anwendung = NSApplication.shared
+if args.count > 2, args[1] == "--probelauf", let d = FileManager.default.contents(atPath: args[2]),
+   let j = try? JSONSerialization.jsonObject(with: d) as? Dict {
+    let p = Padwerk(fotos: nil)
+    anwendung.delegate = p
+    anwendung.setActivationPolicy(.accessory)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { p.roh = j; p.konfig = Konfiguration(j); Probelauf(p).los() }
+    anwendung.run()
+}
 let padwerk = Padwerk(fotos: args.count > 2 && args[1] == "--fotos" ? args[2] : nil)
 anwendung.delegate = padwerk
 anwendung.setActivationPolicy(.accessory)
