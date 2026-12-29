@@ -1326,7 +1326,7 @@ const posts = [
    },
    {
     title: "Flächen- und Körper-Werkstatt",
-    excerpt: "Flächeninhalt, Umfang, Netze, Oberfläche und Volumen in einem Tool. Oben schaltest du um: nur Flächen, nur Körper oder beides. Figuren mit Reglern verändern, Kästchen zählen, animierte Herleitungen, Körper per Fingerwisch drehen und befüllen, Netze im 1-cm-Raster, Vergrößern mit dem Faktor k. Dazu Übungen mit Erklärung, Training auf drei Niveaus, 1 gegen 1, Klassenquiz und Arbeitsblätter mit Lösungen (PDF).",
+    excerpt: "Flächeninhalt, Umfang, Netz, Oberfläche und Volumen verstehen und üben. Figuren verändern, Formeln als Animation sehen, Körper drehen und befüllen und mit echten Gegenständen wie Saftpackung oder Eiswaffel rechnen. Dazu Aufgaben mit Rechenweg, Training, Quiz, Duell und Arbeitsblätter mit Lösungen (PDF). Flächen oder Körper lassen sich ausblenden.",
     date: "2026-11-18",
     category: "schule",
     subcategory: "mathematik",
@@ -1334,7 +1334,7 @@ const posts = [
     emoji: "📏",
     tags: ["tool", "spiel", "geometrie", "einzelarbeit", "partnerarbeit", "klassenquiz", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
     titleEn: "Area and Solids Workshop",
-    excerptEn: "Area, perimeter, nets, surface area and volume in one tool. Switch at the top between shapes only, solids only or both. Change shapes with sliders, count squares, watch animated derivations, rotate and fill solids, see nets on a 1 cm grid and scale by a factor k. Plus practice with explanations, training on three levels, 1-vs-1, class quiz and worksheets with solutions (PDF)."
+    excerptEn: "Understand and practise area, perimeter, nets, surface area and volume. Change shapes, watch formulas as animations, rotate and fill solids and calculate with real objects such as a juice box or an ice cream cone. Includes tasks with worked solutions, training, quiz, duel and worksheets with answers (PDF). Shapes or solids can be hidden."
    },
    {
     title: "Geoheft",
