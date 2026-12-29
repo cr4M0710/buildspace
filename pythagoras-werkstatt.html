@@ -150,6 +150,7 @@ html[data-look="dunkel"]:not(#_m){--paper:#131a2b;--grid:rgba(180,200,255,.06);-
 </style>
 <script>try{var lk=localStorage.getItem("buildspace:werkstatt-look");if(lk==="modern"||lk==="dunkel")document.documentElement.setAttribute("data-look",lk)}catch(e){}</script>
   <script src="knopf.js"></script>
+  <script src="koerper.js"></script>
 </head>
 <body>
 <div class="app">
@@ -311,6 +312,24 @@ function triSvg(a,b,c,unk){
   return s;
 }
 
+/* Körper mit eingezeichnetem rechtwinkligem Dreieck (koerper.js) */
+function koerperSvg(q){
+  var K=window.BuildspaceKoerper;if(!K)return "";
+  var d=q.d,T,cam,D,M,s,o={farbe:"#5E95D0",grund:"#9CC1EA",schatten:true,deckkraft:.5,sw:2},fs=14,box={x:62,y:22,w:220,h:178};
+  function seg(A,B,f){var a=cam.p(A),b=cam.p(B);return '<path d="M'+a[0].toFixed(1)+' '+a[1].toFixed(1)+' L'+b[0].toFixed(1)+' '+b[1].toFixed(1)+'" stroke="'+f+'" stroke-width="3.2" stroke-linecap="round"/>'}
+  function mitteText(A,B,t,dx,dy,an){var a=cam.p(A),b=cam.p(B);return K.text((a[0]+b[0])/2+dx,(a[1]+b[1])/2+dy,t,{fs:fs,anker:an||"middle",farbe:"#14223A",hof:"#fff"})}
+  if(q.t==="quader"){T=K.quader(d.l,d.b,d.h);cam=K.passe([T],box,{yaw:.5,pitch:.38});D=[[0,0,0],[d.l,d.b,0],[d.l,d.b,d.h]];M=[d.l/2,d.b/2,d.h/2]}
+  else if(q.t==="kegel"){T=K.kegel(d.r,d.h);cam=K.passe([T],box,{pitch:.3});D=[[d.r,d.r,0],[2*d.r,d.r,0],[d.r,d.r,d.h]]}
+  else{T=K.pyramide(d.a,d.h);cam=K.passe([T],box,{yaw:.62,pitch:.32});D=[[d.a/2,d.a/2,0],[d.a/2,0,0],[d.a/2,d.a/2,d.h]];M=[d.a/2,d.a/2,0]}
+  s=K.zeichne([T],cam,o)+'<polygon points="'+D.map(function(p){return cam.p(p).map(function(v){return v.toFixed(1)}).join(",")}).join(" ")+'" fill="#FFD75E" fill-opacity=".62"/>';
+  s+=seg(D[0],D[1],"#1E7F55")+seg(q.t==="quader"?D[1]:D[0],D[2],"#1E7F55")+seg(q.t==="quader"?D[0]:D[1],D[2],"#C0392B");
+  var mo=function(m){return {mitte:m,fs:fs,textfarbe:"var(--ink)"}};
+  if(q.t==="quader")s+=K.mass(cam,[0,0,0],[d.l,0,0],d.l+" cm",mo(M))+K.mass(cam,[d.l,0,0],[d.l,d.b,0],d.b+" cm",mo(M))+K.mass(cam,[0,0,0],[0,0,d.h],d.h+" cm",mo(M))+mitteText(D[0],D[2],"e = ?",-6,-12)+mitteText(D[0],D[1],"f",4,11);
+  else if(q.t==="kegel")s+=mitteText(D[0],D[1],"r = "+d.r+" cm",0,13)+mitteText(D[0],D[2],"h = "+d.h+" cm",-8,0,"end")+mitteText(D[1],D[2],"s = ?",12,-6,"start");
+  else s+=K.mass(cam,[0,0,0],[d.a,0,0],"a = "+d.a+" cm",mo(M))+mitteText(D[0],D[2],"h = "+d.h+" cm",9,0,"start")+mitteText(D[1],D[2],"hₛ = ?",-8,0,"end");
+  return s;
+}
+
 /* ---------- ENTDECKEN: Quadrate ---------- */
 var TRIPLES=[[3,4,5],[6,8,10],[5,12,13],[9,12,15]];
 function drawSquares(){
@@ -425,7 +444,7 @@ $("#prReset").addEventListener("click",function(){stopProof();$("#pt").value=0;d
 
 /* ---------- RECHNER ---------- */
 var CU="c";
-function parseNum(s){if(s==null)return NaN;s=String(s).trim().replace(",",".");if(!/^\d*\.?\d+$/.test(s))return NaN;return parseFloat(s)}
+function parseNum(s){if(s==null)return NaN;s=String(s).replace(/\s/g,"");if(s.indexOf(",")>=0||/^[1-9]\d{0,2}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");s=s.replace(",",".");if(!/^\d*\.?\d+$/.test(s))return NaN;return parseFloat(s)}
 function calc(){
   var v1=parseNum($("#i1").value),v2=parseNum($("#i2").value);
   var err=$("#calcErr"),st=$("#calcSteps");err.innerHTML="";st.innerHTML="";
@@ -557,20 +576,20 @@ function qSpace(){
   var o=pick([[2,3,6,7],[1,4,8,9],[2,6,9,11],[4,4,7,9],[6,6,7,11],[4,8,8,12],[2,10,11,15]]);
   var k=Math.random()<.4?2:1,l=o[0]*k,b=o[1]*k,h=o[2]*k,e=o[3]*k;
   var f=Math.hypot(l,b);
-  return {kind:"num",text:"Ein Quader ist "+l+" cm lang, "+b+" cm breit und "+h+" cm hoch. Wie lang ist die Raumdiagonale (längste Strecke im Quader)?",unit:"cm",ans:e,tol:0.011,
+  return {kind:"num",text:"Ein Quader ist "+l+" cm lang, "+b+" cm breit und "+h+" cm hoch. Wie lang ist die Raumdiagonale (längste Strecke im Quader)?",unit:"cm",ans:e,tol:0.011,fig:{t:"quader",d:{l:l,b:b,h:h}},
     hint:"Zwei Schritte: Erst die Diagonale f der Grundfläche, dann die Raumdiagonale e aus f und der Höhe.",
     steps:["Grundflächendiagonale: f² = "+l+"² + "+b+"² = "+(l*l+b*b),"Raumdiagonale: e² = f² + h² = "+(l*l+b*b)+" + "+(h*h)+" = "+(l*l+b*b+h*h),"e = "+stepRoot(l*l+b*b+h*h,e)+" cm"]};
 }
 function qCone(){
   var t=pick([[3,4,5],[6,8,10],[5,12,13],[8,15,17],[9,12,15]]),r=t[0],h=t[1],s=t[2];
   if(Math.random()<.5){var q=r;r=h;h=q}
-  return {kind:"num",text:"Ein Kegel hat den Radius r = "+r+" cm und die Höhe h = "+h+" cm. Wie lang ist die Mantellinie s?",unit:"cm",ans:s,tol:0.011,fig:{a:r,b:h,c:s,unk:"c"},
+  return {kind:"num",text:"Ein Kegel hat den Radius r = "+r+" cm und die Höhe h = "+h+" cm. Wie lang ist die Mantellinie s?",unit:"cm",ans:s,tol:0.011,fig:{t:"kegel",d:{r:r,h:h}},
     hint:"Höhe, Radius und Mantellinie bilden ein rechtwinkliges Dreieck, die Mantellinie ist die Hypotenuse.",
     steps:["s² = r² + h² = "+(r*r)+" + "+(h*h)+" = "+(r*r+h*h),"s = "+stepRoot(r*r+h*h,s)+" cm"]};
 }
 function qPyr(){
   var o=pick([[10,12,13],[16,15,17],[14,24,25],[6,4,5],[20,24,26],[18,12,15]]),a=o[0],h=o[1],hs=o[2];
-  return {kind:"num",text:"Eine quadratische Pyramide hat die Grundkante a = "+a+" cm und die Höhe h = "+h+" cm. Wie lang ist die Höhe einer Seitenfläche (Seitenhöhe hₛ)?",unit:"cm",ans:hs,tol:0.011,
+  return {kind:"num",text:"Eine quadratische Pyramide hat die Grundkante a = "+a+" cm und die Höhe h = "+h+" cm. Wie lang ist die Höhe einer Seitenfläche (Seitenhöhe hₛ)?",unit:"cm",ans:hs,tol:0.011,fig:{t:"pyramide",d:{a:a,h:h}},
     hint:"Das rechtwinklige Dreieck liegt senkrecht in der Pyramide: Katheten sind die Pyramidenhöhe und die halbe Grundkante.",
     steps:["Halbe Grundkante: "+a+" : 2 = "+(a/2),"hₛ² = h² + (a/2)² = "+(h*h)+" + "+((a/2)*(a/2))+" = "+(h*h+(a/2)*(a/2)),"hₛ = "+stepRoot(h*h+(a/2)*(a/2),hs)+" cm"]};
 }
@@ -615,7 +634,7 @@ function showQ(){
   $("#qText").textContent=q.text;
   $("#qFb").innerHTML="";$("#qHintBox").innerHTML="";
   var fig=$("#qFig");
-  if(q.fig){fig.style.display="block";fig.innerHTML=triSvg(q.fig.a,q.fig.b,q.fig.c,q.fig.unk)}else{fig.style.display="none";fig.innerHTML=""}
+  if(q.fig){fig.style.display="block";fig.innerHTML=q.fig.t?koerperSvg(q.fig):triSvg(q.fig.a,q.fig.b,q.fig.c,q.fig.unk)}else{fig.style.display="none";fig.innerHTML=""}
   $("#qWrap").style.gridTemplateColumns=q.fig?"":"1fr";
   var inp=$("#qInput");inp.innerHTML="";
   if(q.kind==="num"){
