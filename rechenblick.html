@@ -228,6 +228,7 @@ i{font-family:Georgia,"Times New Roman",serif;font-weight:600}
 <meta name="twitter:description" content="Mathe-Löser für Jg. 5–10: Lösungsweg Schritt für Schritt, exakt gerechnet mit Probe und interaktiven Erklärungen.">
 <meta name="twitter:image" content="https://buildspaceos.de/assets/og/rechenblick.jpg">
   <script src="knopf.js"></script>
+  <script src="koerper.js"></script>
 </head>
 <body>
 <header class="top">
@@ -1873,13 +1874,28 @@ i{font-family:Georgia,"Times New Roman",serif;font-weight:600}
   function solid(spec) {
     const wrap = el('div', 'vis vsolid');
     const kind = spec.kind || 'quader';
-    const dims = { quader: ['a', 'b', 'h'], wuerfel: ['a'], zylinder: ['r', 'h'], kegel: ['r', 'h'], pyramide: ['a', 'h'], kugel: ['r'], prisma: ['a', 'b', 'h'] }[kind] || ['a', 'b', 'h'];
+    const dims = { quader: ['a', 'b', 'h'], wuerfel: ['a'], zylinder: ['r', 'h'], kegel: ['r', 'h'], pyramide: ['a', 'h'], kugel: ['r'], prisma: ['a', 'b', 'h'], dprisma: ['g', 'hg', 'h'] }[kind] || ['a', 'b', 'h'];
     const P = {}; dims.forEach(d => { const v = +spec[d] || (d === 'h' ? 5 : 3); P[d] = { value: v, min: 0.5, max: Math.max(20, v * 2), step: 0.5 }; });
     const box = el('div'); const out = el('div', 'pout');
     const pi = Math.PI;
     function draw() {
       const v = {}; dims.forEach(d => v[d] = P[d].value);
       const mx = Math.max(...Object.values(v), 1); const s = 120 / (mx * 1.2);
+      const K3 = window.BuildspaceKoerper; let bild = '';
+      if (K3) {
+        const eckig = kind === 'quader' || kind === 'wuerfel' || kind === 'prisma', H = v.h ?? v.a;
+        const T = kind === 'dprisma' ? K3.prisma([[0, 0], [v.g, 0], [v.g * .35, v.hg]], v.h, { liegend: true }) : eckig ? K3.quader(v.a, v.b ?? v.a, H) : kind === 'zylinder' ? K3.zylinder(v.r, v.h) : kind === 'kegel' ? K3.kegel(v.r, v.h) : kind === 'pyramide' ? K3.pyramide(v.a, v.h) : K3.kugel(v.r);
+        const cam = K3.passe([T], { x: 62, y: 16, w: 200, h: 168 }, kind === 'kugel' || kind === 'zylinder' || kind === 'kegel' ? { pitch: .32 } : { yaw: .5, pitch: .4 });
+        const M = { textfarbe: '#1B2F4A', farbe: '#5B677A', hof: '#fff', fs: 13 }, t = (k, w) => k + ' = ' + fmt(w);
+        const innen = (A, B, txt, steil) => { const a = cam.p(A), b = cam.p(B), d = `M${a.map(n => n.toFixed(1))} L${b.map(n => n.toFixed(1))}`; return `<path d="${d}" stroke="#0B1B33" stroke-opacity=".75" stroke-width="4.4" stroke-linecap="round"/><path d="${d}" stroke="#FFD75E" stroke-width="2.2" stroke-linecap="round"/>` + K3.text((a[0] + b[0]) / 2 + (steil ? 8 : 0), (a[1] + b[1]) / 2 + (steil ? 0 : steil === 0 ? 13 : -11), txt, { anker: steil ? 'start' : 'middle', fs: 13, farbe: '#1B2F4A', hof: '#fff' }); };
+        bild = '<svg viewBox="0 0 324 214" class="solsvg">' + K3.zeichne([T], cam, { farbe: '#4A83C2', grund: '#F0A04B', schatten: true, sw: 2 });
+        if (kind === 'dprisma') { M.mitte = [v.g / 2, v.h / 2, v.hg / 2]; bild += K3.mass(cam, [0, 0, 0], [v.g, 0, 0], t('g', v.g), M) + K3.mass(cam, [v.g, 0, 0], [v.g, v.h, 0], t('h', v.h), M) + innen([v.g * .35, 0, 0], [v.g * .35, 0, v.hg], 'h<tspan dy="3" font-size="10">g</tspan><tspan dy="-3"> = ' + fmt(v.hg) + '</tspan>', 1); }
+        else if (eckig) { const b_ = v.b ?? v.a; M.mitte = [v.a / 2, b_ / 2, H / 2]; bild += K3.mass(cam, [0, 0, 0], [v.a, 0, 0], t('a', v.a), M) + (v.b !== undefined ? K3.mass(cam, [v.a, 0, 0], [v.a, b_, 0], t('b', v.b), M) : '') + (v.h !== undefined ? K3.mass(cam, [0, 0, 0], [0, 0, H], t('h', v.h), M) : ''); }
+        else if (kind === 'pyramide') { M.mitte = [v.a / 2, v.a / 2, 0]; bild += K3.mass(cam, [0, 0, 0], [v.a, 0, 0], t('a', v.a), M) + innen([v.a / 2, v.a / 2, 0], [v.a / 2, v.a / 2, v.h], t('h', v.h), 1); }
+        else if (kind === 'kugel') bild += innen([v.r, v.r, v.r], [2 * v.r, v.r, v.r], t('r', v.r));
+        else if (kind === 'zylinder') { M.mitte = [v.r, v.r, v.h / 2]; bild += K3.mass(cam, [0, v.r, 0], [0, v.r, v.h], t('h', v.h), M) + innen([v.r, v.r, v.h], [2 * v.r, v.r, v.h], t('r', v.r)); }
+        else bild += innen([v.r, v.r, 0], [v.r, v.r, v.h], t('h', v.h), 1) + innen([v.r, v.r, 0], [2 * v.r, v.r, 0], t('r', v.r), 0);
+      }
       let g = '<svg viewBox="0 0 240 210" class="solsvg">', txt = '';
       const st = 'fill="rgba(46,96,153,.13)" stroke="#1E4472" stroke-width="2" stroke-linejoin="round"', hid = 'stroke="#1E4472" stroke-dasharray="4 4" fill="none"';
       if (kind === 'quader' || kind === 'wuerfel' || kind === 'prisma') {
@@ -1889,6 +1905,9 @@ i{font-family:Georgia,"Times New Roman",serif;font-weight:600}
         g += `<text x="${x + a / 2}" y="${y + 14}" class="tl">a = ${fmt(v.a)}</text>` + (v.b !== undefined ? `<text x="${x + a + b / 2 + 14}" y="${y - b / 2 + 6}" class="tl">b = ${fmt(v.b)}</text>` : '') + (v.h !== undefined ? `<text x="${x - 6}" y="${y - h / 2}" class="tl" style="text-anchor:end">h = ${fmt(v.h)}</text>` : '');
         const a_ = v.a, b_ = v.b ?? v.a, h_ = v.h ?? v.a;
         txt = `Volumen V = a · b · h = ${fmt(a_)} · ${fmt(b_)} · ${fmt(h_)} = <b>${fmt(a_ * b_ * h_)}</b><br>Oberfläche O = 2·(ab + ah + bh) = <b>${fmt(2 * (a_ * b_ + a_ * h_ + b_ * h_))}</b>`;
+      } else if (kind === 'dprisma') {
+        const G_ = v.g * v.hg / 2;
+        txt = `Grundfläche G = g · h<sub>g</sub> : 2 = ${fmt(v.g)} · ${fmt(v.hg)} : 2 = ${fmt(G_)}<br>Volumen V = G · h = ${fmt(G_)} · ${fmt(v.h)} = <b>${fmt(G_ * v.h)}</b>`;
       } else if (kind === 'zylinder' || kind === 'kegel') {
         const r = v.r * s, h = v.h * s, cx = 120, y = 185, ry = r * 0.3;
         if (kind === 'zylinder') {
@@ -1912,7 +1931,7 @@ i{font-family:Georgia,"Times New Roman",serif;font-weight:600}
         g += `<circle cx="${cx}" cy="${cy}" r="${r}" ${st}/><ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r * 0.28}" ${hid}/><line x1="${cx}" y1="${cy}" x2="${cx + r}" y2="${cy}" stroke="#D9822B" stroke-width="2"/><text x="${cx + r / 2}" y="${cy - 6}" class="tl">r = ${fmt(v.r)}</text>`;
         txt = `Volumen V = ⁴⁄₃ · π · r³ ≈ <b>${fmt(4 / 3 * pi * v.r ** 3)}</b><br>Oberfläche O = 4 · π · r² ≈ <b>${fmt(4 * pi * v.r ** 2)}</b>`;
       }
-      box.innerHTML = g + '</svg>'; out.innerHTML = txt;
+      box.innerHTML = (bild || g) + '</svg>'; out.innerHTML = txt;
     }
     const sl = el('div', 'sliders'); dims.forEach(d => sl.append(slider(d, P[d], draw)));
     wrap.append(box, out, sl); draw(); return wrap;
@@ -2393,7 +2412,7 @@ i{font-family:Georgia,"Times New Roman",serif;font-weight:600}
     const G = g * hg / 2, V = G * h, O = uu !== null ? 2 * G + uu * h : null;
     const steps = [st('Grundfläche', `G = ${fr('g · h<sub>g</sub>', 2)} = ${f(G, 3)}${u2(u)}`), st('Volumen', `V = G · h = ${f(G, 3)} · ${f(h)} = <b>${f(V, 3)}${u3(u)}</b>`, 'Jedes Prisma: Grundfläche mal Höhe.')];
     if (O !== null) steps.push(st('Oberfläche', `O = 2 · G + u · h = <b>${f(O, 3)}${u2(u)}</b>`, 'Zwei Grundflächen plus Mantel (Rechteck aus Umfang und Höhe).'));
-    return solidRes('Prisma', '8', `Prisma: g = ${f(g)}, h<sub>g</sub> = ${f(hg)}, h = ${f(h)}${u1(u)}`, V, O, steps, null, u, { ok: true, text: 'Mit der Formel berechnet.' });
+    return solidRes('Prisma', '8', `Prisma: g = ${f(g)}, h<sub>g</sub> = ${f(hg)}, h = ${f(h)}${u1(u)}`, V, O, steps, { type: 'solid', kind: 'dprisma', g, hg, h }, u, { ok: true, text: 'Mit der Formel berechnet.' });
   });
 
   // Pythagoras
