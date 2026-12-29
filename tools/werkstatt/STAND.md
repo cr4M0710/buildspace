@@ -1,0 +1,39 @@
+# Überarbeitung aller Tools auf den Mindeststandard
+Auftrag von Marc: alle bestehenden Tools nacheinander, jedes einzeln mit Prüfung. Reihenfolge von oben nach unten, Erledigtes abhaken.
+Je Tool: überarbeiten (`bauen.py`, `stil.css`), alle Ansichten bei 390/820/1180 px hell und dunkel ansehen, Aufgaben nachrechnen, Druck ansehen, `check-site.js`, pushen, Schulspace (`tools/schulspace-ids.json`).
+Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorgfalt, Lesbarkeit und Emojis (außer Handball).
+
+## 1 Werkstätten Mathematik
+- [x] flaechenwerkstatt
+- [x] bruch-werkstatt
+- [ ] prozent-werkstatt
+- [ ] dezimal-werkstatt
+- [ ] stellenwert-werkstatt
+- [ ] zahlenstrahl-werkstatt
+- [ ] geometrie-werkstatt
+- [ ] dreieck-werkstatt
+- [ ] winkelwerkstatt
+- [ ] potenz-werkstatt
+- [ ] pythagoras-werkstatt
+- [ ] parabel-werkstatt
+- [ ] zahlen-werkstatt
+
+## 2 Weitere Mathe-Tools und Lernpfade
+- [ ] mathe-warmup-generator, formelsammlung, tafelwerk, funktionsleiter, zufalls-labor, gleichungs-waage, geoheft, rechenblick
+- [ ] rsa-lernpfad, mathewettbewerb-lernpfad, trigonometrie-lernpfad
+- [ ] ue-dezimalzahlen-6, ue-geometrie-5, ue-geometrie-7, ue-potenzen-10, kerncurriculum-mathematik
+
+## 3 Mathe-Spiele
+- [ ] minigolf-winkel, bruch-quiz-fussball, mathe-fussball, prozent-rennen, gleichungs-duell, flaechen-fuchs, zahlen-detektiv, kopfrechen-quiz, klecks-wache, prozentinsel, bruch-domino-memory, koordinaten-schiffe, escape-room-baukasten-3d, statistik-detektiv, fehler-detektiv, prozent-detektive, prozentflasche, mondrakete, zahlenkanone
+
+## 4 Arbeitslehre
+- [ ] holzkunde-werkstatt, holzwerkstatt, bumerang-werkstatt, technisches-zeichnen, zuschnitt-optimierer, werkstatt-check
+- [ ] berufe-kompass, vorstellungsgespraech, gehaltszettel-detektiv, praktikumsspiel, kompetenz-parcours, kompo7-formulierungshilfe
+- [ ] maerkte-preise, budget-lebensspiel, schuelerfirma-simulation, schokoladenfabrik, kochfaul, kanban-board, lern-rpg-anleitung
+- [ ] ki-fuehrerschein, ki-bias-labor, halluzinations-detektiv, prompt-duell, fake-news-werkstatt, hacker-escape-room
+
+## 5 Weitere Fächer, Gesellschaftslehre, Fächerübergreifend, Sonstiges
+- [ ] akte-wahrheit-1938, mission-erde, lichtlabor, tueren-challenge, vokabel-arena, adventsquiz, sternenglocke-escape, wichtelweg
+- [ ] sol-zusammenleben-schule, ue-zusammenleben-schule-5, kerncurriculum-gesellschaftslehre
+- [ ] sitzplan-studio, klassen-cockpit, mindmap-werkstatt, los-werk, lernwerk, mitmach-werk, klassenbuch-werk, druck-werk, stundenblick, placemat, spielerunde, rubbelwerk, blattwerk, html-werkstatt, praesentations-bewertung, foerderplan-bausteine, vertretungsmappe, raetsel-des-tages, kurse-projekte, ki-guide-lehrkraefte
+- [ ] millionenquiz, wizard-kartenspiel, blockwerk, spielesalon, turnier-arena, kritzelei
