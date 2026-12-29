@@ -167,6 +167,7 @@ async function ladeWelt(melde2) {
     const i = new Image();
     i.src = URL.createObjectURL(b);
     await i.decode();
+    URL.revokeObjectURL(i.src);
     return i;
   };
   let hb, kb;
@@ -200,6 +201,7 @@ async function ladeWelt(melde2) {
       W.gruen[i] = d[i * 4 + 1];
     }
     c2.width = 1;
+    kb.src = "";
   }
   W.wasser = j.wasser;
   W.fig = j.fig;
@@ -223,6 +225,8 @@ async function ladeWelt(melde2) {
     }
   }
   c.width = 1;
+  W.wege.src = "";
+  W.wege = null;
   netz(j.graph);
 }
 var HR = 2;
@@ -232,7 +236,7 @@ function hoehenLesen(img, h0) {
   c.height = nz;
   const g = c.getContext("2d", { willReadFrequently: true });
   g.drawImage(img, 0, 0);
-  const d = g.getImageData(0, 0, nx, nz).data, q = new Int32Array(nx * nz), h = W.h = new Float32Array(nx * nz);
+  const d = g.getImageData(0, 0, nx, nz).data, q = (c.width = 1, img.src = "", new Int32Array(nx * nz)), h = W.h = new Float32Array(nx * nz);
   for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k++) {
     const z = d[k * 4] | d[k * 4 + 1] << 8, e = z & 1 ? -(z + 1) / 2 : z / 2, l = i ? q[k - 1] : 0, o = j ? q[k - nx] : 0, lo = i && j ? q[k - nx - 1] : 0;
     q[k] = k ? e + l + o - lo : h0;
@@ -593,6 +597,8 @@ function stoffe(renderer2) {
     d.set(g.getImageData(0, 0, G3, G3).data, i * G3 * G3 * 4);
   }
   c.width = 1;
+  W.stoff.src = "";
+  W.stoff = null;
   const t = stapel = new THREE2.DataArrayTexture(d, G3, G3, n);
   t.format = THREE2.RGBAFormat;
   t.type = THREE2.UnsignedByteType;
@@ -625,6 +631,10 @@ function waldTex() {
   t.needsUpdate = true;
   return t;
 }
+var bB;
+var bW;
+var bL;
+var bR;
 function gelaendeMaterial(renderer2) {
   const tx = (img, srgb) => {
     const t = new THREE2.Texture(img);
@@ -637,17 +647,84 @@ function gelaendeMaterial(renderer2) {
     return t;
   };
   const m = new THREE2.MeshStandardMaterial({ roughness: 1, metalness: 0 });
-  const boden3 = tx(W.boden, true), wege = tx(W.wege, false), licht = tx(W.licht, false);
+  if (!bB) {
+    const TOUCH2 = matchMedia("(pointer:coarse)").matches, frei2 = (t, img) => {
+      t.onUpdate = () => {
+        t.onUpdate = null;
+        const q4 = t.source.data;
+        t.source.data = null;
+        if (q4?.close) q4.close();
+        if (q4?.src !== void 0) q4.src = "";
+        else if (q4 && "width" in q4 && q4.getContext) q4.width = 1;
+        if (img && img !== q4) {
+          img.src = "";
+        }
+      };
+    };
+    let q = W.boden;
+    if (TOUCH2) {
+      const b = 3072, h = Math.round(b * q.height / q.width), c = document.createElement("canvas");
+      c.width = b;
+      c.height = h;
+      const g = c.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.drawImage(q, 0, 0, b, h);
+      q = c;
+      W.boden.src = "";
+    }
+    bB = tx(q, true);
+    frei2(bB, W.boden);
+    W.boden = null;
+    const dt = (d, w, h, f) => {
+      const t = new THREE2.DataTexture(d, w, h, f);
+      t.colorSpace = THREE2.NoColorSpace;
+      t.unpackAlignment = 1;
+      t.generateMipmaps = true;
+      t.magFilter = THREE2.LinearFilter;
+      t.minFilter = THREE2.LinearMipmapLinearFilter;
+      t.anisotropy = Math.min(TOUCH2 ? 4 : 8, renderer2.capabilities.getMaxAnisotropy());
+      t.needsUpdate = true;
+      t.onUpdate = () => {
+        t.onUpdate = null;
+        t.source.data = { data: null, width: w, height: h };
+      };
+      return t;
+    };
+    const n = W.wb * W.wh, rg = new Uint8Array(n * 2);
+    for (let i = 0; i < n; i++) {
+      rg[i * 2] = W.sdf[i];
+      rg[i * 2 + 1] = W.asp[i];
+    }
+    bW = dt(rg, W.wb, W.wh, THREE2.RGFormat);
+    bR = dt(W.bre, W.wb, W.wh, THREE2.RedFormat);
+    {
+      const i = W.licht, w = i.width, h = i.height, d = new Uint8Array(w * h), c = document.createElement("canvas");
+      c.width = w;
+      c.height = 512;
+      const g = c.getContext("2d", { willReadFrequently: true });
+      for (let y = 0; y < h; y += 512) {
+        const k = Math.min(512, h - y);
+        g.drawImage(i, 0, y, w, k, 0, 0, w, k);
+        const e = g.getImageData(0, 0, w, k).data;
+        for (let j = 0, o = y * w, m3 = w * k; j < m3; j++) d[o++] = e[j * 4];
+      }
+      c.width = 1;
+      i.src = "";
+      W.licht = null;
+      bL = dt(d, w, h, THREE2.RedFormat);
+    }
+  }
+  const boden3 = bB, wege = bW, licht = bL;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tB: { value: boden3 }, tW: { value: wege }, tL: { value: licht }, tX: { value: stoffe(renderer2) }, tK: { value: waldTex() }, uNass: U.nass });
+    Object.assign(s.uniforms, { tB: { value: boden3 }, tW: { value: wege }, tWb: { value: bR }, tL: { value: licht }, tX: { value: stoffe(renderer2) }, tK: { value: waldTex() }, uNass: U.nass });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vP;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvP=position;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying vec3 vP;uniform sampler2D tB,tW,tL,tK;uniform float uNass;float rauh=1.;float relief=0.;${RAUSCH}${STOFFE}
+varying vec3 vP;uniform sampler2D tB,tW,tWb,tL,tK;uniform float uNass;float rauh=1.;float relief=0.;${RAUSCH}${STOFFE}
 // zwei verschieden große, gedrehte Lagen wechseln sich fleckweise ab: keine sichtbare Wiederholung
 vec3 lage(int l,vec2 p,vec2 a,vec2 b,float s,float m){const mat2 D=mat2(.809,.588,-.588,.809);if(m<.01)return st(l,p/s,a/s,b/s);float t=s*1.43;vec3 q=st(l,D*p/t+.37,D*a/t,D*b/t);return m>.99?q:mix(st(l,p/s,a/s,b/s),q,m);}`).replace("#include <map_fragment>", `
  vec2 uvw=vec2((vP.x-(${OX}.))/${BREITE}.,(vP.z-(${OZ}.))/${TIEFE}.);
  float innen=step(0.,uvw.x)*step(uvw.x,1.)*step(0.,uvw.y)*step(uvw.y,1.);
- vec3 luft=texture2D(tB,clamp(uvw,.002,.998)).rgb;vec4 w=texture2D(tW,uvw);
+ vec3 luft=texture2D(tB,clamp(uvw,.002,.998)).rgb;vec4 w=vec4(texture2D(tW,uvw).rg,texture2D(tWb,uvw).r,1.);
  float dist=length(vViewPosition),nah=1.-smoothstep(25.,110.,dist);
  vec2 p=vP.xz;float fp=length(fwidth(p));
 #define FD(f) (1.-smoothstep(.22,.75,fp*f))
@@ -3046,7 +3123,7 @@ var stahl = [0.52, 0.52, 0.53];
 var rot = [0.45, 0.05, 0.04];
 var blau = [0.07, 0.14, 0.26];
 function geraet(w, sperr) {
-  const m = (u0, u1, v0, v1, y0, y1, f, s = HOLZ, r = 6e-3, ...x) => w.kg(min2(u0, u1), max2(u0, u1), min2(v0, v1), max2(v0, v1), y0, y1, f, s, r, ...x);
+  const m = (u0, u1, v0, v1, y0, y1, f, s = HOLZ, r = 6e-3, ...x) => w.kg(min2(u0, u1), max2(u0, u1), min2(v0, v1), max2(v0, v1), y0, y1, f, s, x[0] > 1 ? r : 0, ...x);
   const dreh = (u, v, r) => {
     const c = [1, 0, -1, 0][r & 3], s = [0, 1, 0, -1][r & 3];
     return (a, b, d, e, y0, y1, f, S, R, ...x) => {
@@ -3092,7 +3169,7 @@ function geraet(w, sperr) {
         } else {
           const b = 0.09 + 0.1 * rn(), F = [rn() * 0.6 + 0.05, rn() * 0.5 + 0.05, rn() * 0.45 + 0.04], g = min2(fr, 0.12 + 0.18 * rn()), t = min2(d * (seite ? 0.8 : 0.44), 0.3), r = rn() < 0.35;
           for (let q = 0; q < 2 && u < u1 - 0.1; q++) {
-            if (r) w.dk(u + b / 2, s > 0 ? v0 + 0.03 + b / 2 : v1 - 0.03 - b / 2, [[0, y], [b * 0.42, y], [b * 0.42, y + g * 0.7], [b * 0.16, y + g * 0.88], [b * 0.16, y + g], [0, y + g]], F, GLATT, 10);
+            if (r) w.dk(u + b / 2, s > 0 ? v0 + 0.03 + b / 2 : v1 - 0.03 - b / 2, [[b * 0.42, y], [b * 0.42, y + g * 0.7], [b * 0.16, y + g * 0.9], [0, y + g]], F, GLATT, 6);
             else m(u, u + b * 0.94, s > 0 ? v0 + 0.02 : v1 - 0.02 - t, s > 0 ? v0 + 0.02 + t : v1 - 0.02, y, y + g, F, GLATT, 4e-3);
             u += b;
           }
@@ -3703,6 +3780,8 @@ function oeffentlichPlan(O, P0, plan, { haus: haus2, hausFern: hausFern2, kiste:
       w_.kg(A + tw / 2, A + tw / 2 + 0.09, -0.03, D + 0.03, 0, th + 0.09, [0.2, 0.21, 0.22], METALL, 4e-3);
       w_.kg(A - tw / 2 - 0.09, A + tw / 2 + 0.09, -0.03, D + 0.03, th, th + 0.09, [0.2, 0.21, 0.22], METALL, 4e-3);
     }
+  };
+  const moebel = (N) => {
     const w2 = werk(N, F, yF);
     EIN[O.typ || O.id](geraet(w2, () => {
     }), w2, { B: B2, T: T2, H: hr, t, sp: () => {
@@ -3786,6 +3865,7 @@ function oeffentlichPlan(O, P0, plan, { haus: haus2, hausFern: hausFern2, kiste:
     ohneKoll(() => bau(N));
     glas.length = 0;
   });
+  (W.raeume3 || (W.raeume3 = [])).push({ x: O.x, z: O.z, r: max2(...p.map((s) => hypot2(s[0] - O.x, s[1] - O.z))), f: (N) => ohneKoll(() => moebel(N)) });
   return first;
 }
 
@@ -4356,21 +4436,70 @@ function baueSee(szene2, { netz: netz2, plan, kiste: kiste2, streu: streu2, mat 
 }
 
 // game/js/bauten.js
+var einmal = (a) => a.onUpload(function() {
+  this.array = null;
+});
 var Netz = class {
-  // sammelt Dreiecke mit Fassadenattributen
-  constructor() {
-    this.p = [];
-    this.n = [];
-    this.c = [];
-    this.w = [];
-    this.s = [];
+  // sammelt Dreiecke mit Fassadenattributen, gepackt und mit gemeinsamen Ecken (48 Byte je Ecke)
+  constructor(gr = 1024) {
+    this.gr = 0;
+    this.nv = 0;
+    this.ni = 0;
+    this.platz(gr);
+    this.I = new Uint32Array(gr * 2);
+  }
+  leer() {
+    this.nv = this.ni = 0;
+    return this;
+  }
+  platz(g) {
+    const m = (A, k) => {
+      const a = this[k], b = new A(g * (k === "P" ? 3 : 4));
+      if (a) b.set(a);
+      this[k] = b;
+    };
+    m(Float32Array, "P");
+    m(Int8Array, "N");
+    m(Uint16Array, "C");
+    m(Float32Array, "W");
+    m(Float32Array, "S");
+    this.gr = g;
   }
   v(x, y, z, n, c, w, s) {
-    this.p.push(x, y, z);
-    this.n.push(n[0], n[1], n[2]);
-    this.c.push(c[0], c[1], c[2]);
-    this.w.push(w[0], w[1], Math.round(w[2] * 20) / 20, Math.round(w[3] * 20) / 20);
-    this.s.push(s[0], Math.round(s[1] * 500) / 500, s[2], s[3] || 0);
+    if (this.nv + 1 >= this.gr) this.platz(this.gr * 2);
+    if (this.ni + 1 >= this.I.length) {
+      const q = new Uint32Array(this.I.length * 2);
+      q.set(this.I);
+      this.I = q;
+    }
+    const k = this.nv, { P, N, C, W: U2, S } = this, i3 = k * 3, i = k * 4, f = (v) => v <= 0 ? 0 : v >= 1 ? 65535 : v * 65535 + 0.5 | 0;
+    P[i3] = x;
+    P[i3 + 1] = y;
+    P[i3 + 2] = z;
+    N[i] = Math.round(n[0] * 127);
+    N[i + 1] = Math.round(n[1] * 127);
+    N[i + 2] = Math.round(n[2] * 127);
+    C[i] = f(c[0]);
+    C[i + 1] = f(c[1]);
+    C[i + 2] = f(c[2]);
+    C[i + 3] = 65535;
+    U2[i] = w[0];
+    U2[i + 1] = w[1];
+    U2[i + 2] = Math.round(w[2] * 20) / 20;
+    U2[i + 3] = Math.round(w[3] * 20) / 20;
+    S[i] = s[0];
+    S[i + 1] = Math.round(s[1] * 500) / 500;
+    S[i + 2] = s[2];
+    S[i + 3] = s[3] || 0;
+    such: for (let q = k - 1; q >= 0 && q > k - 7; q--) {
+      const a = q * 3, b = q * 4;
+      if (P[a] !== P[i3] || P[a + 1] !== P[i3 + 1] || P[a + 2] !== P[i3 + 2] || U2[b] !== U2[i] || U2[b + 1] !== U2[i + 1]) continue;
+      for (let t = 0; t < 4; t++) if (N[b + t] !== N[i + t] || C[b + t] !== C[i + t] || U2[b + t] !== U2[i + t] || S[b + t] !== S[i + t]) continue such;
+      this.I[this.ni++] = q;
+      return;
+    }
+    this.I[this.ni++] = k;
+    this.nv++;
   }
   tri(a, b, c, n, f, s) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
@@ -4379,18 +4508,22 @@ var Netz = class {
       b = c;
       c = t;
     }
-    this.v(...a.slice(0, 3), n, f, a[3], s);
-    this.v(...b.slice(0, 3), n, f, b[3], s);
-    this.v(...c.slice(0, 3), n, f, c[3], s);
+    this.v(a[0], a[1], a[2], n, f, a[3], s);
+    this.v(b[0], b[1], b[2], n, f, b[3], s);
+    this.v(c[0], c[1], c[2], n, f, c[3], s);
   }
   geo() {
-    const g = new THREE9.BufferGeometry(), A = (k, a, n) => g.setAttribute(k, new THREE9.Float32BufferAttribute(a, n));
-    A("position", this.p, 3);
-    A("normal", this.n, 3);
-    A("color", this.c, 3);
-    A("aW", this.w, 4);
-    A("aS", this.s, 4);
+    const g = new THREE9.BufferGeometry(), n = this.nv, A = (k, a) => g.setAttribute(k, a), h = new Uint16Array(n * 4);
+    for (let i = 0; i < n * 4; i++) h[i] = THREE9.DataUtils.toHalfFloat(this.S[i]);
+    A("position", new THREE9.BufferAttribute(this.P.slice(0, n * 3), 3));
+    A("normal", new THREE9.BufferAttribute(this.N.slice(0, n * 4), 4, true));
+    A("color", new THREE9.BufferAttribute(this.C.slice(0, n * 4), 4, true));
+    A("aW", new THREE9.BufferAttribute(this.W.slice(0, n * 4), 4));
+    A("aS", new THREE9.Float16BufferAttribute(h, 4));
+    g.setIndex(new THREE9.BufferAttribute(n < 65536 ? Uint16Array.from(this.I.subarray(0, this.ni)) : this.I.slice(0, this.ni), 1));
     g.computeBoundingSphere();
+    for (const k in g.attributes) einmal(g.attributes[k]);
+    einmal(g.index);
     return g;
   }
 };
@@ -4824,6 +4957,7 @@ function baueOrt(szene2) {
     m.matrixAutoUpdate = false;
     gruppe.add(m);
   }
+  netze.clear();
   szene2.add(gruppe);
   const fm = new THREE9.MeshLambertMaterial({ vertexColors: true, side: THREE9.DoubleSide });
   fm.onBeforeCompile = (s) => {
@@ -4840,6 +4974,8 @@ function baueOrt(szene2) {
     g.setAttribute("position", new THREE9.Float32BufferAttribute(F.p, 3));
     g.setAttribute("normal", new THREE9.BufferAttribute(new Int8Array(F.n), 4, true));
     g.setAttribute("color", new THREE9.BufferAttribute(new Uint8Array(F.c), 4, true));
+    g.computeBoundingSphere();
+    for (const k in g.attributes) einmal(g.attributes[k]);
     b.fern = new THREE9.Mesh(g, fm);
     b.fern.matrixAutoUpdate = false;
     b.fern.receiveShadow = true;
@@ -4867,10 +5003,31 @@ function baueOrt(szene2) {
       }
     }
     if (best) baueBlock(best);
-    return !!best;
+    let mehr = false;
+    for (const o2 of W.raeume3 || []) {
+      const d = Math.max(0, Math.hypot(o2.x - x, o2.z - z) - o2.r);
+      if (d < 55) {
+        if (!o2.m) {
+          if (mehr && !sofort) continue;
+          mehr = true;
+          const N = NN ? NN.leer() : NN = new Netz(65536);
+          o2.f(N);
+          o2.m = new THREE9.Mesh(N.geo(), mat);
+          o2.m.castShadow = o2.m.receiveShadow = true;
+          o2.m.matrixAutoUpdate = false;
+          gruppe.add(o2.m);
+        }
+      } else if (o2.m && d > 95) {
+        gruppe.remove(o2.m);
+        o2.m.geometry.dispose();
+        o2.m = null;
+      }
+    }
+    return !!best || mehr;
   };
+  let NN = null;
   const baueBlock = (b) => {
-    const N = new Netz();
+    const N = NN ? NN.leer() : NN = new Netz(65536);
     for (const f of b.L) f(N);
     const m = b.nah = new THREE9.Mesh(N.geo(), mat);
     m.castShadow = m.receiveShadow = true;
@@ -5549,7 +5706,15 @@ function schilder(szene2) {
   g.setAttribute("position", new THREE9.Float32BufferAttribute(P, 3));
   g.setAttribute("uv", new THREE9.Float32BufferAttribute(UV, 2));
   g.setAttribute("normal", new THREE9.Float32BufferAttribute(NR, 3));
-  const m = new THREE9.Mesh(g, new THREE9.MeshStandardMaterial({ map: tex(c), roughness: 0.5 }));
+  const nt = tex(c);
+  nt.onUpdate = () => {
+    nt.onUpdate = null;
+    nt.source.data = null;
+    c.width = c.height = 1;
+  };
+  for (const k in g.attributes) einmal(g.attributes[k]);
+  const m = new THREE9.Mesh(g, new THREE9.MeshStandardMaterial({ map: nt, roughness: 0.5 }));
+  g.computeBoundingSphere();
   szene2.add(m);
   const I = new THREE9.InstancedMesh(new THREE9.CylinderGeometry(0.03, 0.03, 2.95, 6).translate(0, 1.47, 0), new THREE9.MeshStandardMaterial({ color: 9080720, metalness: 0.7, roughness: 0.4 }), pf.length), M = new THREE9.Matrix4();
   pf.forEach((p, i) => I.setMatrixAt(i, M.makeTranslation(...p)));
@@ -5645,7 +5810,10 @@ function baueGelaende(szene2, renderer2) {
     };
     for (let j = 0; j < E2; j++) for (let i = 0; i < E2; i++) setz(j * E2 + i, a + i * w, b + j * w, 0);
     rand2.forEach((k, r) => setz(E2 * E2 + r, a + k % E2 * w, b + (k / E2 | 0) * w, tief));
-    const pa = new THREE10.BufferAttribute(P, 3), na = new THREE10.BufferAttribute(N, 4, true), cx = OX + (a + K * w / 2) * HR, cz = OZ + (b + K * w / 2) * HR, bs = new THREE10.Sphere(new THREE10.Vector3(cx, (lo + hi) / 2, cz), Math.hypot(K * w * HR * 0.71, (hi - lo) / 2 + tief));
+    const pa = new THREE10.BufferAttribute(P, 3), na = new THREE10.BufferAttribute(N, 4, true);
+    einmal(pa);
+    einmal(na);
+    const cx = OX + (a + K * w / 2) * HR, cz = OZ + (b + K * w / 2) * HR, bs = new THREE10.Sphere(new THREE10.Vector3(cx, (lo + hi) / 2, cz), Math.hypot(K * w * HR * 0.71, (hi - lo) / 2 + tief));
     const G3 = stufen2.map((ix) => {
       const g2 = new THREE10.BufferGeometry();
       g2.setAttribute("position", pa);
@@ -5705,7 +5873,10 @@ function gelaendeStufe(x, z, f = 1) {
     if (F.k && D > 900 * f) {
       for (const k of F.k) {
         k.m.parent.remove(k.m);
-        k.G[0].dispose();
+        for (const g of k.G) {
+          g.index = null;
+          g.dispose();
+        }
       }
       F.k = null;
     }
@@ -6465,7 +6636,7 @@ function karosserie(form, fein) {
     for (let i = 0; i < T3.length - 1; i++) if (z <= T3[i + 1][0]) return mix(T3[i][1], T3[i + 1][1], kl((z - T3[i][0]) / (T3[i + 1][0] - T3[i][0])));
     return T3.at(-1)[1];
   };
-  const hL = K.map((q) => [q[0], q[1]]), bL = K.map((q) => [q[0], q[2]]), hoch = (z) => bus ? lin2(hL, z) : mix(lin2(hL, z), kh(z), z > K[1][0] && z < K[4][0] ? 1 : 0), breit = (z) => bus ? lin2(bL, z) : mix(lin2(bL, z), kb(z), 0.5);
+  const hL = K.map((q) => [q[0], q[1]]), bL2 = K.map((q) => [q[0], q[2]]), hoch = (z) => bus ? lin2(hL, z) : mix(lin2(hL, z), kh(z), z > K[1][0] && z < K[4][0] ? 1 : 0), breit = (z) => bus ? lin2(bL2, z) : mix(lin2(bL2, z), kb(z), 0.5);
   for (const s of sa) {
     SZ.add(+(s - hb).toFixed(3));
     SZ.add(+(s + hb).toFixed(3));
@@ -6631,7 +6802,7 @@ function karosserie(form, fein) {
       kugel(hx + s * 0.1, 0.6 + y, hz2 + 0.24, 0.085, 0.085, 0.26, [0.03, 0.035, 0.05]);
     }
   }
-  const lauf = (prof, n, cx, cz, f, t, ax) => {
+  const lauf2 = (prof, n, cx, cz, f, t, ax) => {
     netz2(prof.map(([r, x]) => Array.from({ length: n + 1 }, (_, i) => {
       const w = i / n * 2 * PI3;
       return [cx + x * ax, RR + sin3(w) * r, cz + cos3(w) * r];
@@ -6645,18 +6816,18 @@ function karosserie(form, fein) {
     rad2 = [x, RR, z];
     const n = fein ? 30 : 12, gu = [0.013, 0.013, 0.014];
     if (fein) {
-      lauf([[0.205, 0.098], [0.225, 0.108], [0.275, 0.112], [0.303, 0.1], [0.318, 0.078], [0.32, 0.04], [0.32, -0.04], [0.31, -0.09], [0.22, -0.1]], n, x, z, gu, 1, s);
-      lauf([[0.208, 0.097], [0.205, 0.085], [0.19, 0.06], [0.185, -0.08]], n, x, z, [0.34, 0.35, 0.36], 4, s);
-      lauf([[0, 0.035], [0.135, 0.035], [0.14, 0.02]], 20, x, z, [0.16, 0.16, 0.165], 8, s);
+      lauf2([[0.205, 0.098], [0.225, 0.108], [0.275, 0.112], [0.303, 0.1], [0.318, 0.078], [0.32, 0.04], [0.32, -0.04], [0.31, -0.09], [0.22, -0.1]], n, x, z, gu, 1, s);
+      lauf2([[0.208, 0.097], [0.205, 0.085], [0.19, 0.06], [0.185, -0.08]], n, x, z, [0.34, 0.35, 0.36], 4, s);
+      lauf2([[0, 0.035], [0.135, 0.035], [0.14, 0.02]], 20, x, z, [0.16, 0.16, 0.165], 8, s);
       const ns = sport ? 5 : form === "limo" || suv ? 5 : form === "klein" ? 6 : 7;
       for (let k = 0; k < ns; k++) for (const e of ns === 5 ? [-0.17, 0.17] : [0]) {
         const w = k / ns * 2 * PI3 + e, q = (r, b, x1) => [x + s * x1, RR + sin3(w) * r + cos3(w) * b, z + cos3(w) * r - sin3(w) * b], b0 = ns === 5 ? 0.016 : 0.026, b1 = ns === 5 ? 0.019 : 0.03, A2 = [[q(0.03, -b0, 0.07), q(0.03, -b0 * 0.6, 0.086), q(0.03, b0 * 0.6, 0.086), q(0.03, b0, 0.07)], [q(0.12, -b0, 0.074), q(0.12, -b0 * 0.6, 0.09), q(0.12, b0 * 0.6, 0.09), q(0.12, b0, 0.074)], [q(0.205, -b1, 0.082), q(0.205, -b1 * 0.6, 0.098), q(0.205, b1 * 0.6, 0.098), q(0.205, b1, 0.082)]];
         netz2(A2, () => [s, 0, 0], () => [[0.34, 0.35, 0.36], 4], false);
       }
-      lauf([[0, 0.095], [0.028, 0.094], [0.04, 0.086], [0.044, 0.06]], 14, x, z, [0.3, 0.31, 0.32], 4, s);
+      lauf2([[0, 0.095], [0.028, 0.094], [0.04, 0.086], [0.044, 0.06]], 14, x, z, [0.3, 0.31, 0.32], 4, s);
     } else {
-      lauf([[0, 0.09], [0.2, 0.09], [0.205, 0.105], [0.3, 0.105], [0.32, 0.06], [0.32, -0.09]].slice(2), n, x, z, gu, 1, s);
-      lauf([[0, 0.075], [0.205, 0.098]], n, x, z, [0.17, 0.175, 0.18], 4, s);
+      lauf2([[0, 0.09], [0.2, 0.09], [0.205, 0.105], [0.3, 0.105], [0.32, 0.06], [0.32, -0.09]].slice(2), n, x, z, gu, 1, s);
+      lauf2([[0, 0.075], [0.205, 0.098]], n, x, z, [0.17, 0.175, 0.18], 4, s);
     }
     rad2 = null;
   }
@@ -8915,7 +9086,7 @@ function baueAuftraege(G3) {
     }
     G3.sichern();
   }
-  function lauf(a, o) {
+  function lauf2(a, o) {
     let i = 0, rest2 = o.zeit || 0, pb = 0;
     const pk2 = o.punkte.map((p) => ({ ...p })), A = G3.auftrag = {
       a,
@@ -9002,28 +9173,28 @@ function baueAuftraege(G3) {
         l += laenge(route(v.x, v.z, p.x, p.z));
         v = p;
       }
-      lauf(a, { punkte: z, zeit: l / 4 + 75, halt: 1, ziel: (p, i) => i ? `Noch <b>${p.length - i}</b> ${p.length - i === 1 ? "Lieferung" : "Lieferungen"}. Am Haus langsam werden.` : "Fahr die <b>Brötchen</b> aus. Halte in der Lichtsäule kurz an.", bei: (p, n) => G3.sag("Kundschaft", ["Ei, die sinn ja noch warm!", "Aach emol pünktlich, gell?", "Leg se uff die Trepp!", "Hosde aach Weck debei?", "Supper, dankschee!"][n - 1]) });
+      lauf2(a, { punkte: z, zeit: l / 4 + 75, halt: 1, ziel: (p, i) => i ? `Noch <b>${p.length - i}</b> ${p.length - i === 1 ? "Lieferung" : "Lieferungen"}. Am Haus langsam werden.` : "Fahr die <b>Brötchen</b> aus. Halte in der Lichtsäule kurz an.", bei: (p, n) => G3.sag("Kundschaft", ["Ei, die sinn ja noch warm!", "Aach emol pünktlich, gell?", "Leg se uff die Trepp!", "Hosde aach Weck debei?", "Supper, dankschee!"][n - 1]) });
     },
     berg(a) {
       const r = route(a.x, a.z, -97, 614), l = laenge(r);
-      lauf(a, { punkte: teile(r, 110), zeit: l / 5 + 24, ziel: "Fahr hinauf zur <b>Burg Gleiberg</b>." });
+      lauf2(a, { punkte: teile(r, 110), zeit: l / 5 + 24, ziel: "Fahr hinauf zur <b>Burg Gleiberg</b>." });
     },
     tal(a) {
       const z = st("Seeküppelstraße", 0.5), r = route(a.x, a.z, z.x, z.z, true), l = laenge(r);
-      lauf(a, { punkte: teile(r, 130), zeit: l / 6.2 + 24, ziel: "Runter zum <b>Sportplatz</b>. Achtung, Gegenverkehr!" });
+      lauf2(a, { punkte: teile(r, 130), zeit: l / 6.2 + 24, ziel: "Runter zum <b>Sportplatz</b>. Achtung, Gegenverkehr!" });
     },
     nacht(a) {
       G3.zeit = 22.4;
       G3.zeitFest = true;
       const z = [["Hintergasse", 0.5], ["Froschgasse", 0.5], ["Torstraße", 0.75], ["Der Kirchweg", 0.5], ["Torstraße", 0.2], ["Hintergasse", 0.05]].map(([n, t]) => st(n, t));
-      lauf(a, { punkte: z, frei: 1, hand: "Laterne anzünden", ziel: "Zünde die <b>Laternen</b> in den Gassen an.", bei: (p) => {
+      lauf2(a, { punkte: z, frei: 1, hand: "Laterne anzünden", ziel: "Zünde die <b>Laternen</b> in den Gassen an.", bei: (p) => {
         G3.ton.klick();
         G3.laterne?.(p);
       } });
     },
     amt(a) {
       G3.anzeige(2, "Halteverbot");
-      const A = lauf(a, { punkte: [{ x: 1e5, z: 1e5 }], zt: "Flucht", ziel: "Häng das <b>Ordnungsamt</b> ab. Abstand halten, bis die Sterne weg sind.", ereignis: (e, A2, ok) => {
+      const A = lauf2(a, { punkte: [{ x: 1e5, z: 1e5 }], zt: "Flucht", ziel: "Häng das <b>Ordnungsamt</b> ab. Abstand halten, bis die Sterne weg sind.", ereignis: (e, A2, ok) => {
         if (e === "frei") ok();
       } });
       A.offen = () => [];
@@ -9046,7 +9217,7 @@ function baueAuftraege(G3) {
         G3.dosenWeg();
         G3.waffeWeg();
       };
-      lauf(a, { punkte: [{ x: 1e5, z: 1e5 }], zeit: 55, ziel: "Triff alle <b>zehn Dosen</b> auf den Strohballen.", ereignis: (e, A, ok) => {
+      lauf2(a, { punkte: [{ x: 1e5, z: 1e5 }], zeit: 55, ziel: "Triff alle <b>zehn Dosen</b> auf den Strohballen.", ereignis: (e, A, ok) => {
         if (e === "dose") {
           n++;
           if (n >= 10) ok();
@@ -9055,7 +9226,7 @@ function baueAuftraege(G3) {
       } }).offen = () => [];
     },
     post(a) {
-      lauf(a, { punkte: [{ ...freiP(-222, -372), r: 5 }, { ...freiP(-300, -750), r: 6 }, { ...freiP(-58, 570), r: 5 }, { x: TURM.x - 1.5, z: TURM.z + 3.2, hoch: 1, r: 5 }], frei: 1, hand: "Foto machen", ziel: "Fotografiere die <b>vier Wahrzeichen</b> auf der Karte.", bei: () => {
+      lauf2(a, { punkte: [{ ...freiP(-222, -372), r: 5 }, { ...freiP(-300, -750), r: 6 }, { ...freiP(-58, 570), r: 5 }, { x: TURM.x - 1.5, z: TURM.z + 3.2, hoch: 1, r: 5 }], frei: 1, hand: "Foto machen", ziel: "Fotografiere die <b>vier Wahrzeichen</b> auf der Karte.", bei: () => {
         G3.ton.blitz();
         const b = document.querySelector("#blende");
         b.style.background = "#fff";
@@ -9199,9 +9370,19 @@ async function aufbau() {
   quali();
   himmel.stelle(G2.zeit, 0, G2.P);
   baeume.licht(himmel);
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    G2.sichern();
+    G2.modus = "pause";
+    try {
+      sessionStorage.setItem("gtg_weiter", "1");
+    } catch (x) {
+    }
+    setTimeout(() => location.reload(), 600);
+  });
   melde(1, "Fertig");
   G2.modus = "start";
-  $("#lade").innerHTML = '<button class="kn" id="los">Losspielen</button>' + (TOUCH ? "" : '<span style="margin-top:2px">' + tasteText("vor") + " " + tasteText("li") + " " + tasteText("rueck") + " " + tasteText("re") + " oder Pfeiltasten, Maus zum Umsehen, " + tasteText("fzg") + " fürs Fahrrad, " + tasteText("karte") + " für die Karte. Alle Tasten lassen sich im Menü ändern.</span>");
+  $("#lade").innerHTML = '<button class="kn" id="los">' + (absturz ? "Weiterspielen" : "Losspielen") + "</button>" + (TOUCH ? "" : '<span style="margin-top:2px">' + tasteText("vor") + " " + tasteText("li") + " " + tasteText("rueck") + " " + tasteText("re") + " oder Pfeiltasten, Maus zum Umsehen, " + tasteText("fzg") + " fürs Fahrrad, " + tasteText("karte") + " für die Karte. Alle Tasten lassen sich im Menü ändern.</span>");
   $("#los").onclick = los;
   $("#los").focus({ preventScroll: true });
   letzt = performance.now();
@@ -9216,11 +9397,54 @@ function los() {
   G2.modus = "spiel";
   kam.y = G2.P.r + Math.PI;
   zeigOrt(true);
+  lauf(1);
+  if (G2.gespart) {
+    G2.gespart = 0;
+    hilfe("Dein Gerät hatte zu wenig Speicher. Es geht am letzten Ort weiter, die Grafik steht jetzt auf „niedrig“. Ändern kannst du sie in den Einstellungen.", 11);
+    return;
+  }
   hilfe(TOUCH ? "Links laufen, rechts umsehen. Mit dem <b>Fahrrad-Knopf</b> steigst du auf." : `<b>${tasteText("vor")} ${tasteText("li")} ${tasteText("rueck")} ${tasteText("re")}</b> laufen, <b>${tasteText("sprint")}</b> sprinten, <b>${tasteText("sprung")}</b> springen. Klick ins Bild, um mit der Maus zu schauen.`, 9);
   if (!Object.keys(G2.geschafft).length) setTimeout(() => hilfe("Gelbe Lichtsäulen sind Aufträge. Auf der <b>Karte</b> kannst du überall ein Ziel setzen.", 9), 10500);
   canvas.focus({ preventScroll: true });
 }
 G2.los = los;
+var LAUF = "gtg_laeuft";
+var lauf = (an) => {
+  try {
+    an ? localStorage.setItem(LAUF, Date.now()) : localStorage.removeItem(LAUF);
+  } catch (e) {
+  }
+};
+var absturz = (() => {
+  try {
+    const t = +localStorage.getItem(LAUF) || 0;
+    localStorage.removeItem(LAUF);
+    const w = sessionStorage.getItem("gtg_weiter");
+    sessionStorage.removeItem("gtg_weiter");
+    return !TEST && (w || t && Date.now() - t < 45e3);
+  } catch (e) {
+    return false;
+  }
+})();
+if (absturz && TOUCH && G2.opt.quali !== "niedrig") {
+  G2.opt.quali = "niedrig";
+  G2.gespart = 1;
+}
+if (!TEST) {
+  setInterval(() => {
+    if (G2.modus === "spiel" && !document.hidden) {
+      lauf(1);
+      G2.sichern();
+    }
+  }, 8e3);
+  addEventListener("pagehide", () => {
+    lauf(0);
+    G2.sichern();
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) lauf(0);
+  });
+}
 function groesse() {
   const w = innerWidth, h = innerHeight;
   renderer.setPixelRatio(G2.pr || Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 1.75));
@@ -10735,7 +10959,7 @@ function hud(dt) {
   $("#tE")?.classList.toggle("an", !!a && a.taste !== "fzg");
 }
 var KB;
-var KS = TOUCH ? 0.55 : 0.8;
+var KS = TOUCH ? 0.42 : 0.8;
 function baueMap() {
   KB = document.createElement("canvas");
   KB.width = BREITE * KS;
