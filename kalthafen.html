@@ -1011,7 +1011,7 @@ const kanal = (x0, z0, x1, z1) => { rect('block', x0, z0, x1, z1, .9, { mat: 'fe
 Object.assign(KARTEN, {
   /* ================= Bahnhof ================= */
   bahnhof: {
-    halt: .25,
+    halt: .18, warte: 5, bleib: 3, wechsel: 1.43, // Verteidiger bleiben länger in Stellung und helfen sich verlässlich, Angreifer-Bots laufen später los
     vorschau: [27, 10, 24, 2, -2, -7, -5],
     name: 'Bahnhof', info: 'Nacht, Wagenreihen, Lokschuppen',
     bau() {
@@ -1033,8 +1033,8 @@ Object.assign(KARTEN, {
       for (const [x, z] of [[-10, -9.6], [6, -13], [21.4, -13], [6, 13], [20.4, 13], [-24.6, 8], [33.6, 0], [-32.6, -11.6]]) mast(x, z);
     },
     plaetze: {
-      A: { name: 'Lokschuppen', x0: -19.6, x1: -7.4, z0: 12.4, z1: 22.4, cx: -13.2, cz: 17.4, spots: [[-19, 12.6], [-7.6, 19.6], [-19.4, 22.6], [-24, 15], [-15, 8.6], [-9.6, 16.6], [-10.6, 22]], looks: [[-2, 16.6], [-15, 9], [-24, 15]] },
-      B: { name: 'Ladegleis', x0: -20, x1: -7, z0: -22.6, z1: -11, cx: -14, cz: -15.4, spots: [[-20.6, -20.6], [-13, -21], [-20.4, -11], [-7, -25.6], [-10.6, -10.6], [-7, -14.6], [-22.4, -23.6]], looks: [[-2, -20.4], [-4, -10], [-3, -26.4]] }
+      A: { name: 'Lokschuppen', x0: -19.6, x1: -7.4, z0: 12.4, z1: 22.4, cx: -13.2, cz: 17.4, spots: [[-19, 12.6], [-7.6, 19.6], [-19.4, 22.6], [-24, 15], [-9.6, 16.6]], looks: [[-2, 16.6], [-15, 9], [-24, 15]] },
+      B: { name: 'Ladegleis', x0: -20, x1: -7, z0: -22.6, z1: -11, cx: -14, cz: -15.4, spots: [[-20.6, -20.6], [-13, -21], [-20.4, -11], [-7, -25.6], [-10.6, -10.6], [-7, -14.6]], looks: [[-2, -20.4], [-4, -10], [-3, -26.4]] }
     },
     mitte: [[-7, -6.6], [-6.4, 6.4], [6.4, 1.6], [6, -5]], mitteBlick: [[10, -6.4], [10, 6], [0, -8]],
     wege: { A: [[[24, 20.4], [8, 20.4], [-1.6, 18.4]], [[24, 13], [8, 13], [-3, 12.6]], [[24, 0.6], [9.6, 2.4], [-6, 8]]], B: [[[24, -20.4], [8, -20.4], [-2, -19]], [[24, -13], [8, -12.6], [-1.4, -11]], [[24, 0], [9.6, -5], [-5.6, -8]]] },
@@ -2007,8 +2007,8 @@ function plan(e) {
     if (near === e || B.t < 16) goTo(e, B.x, B.z, 'defuse'); else { if (A.gs !== B.site) { A.gs = B.site; A.guard = pick(SITES[B.site].spots); } goTo(e, A.guard[0], A.guard[1], 'hold', [B.x, B.z]); } return;
   }
   if (befehlPlan(e)) return;
-  for (const k in SITES) if (A.site !== k && !(A.fest > G.clock) && G.clock - G.alert[k] < 3 && G.clock - (A.rot || -99) > 12 && G.clock - G.alert[A.site] > 6) { A.rot = G.clock; if (Math.random() < (A.role === 'M' ? .95 : .7)) { A.site = k; A.role = k; A.spot = null; funk(e, 'wechsel', k); } }
-  if (!A.spot || (A.goal && A.goal.reached && A.goal.t > A.stay)) { const m = A.role === 'M'; A.spot = pick(m ? MIDSPOTS : SITES[A.site].spots); A.lk = m ? pick(KARTE.mitteBlick) : pick(SITES[A.site].looks); A.stay = rnd(8, 18); } goTo(e, A.spot[0], A.spot[1], 'hold', A.lk);
+  for (const k in SITES) if (A.site !== k && !(A.fest > G.clock) && G.clock - G.alert[k] < 3 && G.clock - (A.rot || -99) > 12 && G.clock - G.alert[A.site] > 6) { A.rot = G.clock; if (Math.random() < (A.role === 'M' ? .95 : .7 * (KARTE.wechsel || 1))) { A.site = k; A.role = k; A.spot = null; funk(e, 'wechsel', k); } }
+  if (!A.spot || (A.goal && A.goal.reached && A.goal.t > A.stay)) { const m = A.role === 'M'; A.spot = pick(m ? MIDSPOTS : SITES[A.site].spots); A.lk = m ? pick(KARTE.mitteBlick) : pick(SITES[A.site].looks); A.stay = rnd(8, 18) * (KARTE.bleib || 1); } goTo(e, A.spot[0], A.spot[1], 'hold', A.lk);
 }
 function botUtility(e) { // gelegentlich eine Granate Richtung Platz
   const A = e.ai; if (A.threw || G.since < 7 || e.reloadT > 0 || e.switchT > 0) return; const have = GRENKEYS.filter(g => e.gren[g]); if (!have.length || Math.random() > .25) return; const s = !A.site ? A.goal : G.state === 'planted' ? G.bomb : e.side === 'att' ? { x: SITES[A.site].cx, z: SITES[A.site].cz } : (G.clock - G.alert[A.site] < 4 && { x: SITES[A.site].cx, z: SITES[A.site].cz }); if (!s) return;
