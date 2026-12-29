@@ -1119,6 +1119,8 @@ cv.addEventListener('pointercancel',onUp);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerleave',()=>{if(LZ.hover||S.ehover){LZ.hover=S.ehover=null;req()}});
 function onDown(e){
+  if(federId)fit(true);   /* laufendes Zurückfedern sofort beenden, damit nichts unter dem Finger wegrutscht */
+  clearTimeout(zurueckT);
   e.preventDefault();closePanels();
   if(e.pointerType==='pen'&&!S.penSeen){S.penSeen=true}
   const sp=evPos(e);ptrs.set(e.pointerId,{s:sp,type:e.pointerType});try{cv.setPointerCapture(e.pointerId)}catch(_){}
@@ -1185,7 +1187,7 @@ function updSeg(w){const k=S.doc.calib,a=G.a;let b=snapPoint(w);snapAt=b;
   G.b=b;G.line={t:'l',x1:a[0],y1:a[1],x2:b[0],y2:b[1],c:G.col||S.color,w:G.wd||S.pw,m:G.m};
   const L=dist(a,b),deg=normA(-Math.atan2(b[1]-a[1],b[0]-a[0]))/DEG%180;
   if(L>.2)badge(fmt(L/k/10,2)+' cm · '+fdeg(deg)+'°',0)}
-function startPinch(a,b){const p1=ptrs.get(a).s,p2=ptrs.get(b).s;G={type:'pinch',a,b,d0:dist(p1,p2),m0:[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2],z0:S.z,o0:[S.ox,S.oy],t0:performance.now(),moved:false,edge:viewEdges(),m1:null,sc:0};snapAt=null;req()}
+function startPinch(a,b){federStop();const p1=ptrs.get(a).s,p2=ptrs.get(b).s;G={type:'pinch',a,b,d0:dist(p1,p2),m0:[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2],z0:S.z,o0:[S.ox,S.oy],t0:performance.now(),moved:false,edge:viewEdges(),m1:null,sc:0};snapAt=null;req()}
 function startGeoTwo(a,b){const f1=s2w(...ptrs.get(a).s),f2=s2w(...ptrs.get(b).s);G={type:'geoTwo',a,b,f1,f2,g0:{x:S.geo.x,y:S.geo.y,a:S.geo.a},s0:[ptrs.get(a).s,ptrs.get(b).s],t0:performance.now(),moved:false}}
 function onMove(e){
   const P=ptrs.get(e.pointerId);
@@ -1193,7 +1195,7 @@ function onMove(e){
   e.preventDefault();P.s=evPos(e);if(!G)return;
   if(G.type==='pinch'){if(e.pointerId!==G.a&&e.pointerId!==G.b)return;const p1=ptrs.get(G.a),p2=ptrs.get(G.b);if(!p1||!p2)return;
     const d=dist(p1.s,p2.s),m=[(p1.s[0]+p2.s[0])/2,(p1.s[1]+p2.s[1])/2];if(Math.abs(d-G.d0)>10||dist(m,G.m0)>10)G.moved=true;
-    G.m1=m;G.sc=Math.abs(d/G.d0-1);const z=clamp(G.z0*d/G.d0,.4,80),wx=(G.m0[0]-G.o0[0])/G.z0,wy=(G.m0[1]-G.o0[1])/G.z0;
+    G.m1=m;G.sc=Math.abs(d/G.d0-1);const z=weich(G.z0*d/G.d0),wx=(G.m0[0]-G.o0[0])/G.z0,wy=(G.m0[1]-G.o0[1])/G.z0;
     S.z=z;S.ox=m[0]-wx*z;S.oy=m[1]-wy*z;updZoom();req();return}
   if(G.type==='geoTwo'){if(e.pointerId!==G.a&&e.pointerId!==G.b)return;const q1=ptrs.get(G.a),q2=ptrs.get(G.b);if(!q1||!q2)return;
     if(dist(q1.s,G.s0[0])>8||dist(q2.s,G.s0[1])>8)G.moved=true;
@@ -1244,6 +1246,7 @@ function onUp(e){
       if(!G.moved&&performance.now()-G.t0<320){if(G.type==='geoTwo')Object.assign(S.geo,G.g0);if(doUndo(S.undo,S.redo))badge('Rückgängig',900)}
       else if(G.type==='geoTwo')scheduleSave();
       else if(G.m1&&G.sc<.25){const g2=G;G=null;if(swipeEnd(g2.m1[0]-g2.m0[0],g2.m1[1]-g2.m0[1],performance.now()-g2.t0,g2.edge)==='bleibt'){S.z=g2.z0;[S.ox,S.oy]=g2.o0;updZoom()}}
+      if(S.z<minZ()-1e-6)federGanz();
       G=null;req()}return}
   if(e.pointerId!==G.id)return;
   const g=G;G=null;clearTimeout(g.holdT);const w=s2w(...evPos(e));
@@ -1351,8 +1354,11 @@ function holdShape(){
   const max=Math.max(...q.map(v=>segD(v,a,b)));if(max>Math.max(dist(a,b)*.09,6/S.z))return;
   G={type:'seg',id:G.id,pen:G.pen,a:snapPoint(a)||a,b,line:null,col:it.c,wd:it.w,m:it.m};updSeg(b);req()}
 
+let zurueckT=0;
 cv.addEventListener('wheel',e=>{e.preventDefault();const s=evPos(e);
-  if(e.ctrlKey||e.metaKey){zoomAt(s,Math.exp(-e.deltaY*.01))}
+  if(e.ctrlKey||e.metaKey){federStop();   /* Trackpad-Spreizgeste: leicht nachgeben, nach dem Loslassen zurückfedern */
+    const m=minZ(),f=Math.exp(-e.deltaY*.01),z=S.z*f<m&&f<1?Math.max(m*.85,S.z*Math.pow(f,.3)):clamp(S.z*f,.2,80),wx=(s[0]-S.ox)/S.z,wy=(s[1]-S.oy)/S.z;
+    S.z=z;S.ox=s[0]-wx*z;S.oy=s[1]-wy*z;updZoom();clearTimeout(zurueckT);if(z<m-1e-6)zurueckT=setTimeout(federGanz,180)}
   else{S.ox-=e.deltaX;S.oy-=e.deltaY}req()},{passive:false});
 
 /* ---------- Auswahl ---------- */
@@ -1415,20 +1421,36 @@ function resize(){document.documentElement.style.setProperty('--top-h',topH()+'p
   const cx=W?(W/2-S.ox)/S.z:0,cy=H?(H/2-S.oy)/S.z:0;W=r.width;H=r.height;cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
   setDevice();const quer=navigator.maxTouchPoints>0&&!first&&wasLand!==isLand();wasLand=isLand();
   if(first||!S.doc||quer)fit();else{S.ox=W/2-cx*S.z;S.oy=H/2-cy*S.z}pcKey='';req()}
-function fit(whole){if(!S.doc||!W)return;const p=page(),top=topH()+14;
-  if(isTablet()&&whole!==true){const links=isLand()&&!DOCK.hidden&&DOCK.x==null?140:16,frei=W-links-16;
+/* Ganzes Blatt sichtbar: weiter heraus geht es nicht (beim Ziehen nur ein Stück, dann federt es zurück) */
+function ganzAnsicht(){const p=page(),top=topH()+14,dock=!DOCK.hidden&&DOCK.x==null;
+  const links=isShort()?(dock?112:12):isTablet()&&isLand()?(dock?140:16):16,rechts=16,bot=isShort()?64:isTablet()&&isLand()?16:innerWidth<=640?196:150;
+  const frei=W-links-rechts,hoch=H-top-bot,z=Math.max(.2,Math.min(frei/p.w,hoch/p.h));
+  return{z,ox:links+(frei-p.w*z)/2,oy:top+Math.max(0,(hoch-p.h*z)/2)}}
+function minZ(){return S.doc&&W?ganzAnsicht().z:.4}
+function weich(raw){const m=minZ();return raw>=m?Math.min(raw,80):m*Math.max(.85,Math.pow(raw/m,.3))}
+let federId=0;
+function federStop(){cancelAnimationFrame(federId);federId=0}
+function federGanz(){federStop();const z0=S.z,x0=S.ox,y0=S.oy,g=ganzAnsicht();
+  const setz=k=>{S.z=z0+(g.z-z0)*k;S.ox=x0+(g.ox-x0)*k;S.oy=y0+(g.oy-y0)*k;updZoom();req()};
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){setz(1);return}
+  const t0=performance.now(),schritt=t=>{const u=Math.min(1,Math.max(0,(t-t0)/300));setz(1-Math.pow(1-u,3));federId=u<1?requestAnimationFrame(schritt):0};
+  federId=requestAnimationFrame(schritt)}
+function fit(whole){if(!S.doc||!W)return;federStop();const p=page(),top=topH()+14;
+  if(whole===true){const g=ganzAnsicht();S.z=g.z;S.ox=g.ox;S.oy=g.oy}
+  else if(isTablet()){const links=isLand()&&!DOCK.hidden&&DOCK.x==null?140:16,frei=W-links-16;
     S.z=Math.min(frei/p.w,6.2);S.ox=links+(frei-p.w*S.z)/2;S.oy=Math.max(top,top+(H-top-(isLand()?16:150)-p.h*S.z)/2)}
-  else if(isShort()&&whole!==true){const links=!DOCK.hidden&&DOCK.x==null?112:12,frei=W-links-12;
+  else if(isShort()){const links=!DOCK.hidden&&DOCK.x==null?112:12,frei=W-links-12;
     S.z=Math.min(frei/p.w,4.6);S.ox=links+(frei-p.w*S.z)/2;S.oy=top}
-  else if(isDesk()&&whole!==true){const bot=150,ganz=Math.min((W-32)/p.w,(H-top-bot)/p.h);   /* Laptop: Originalgröße, weiter geht es mit dem Mausrad */
+  else if(isDesk()){const bot=150,ganz=Math.min((W-32)/p.w,(H-top-bot)/p.h);   /* Laptop: Originalgröße, weiter geht es mit dem Mausrad */
     S.z=Math.max(ganz,Math.min((W-360)/p.w,PXMM));S.ox=(W-p.w*S.z)/2;S.oy=Math.max(top,top+(H-top-bot-p.h*S.z)/2)}
   else{const bot=innerWidth<=640?196:150;S.z=Math.min((W-32)/p.w,(H-top-bot)/p.h);S.ox=(W-p.w*S.z)/2;S.oy=Math.max(top,top+(H-top-bot-p.h*S.z)/2)}
   fitZ=S.z;updZoom();req()}
 function isShort(){return innerWidth>innerHeight&&innerHeight<=500}
 function isDesk(){return !isTablet()&&matchMedia('(hover:hover) and (pointer:fine)').matches}
 function topH(){const t=$('#top');return t?t.offsetHeight:56}
-function zoomAt(s,f){const z=clamp(S.z*f,.4,80),wx=(s[0]-S.ox)/S.z,wy=(s[1]-S.oy)/S.z;S.z=z;S.ox=s[0]-wx*z;S.oy=s[1]-wy*z;updZoom();req()}
-function realSize(){const cx=(W/2-S.ox)/S.z,cy=(H/2-S.oy)/S.z;S.z=PXMM;S.ox=W/2-cx*S.z;S.oy=H/2-cy*S.z;updZoom();req()}
+function zoomAt(s,f){federStop();if(f<1&&S.z*f<=minZ()+1e-6){federGanz();return}
+  const z=clamp(S.z*f,.2,80),wx=(s[0]-S.ox)/S.z,wy=(s[1]-S.oy)/S.z;S.z=z;S.ox=s[0]-wx*z;S.oy=s[1]-wy*z;updZoom();req()}
+function realSize(){const cx=(W/2-S.ox)/S.z,cy=(H/2-S.oy)/S.z;S.z=Math.max(PXMM,minZ());S.ox=W/2-cx*S.z;S.oy=H/2-cy*S.z;updZoom();req()}
 function updZoom(){const pct=Math.round(S.z/PXMM*100);const l=$('#zLbl');if(l)l.textContent=pct+' %'}
 let fitZ=0;
 new ResizeObserver(()=>{resize();moveLens()}).observe($('#stage'));
