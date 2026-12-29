@@ -6,7 +6,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 ## 1 Werkstätten Mathematik
 - [x] flaechenwerkstatt
 - [x] bruch-werkstatt
-- [ ] prozent-werkstatt
+- [x] prozent-werkstatt
 - [ ] dezimal-werkstatt
 - [ ] stellenwert-werkstatt
 - [ ] zahlenstrahl-werkstatt
