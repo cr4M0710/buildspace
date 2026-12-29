@@ -6794,6 +6794,8 @@ match /blockwerk_vorlagen/{sid} {
   }
 }`;
 const LS_ACCT = 'blockwerk.acct';
+const LS_OAUTH = 'blockwerk.oauth';
+const GOOGLE_CLIENT = '210909884248-hshj85p0d4me9rde25vs50mk1ms35cnj.apps.googleusercontent.com';
 const CHUNK = 700000;                 // Zeichen pro Firestore-Dokument (Grenze liegt bei rund 1 MB)
 const CODE_ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const dbGet = id => dbTx('readonly', s => s.get(id));
@@ -6900,7 +6902,6 @@ const Fb = {
         if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FB_CONFIG);
         this.db = firebase.firestore();
         this.auth = firebase.auth();
-        this.auth.getRedirectResult().catch(e => Acct.error(e));
         this.auth.onAuthStateChanged(u => {
           this.user = u; this.authKnown = true;
           const w = this.waiters; this.waiters = []; w.forEach(f => f());
@@ -6949,6 +6950,7 @@ const Acct = {
     else this.state = 'err', this.msg = 'Fehler beim Konto' + (code ? ' (' + code + ')' : '') + '.';
     console.warn('Blockwerk Konto:', e);
     renderAcct();
+    if (!this.kind) kontoErr(this.msg);   // abgemeldet gibt es keine Statuszeile, der Hinweis steht dann unter den Knöpfen
   },
   onAuth(u) {
     const google = u && !u.isAnonymous && u.email;
@@ -6971,20 +6973,74 @@ const Acct = {
     this.set('busy', 'Gleiche Welten ab …');
     Cloud.sync().then(() => refreshWorldScreens());
   },
+  // iPad/iPhone und Apps vom Home-Bildschirm: Dort kommt das Anmeldefenster von Firebase nicht zurück. Deshalb direkt zu Google
+  // weiterleiten und mit dem zurückgegebenen Token anmelden (wie in geoheft.html). Die bei Google eingetragene Rückkehradresse
+  // ist die der Strafenkasse; sie reicht Antworten mit state=bw.… sofort hierher weiter.
+  kannWeiterleiten() { return location.hostname === 'buildspaceos.de'; },
+  weiterleiten() {
+    return this.kannWeiterleiten() && (!!navigator.standalone || /iPad|iPhone|iPod/.test(navigator.userAgent)
+      || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+      || !!(window.matchMedia && matchMedia('(display-mode: standalone)').matches));
+  },
+  zuGoogle() {
+    const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+    const st = 'bw.' + rnd(), nonce = rnd();
+    lsWrite(LS_OAUTH, { st, nonce, t: Date.now(), search: location.search });
+    toast('Weiter zu Google …');
+    location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+      client_id: GOOGLE_CLIENT, redirect_uri: location.origin + '/strafenkasse/index.html', response_type: 'id_token',
+      scope: 'openid email profile', nonce, state: st, prompt: 'select_account' });
+  },
+  async rueckkehr() {
+    if (!/(^|[#&])state=bw\./.test(location.hash)) return;
+    const q = new URLSearchParams(location.hash.slice(1)), saved = lsRead(LS_OAUTH);
+    lsWrite(LS_OAUTH, null);
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}   // Token aus der Adresszeile nehmen
+    openKonto();
+    if (q.get('error')) { kontoErr('Die Google-Anmeldung wurde abgebrochen.'); return; }
+    const tok = q.get('id_token') || '';
+    let claims = {};
+    try { claims = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e) {}
+    if (!saved || saved.st !== q.get('state') || Date.now() - saved.t > 15 * 60e3 || claims.nonce !== saved.nonce || claims.aud !== GOOGLE_CLIENT) {
+      kontoErr('Die Anmeldung ist abgelaufen. Tippe bitte noch einmal auf „Mit Google anmelden“.');
+      return;
+    }
+    toast('Anmeldung läuft …');
+    // wie in restore(): erst nach dem Seitenaufbau, damit die Firebase-Skripte nicht doppelt laden
+    if (document.readyState !== 'complete') await new Promise(r => addEventListener('load', r, { once: true }));
+    await new Promise(r => setTimeout(r, 600));
+    try {
+      await Fb.load();
+      if (this.kind === 'code') await this.logout(true);
+      lsWrite(LS_ACCT, { kind: 'google' });
+      const r = await withTimeout(Fb.auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(tok)), 30000);
+      this.onAuth(r.user);
+      if (saved.search && saved.search !== location.search) { location.replace(location.pathname + saved.search); return; }   // zurück zur geöffneten Aufgabenwelt
+      setScreen('main');
+      toast('Angemeldet');
+    } catch (e) {
+      if (this.kind !== 'google') lsWrite(LS_ACCT, null);
+      this.error(e);
+    }
+  },
   async googleLogin() {
+    kontoErr('');
+    if (this.weiterleiten()) { this.zuGoogle(); return; }
     try { await Fb.load(); } catch (e) { this.error(e); return; }
     if (this.kind === 'code') await this.logout(true);
     lsWrite(LS_ACCT, { kind: 'google' });
     const provider = new firebase.auth.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
-    const standalone = !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
     try {
-      if (standalone) { await Fb.auth.signInWithRedirect(provider); return; }
       await Fb.auth.signInWithPopup(provider);
     } catch (err) {
       const c = err && err.code;
-      if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment') { await Fb.auth.signInWithRedirect(provider); return; }
       lsWrite(LS_ACCT, null);
+      if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment') {
+        if (this.kannWeiterleiten()) this.zuGoogle();
+        else kontoErr('Das Anmeldefenster wurde blockiert. Erlaube Pop-ups für diese Seite und tippe noch einmal.');
+        return;
+      }
       this.error(err);
     }
   },
@@ -7520,6 +7576,7 @@ let last = performance.now(), fpsAcc = 0, fpsFrames = 0, tickAcc = 0, autosaveT 
 updateSelfColor();
 initJoinLink();
 Acct.restore();
+Acct.rueckkehr();
 initTaskWorldLink();
 applyGraphics();
 function frame(now) {
