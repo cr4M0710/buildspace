@@ -903,22 +903,11 @@ function renderPage(c,p,z,ox,oy,opt={}){
 const pc=document.createElement('canvas'),pctx=pc.getContext('2d');let pcKey='';
 let need=false;function req(){if(!need){need=true;requestAnimationFrame(draw)}}
 function skipSet(){const s=new Set(S.sel);if(S.editing&&S.editing.orig)s.add(S.editing.orig);return s.size?s:null}
-/* Nachbarseiten, die neben (bzw. unter/über) dem Blatt hereinschauen; beim Blättern nur die auf der Gegenseite */
-function nachbarn(){const ix=bookIdx(),k=ix.indexOf(S.pi),out=[];
-  for(const d of [-1,1]){const i=ix[k+d];if(i!=null&&(!FL||d===-FL.d))out.push({d,i})}return out}
-function nachbarMalen(n){const p=page(),q=S.doc.pages[n.i],z=S.z,w=q.w*z,h=q.h*z,v=S.set.swipe==='v';
-  const x=v?S.ox:n.d>0?S.ox+p.w*z+FGAP:S.ox-FGAP-w,y=v?(n.d>0?S.oy+p.h*z+FGAP:S.oy-FGAP-h):S.oy;
-  if(x>W||y>H||x+w<0||y+h<0)return;
-  pctx.save();pctx.shadowColor='rgba(15,30,60,.16)';pctx.shadowBlur=18;pctx.shadowOffsetY=4;pctx.fillStyle='#fff';pctx.fillRect(x,y,w,h);pctx.restore();
-  renderPage(pctx,q,z,x,y);
-  pctx.save();pctx.globalAlpha=.36;pctx.fillStyle=deskCol;pctx.fillRect(x,y,w,h);pctx.restore()}
 function draw(){
   need=false;if(!S.doc)return;const p=page();
-  const nb=nachbarn();
-  const key=[S.pi,S.ver,S.z,S.ox,S.oy,W,H,S.set.labels,S.selVer,deskCol,nb.map(n=>n.d+':'+n.i)].join('|');
+  const key=[S.pi,S.ver,S.z,S.ox,S.oy,W,H,S.set.labels,S.selVer,deskCol].join('|');
   if(key!==pcKey){pcKey=key;pc.width=cv.width;pc.height=cv.height;pctx.setTransform(dpr,0,0,dpr,0,0);
     pctx.fillStyle=deskCol;pctx.fillRect(0,0,W,H);
-    for(const n of nb)nachbarMalen(n);
     pctx.save();pctx.shadowColor='rgba(15,30,60,.20)';pctx.shadowBlur=26;pctx.shadowOffsetY=6;pctx.fillStyle='#fff';pctx.fillRect(S.ox,S.oy,p.w*S.z,p.h*S.z);
     pctx.shadowColor='rgba(15,30,60,.12)';pctx.shadowBlur=2;pctx.shadowOffsetY=1;pctx.fillRect(S.ox,S.oy,p.w*S.z,p.h*S.z);pctx.restore();
     renderPage(pctx,p,S.z,S.ox,S.oy,{skip:skipSet()})}
@@ -1457,7 +1446,7 @@ function resize(){document.documentElement.style.setProperty('--top-h',topH()+'p
   if(first||!S.doc||quer)fit();else{S.ox=klemmX(W/2-cx*S.z);S.oy=H/2-cy*S.z}pcKey='';req()}
 /* Ganzes Blatt sichtbar: weiter heraus geht es nicht (beim Ziehen nur ein Stück, dann federt es zurück) */
 function ganzAnsicht(){const p=page(),top=topH()+14,dock=!DOCK.hidden&&DOCK.x==null;
-  const links=isShort()?(dock?112+18:RAND):isTablet()&&isLand()?(dock?140:RAND):RAND,rechts=RAND,bot=isShort()?64:isTablet()&&isLand()?16:innerWidth<=640?196:150;
+  const links=isShort()?(dock?112:12):isTablet()&&isLand()?(dock?140:16):16,rechts=16,bot=isShort()?64:isTablet()&&isLand()?16:innerWidth<=640?196:150;
   const frei=W-links-rechts,hoch=H-top-bot,z=Math.max(.2,Math.min(frei/p.w,hoch/p.h));
   return{z,ox:links+(frei-p.w*z)/2,oy:top+Math.max(0,(hoch-p.h*z)/2)}}
 function minZ(){return S.doc&&W?ganzAnsicht().z:.4}
@@ -1469,10 +1458,10 @@ function federGanz(){federStop();const z0=S.z,x0=S.ox,y0=S.oy,g=ganzAnsicht();
   if(matchMedia('(prefers-reduced-motion: reduce)').matches){setz(1);return}
   const t0=performance.now(),schritt=t=>{const u=Math.min(1,Math.max(0,(t-t0)/300));setz(1-Math.pow(1-u,3));federId=u<1?requestAnimationFrame(schritt):0};
   federId=requestAnimationFrame(schritt)}
-/* Seitlich nur begrenzt verschieben: das Blatt bleibt im Bild, daneben schaut die Nachbarseite herein. */
-const RAND=34,SPIEL=28;
+/* Seitlich nur begrenzt verschieben: das Blatt bleibt im Bild. */
+const RAND=16,SPIEL=28;
 function xGrenzen(z=S.z){const pw=page().w*z;
-  const dock=!DOCK.hidden&&DOCK.x==null,L=isShort()?(dock?130:RAND):isTablet()&&isLand()&&dock?140:RAND,frei=W-L-RAND;
+  const dock=!DOCK.hidden&&DOCK.x==null,L=isShort()?(dock?112:12):isTablet()&&isLand()&&dock?140:RAND,frei=W-L-RAND;
   if(pw<=frei){const c=L+(frei-pw)/2;return [c-SPIEL,c+SPIEL]}
   return [W-RAND-SPIEL-pw,L+SPIEL]}
 function klemmX(x,z){const [a,b]=xGrenzen(z);return clamp(x,a,b)}
@@ -1486,7 +1475,7 @@ function fit(whole){if(!S.doc||!W)return;federStop();const p=page(),top=topH()+1
   if(whole===true){const g=ganzAnsicht();S.z=g.z;S.ox=g.ox;S.oy=g.oy}
   else if(isTablet()){const links=isLand()&&!DOCK.hidden&&DOCK.x==null?140:RAND,frei=W-links-RAND;
     S.z=Math.min(frei/p.w,6.2);S.ox=links+(frei-p.w*S.z)/2;S.oy=Math.max(top,top+(H-top-(isLand()?16:150)-p.h*S.z)/2)}
-  else if(isShort()){const links=!DOCK.hidden&&DOCK.x==null?130:RAND,frei=W-links-RAND;
+  else if(isShort()){const links=!DOCK.hidden&&DOCK.x==null?112:12,frei=W-links-12;
     S.z=Math.min(frei/p.w,4.6);S.ox=links+(frei-p.w*S.z)/2;S.oy=top}
   else if(isDesk()){const bot=150,ganz=Math.min((W-32)/p.w,(H-top-bot)/p.h);   /* Laptop: Originalgröße, weiter geht es mit dem Mausrad */
     S.z=Math.max(ganz,Math.min((W-360)/p.w,PXMM));S.ox=(W-p.w*S.z)/2;S.oy=Math.max(top,top+(H-top-bot-p.h*S.z)/2)}
@@ -2287,7 +2276,8 @@ function flipLos(v,abbruch){const f=FL;if(!f)return;
   flipLauf(f.e,()=>{goPage(f.j);badge('Seite '+f.nr+' von '+f.n,900)})}
 function flipMalen(){const f=FL,h=f.art==='h';
   ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=deskCol;ctx.fillRect(0,0,cv.width,cv.height);
-  ctx.drawImage(pc,h?Math.round(f.off*dpr):0,h?0:Math.round(f.off*dpr));
+  ctx.globalAlpha=f.keine||f.neu?1:1-Math.pow(Math.min(1,Math.abs(f.off/f.e)),3); // erst gegen Ende ausblenden
+  ctx.drawImage(pc,h?Math.round(f.off*dpr):0,h?0:Math.round(f.off*dpr));ctx.globalAlpha=1;
   if(!f.keine){const key=[S.ver,W,H,dpr,deskCol].join('|');
     if(key!==f.key){f.key=key;const t=f.t,bw=Math.min(W*3,Math.max(W,t.ox+f.w+40)),bh=Math.min(H*3,Math.max(H,t.oy+f.h+40));
       flipCv.width=Math.round(bw*dpr);flipCv.height=Math.round(bh*dpr);fctx.setTransform(dpr,0,0,dpr,0,0);
