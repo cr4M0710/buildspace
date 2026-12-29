@@ -105,30 +105,6 @@ const posts = [
     excerptEn: "For every team in the club: set up your own team, log fines, record payments and share the live balance with the squad — installable as an app, works offline too."
    },
    {
-    title: "Wizard – Das Kartenspiel",
-    excerpt: "Wizard digital spielen: Mehrspieler per PeerJS oder gegen eine KI in drei Schwierigkeitsstufen.",
-    date: "2026-09-18",
-    category: "freizeit",
-    subcategory: null,
-    url: "wizard-kartenspiel.html",
-    emoji: "🧙",
-    tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete"],
-    titleEn: "Wizard – The Card Game",
-    excerptEn: "Play Wizard digitally: multiplayer via PeerJS or against an AI on three difficulty levels."
-   },
-   {
-    title: "Wizard Scoreboard",
-    excerpt: "Punkte-Rechner fürs Wizard-Kartenspiel am Tisch: Ansagen und Stiche eintragen, Punkte und Statistik automatisch berechnet.",
-    date: "2026-09-18",
-    category: "freizeit",
-    subcategory: null,
-    url: "wizard-scoreboard.html",
-    emoji: "🧙",
-    tags: ["tool"],
-    titleEn: "Wizard Scoreboard",
-    excerptEn: "Score calculator for tabletop Wizard: enter bids and tricks won, points and stats are calculated automatically."
-   },
-   {
     title: "Nachtwache",
     excerpt: "Fünf Nächte allein auf einer Fernmeldestelle im Wald: Tore vernageln, Aggregat am Laufen halten, Meldung machen und bis zum Morgen durchhalten. Allein oder zu viert, jeder am eigenen Gerät.",
     date: "2026-09-18",
@@ -394,18 +370,6 @@ const posts = [
     tags: ["spiel", "funktionen", "mehrgeraete", "klassenquiz", "jg8", "jg9", "jg10"],
     titleEn: "Function Ladder",
     excerptEn: "A quiz on linear and quadratic functions where you climb a ladder – solo or live with the class."
-   },
-   {
-    title: "Minispiele",
-    excerpt: "Fünf Klassiker für zwischendurch: Mühle, Dame, MiniGolf, Billard und Sudoku. Allein gegen den Computer oder mit bis zu 8 Geräten im selben Raum, Beitritt per QR-Code.",
-    date: "2026-09-29",
-    category: "freizeit",
-    subcategory: null,
-    url: "minispiele.html",
-    emoji: "🎯",
-    tags: ["spiel", "gruppenarbeit", "mehrgeraete"],
-    titleEn: "Mini Games",
-    excerptEn: "Five classics for a quick break: Nine Men's Morris, Checkers, Mini Golf, Billiards and Sudoku. Solo against the computer or with up to 8 devices in one room, join by QR code."
    },
    {
     title: "Klecks-Wache",
@@ -840,18 +804,6 @@ const posts = [
     tags: ["tool", "ki", "einzelarbeit"],
     titleEn: "AI Guide for Teachers",
     excerptEn: "Catalogue of 56 copyable prompts for lessons, emails, learning games, visualisations and differentiation, with a privacy traffic light, filters, favourites, a prompt builder and print view."
-   },
-   {
-    title: "Wizard – Das Kartenspiel",
-    excerpt: "Wizard digital spielen: Mehrspieler per PeerJS oder gegen eine KI in drei Schwierigkeitsstufen.",
-    date: "2026-09-18",
-    category: "schule",
-    subcategory: "sonstiges",
-    url: "wizard-kartenspiel.html",
-    emoji: "🧙",
-    tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
-    titleEn: "Wizard – The Card Game",
-    excerptEn: "Play Wizard digitally: multiplayer via PeerJS or against an AI on three difficulty levels."
    },
    {
     title: "Blockwerk",

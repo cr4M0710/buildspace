@@ -162,8 +162,6 @@
     "turnier-arena.html": [["#btnStart", "warum", "Es braucht mindestens 2 Teilnehmende."]],
     "vertretungsmappe.html": [["#bDocx", "laden"], ["#tplDel", "halten"], ["#bClear", "halten", { taps: 2 }]],
     "vokabel-arena.html": [["#resetProg", "halten"]],
-    "wizard-kartenspiel.html": [["#resumeDelBtn", "halten"]],
-    "wizard-scoreboard.html": [['[onclick^="doReset"]', "halten"]],
     "zahlen-detektiv.html": RAUM,
     "zahlenkanone.html": [["#resetBtn, #lbClear", "halten", { taps: 2 }], ["#boxTrain", "warum", "Die Fehlerkiste ist leer – stark!"]],
     "zufalls-labor.html": [

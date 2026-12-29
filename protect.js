@@ -944,7 +944,6 @@
      Zugriff auf buildspace bleibt geschützt. */
   const MULTIPLAYER_FILES = [
     "pummelparty.html",
-    "wizard-kartenspiel.html",
     "nachtwache.html",
     "klecks-wache.html",
     "koordinaten-schiffe.html",
@@ -969,7 +968,6 @@
     "hitwerk.html",
     "placemat.html",
     "stundenblick.html",
-    "minispiele.html",
     "lueckenlos.html",
     "sprudelsturm.html",
     "kalthafen.html"

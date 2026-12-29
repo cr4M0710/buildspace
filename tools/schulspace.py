@@ -146,10 +146,6 @@ PATCHES = {
    'replace': [('<p>13 Minispiele · K.-o.-System · allein gegen Bots oder mit Freunden per QR-Code</p>', '<p>13 Minispiele · K.-o.-System · gegen Bots</p>')],
    'js': tour_filter(['#btnHost', '#inCode', '#btnJoin']) + note('.grid2', HINT),
  },
- 'wizard-kartenspiel.html': {
-   'css': '.field:has(#modeOnline),#onlineSection{display:none!important}',
-   'js': tour_filter(['#modeSolo', '#modeOnline', '#joinCode', '#createBtn']) + note('#startBtn', HINT),
- },
  'escape-room-baukasten-3d.html': {
    # eingebettete PeerJS-Bibliothek entfernen -> netAvailable() ist false, Team-Modus erscheint nicht
    'replace': [],
