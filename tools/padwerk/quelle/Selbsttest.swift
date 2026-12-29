@@ -98,7 +98,7 @@ enum Selbsttest {
             if Formen.erkenne(p, in: roh) != nil { treffer += 1 }
         }
         print("Gekritzel: \(treffer) von 300 lösen etwas aus")
-        pruefe(treffer < 15, "Gekritzel löst zu oft aus")
+        pruefe(treffer < 9, "Gekritzel löst zu oft aus")
     }
 
     private static func namenAusBelegung(_ j: Any) -> Set<String> {

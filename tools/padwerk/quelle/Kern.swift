@@ -199,7 +199,7 @@ struct Punkt { var x: Double, y: Double; init(_ x: Double, _ y: Double) { self.x
 /// Richtung und Lage zählen mit (ein Strich nach rechts ist etwas anderes als einer nach oben).
 enum Formen {
     static let n = 32
-    static let mindest = 0.90, abstand = 0.025
+    static let mindest = 0.935, abstand = 0.025
 
     static func laenge(_ p: [Punkt]) -> Double {
         zip(p, p.dropFirst()).reduce(0) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) }
