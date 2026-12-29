@@ -783,7 +783,7 @@ const posts = [
    },
    {
     title: "Spielesalon",
-    excerpt: "Zwölf klassische Gesellschaftsspiele am 3D-Spieltisch – Schach, Dame, Mühle, Mensch ärgere dich nicht, Mau-Mau, Fünferpasch und mehr. Allein gegen Bots in drei Stufen, zu zweit an einem Gerät oder mit Freunden per Code und QR-Code, jeweils mit Spielanleitung.",
+    excerpt: "Dreizehn klassische Gesellschaftsspiele am 3D-Spieltisch – Wizard, Schach, Dame, Mühle, Mensch ärgere dich nicht, Mau-Mau, Fünferpasch und mehr. Allein gegen Bots in drei Stufen, zu zweit an einem Gerät oder mit Freunden per Code und QR-Code, jeweils mit Spielanleitung.",
     date: "2026-10-12",
     category: "freizeit",
     subcategory: null,
@@ -791,7 +791,7 @@ const posts = [
     emoji: "🎲",
     tags: ["spiel", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Game Salon",
-    excerptEn: "Twelve classic board, card and dice games on a 3D table – chess, checkers, nine men's morris, Ludo, Mau-Mau, a five-dice game and more. Play alone against bots on three levels, together on one device or with friends via code and QR code, each with a rules guide."
+    excerptEn: "Thirteen classic board, card and dice games on a 3D table – Wizard, chess, checkers, nine men's morris, Ludo, Mau-Mau, a five-dice game and more. Play alone against bots on three levels, together on one device or with friends via code and QR code, each with a rules guide."
    },
    {
     title: "Morgenkreis-Tafel",
@@ -867,7 +867,7 @@ const posts = [
    },
    {
     title: "Spielesalon",
-    excerpt: "Zwölf klassische Gesellschaftsspiele am 3D-Spieltisch – Schach, Dame, Mühle, Mensch ärgere dich nicht, Mau-Mau, Fünferpasch und mehr. Allein gegen Bots in drei Stufen, zu zweit an einem Gerät oder mit Freunden per Code und QR-Code, jeweils mit Spielanleitung.",
+    excerpt: "Dreizehn klassische Gesellschaftsspiele am 3D-Spieltisch – Wizard, Schach, Dame, Mühle, Mensch ärgere dich nicht, Mau-Mau, Fünferpasch und mehr. Allein gegen Bots in drei Stufen, zu zweit an einem Gerät oder mit Freunden per Code und QR-Code, jeweils mit Spielanleitung.",
     date: "2026-10-12",
     category: "schule",
     subcategory: "sonstiges",
@@ -875,7 +875,7 @@ const posts = [
     emoji: "🎲",
     tags: ["spiel", "gruppenarbeit", "mehrgeraete", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
     titleEn: "Game Salon",
-    excerptEn: "Twelve classic board, card and dice games on a 3D table – chess, checkers, nine men's morris, Ludo, Mau-Mau, a five-dice game and more. Play alone against bots on three levels, together on one device or with friends via code and QR code, each with a rules guide."
+    excerptEn: "Thirteen classic board, card and dice games on a 3D table – Wizard, chess, checkers, nine men's morris, Ludo, Mau-Mau, a five-dice game and more. Play alone against bots on three levels, together on one device or with friends via code and QR code, each with a rules guide."
    },
    {
     title: "Turnier-Arena",

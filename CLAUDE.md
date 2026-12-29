@@ -117,7 +117,7 @@ Damit Spiele und Tools nicht aus einzelnen flachen Teilen bestehen, gibt es zwei
 
 ### Spielesalon (`spielesalon.html`)
 
-Regeln und Bots stehen je Spiel in `regGame({ … })` (Zustand als reines JSON), die 3D-Ansicht getrennt davon in `VIEWS3D.<id>` (`build`, `sync` = letzten Zug animieren, `marks` = mögliche Züge, `tap`, `hint`, `win`). `Stage` ist die gemeinsame 3D-Bühne (Licht, Holz/Filz, Kamera, Animationen, Würfel) und regelt die Auflösung selbst, deshalb ohne `flott.js`/`szene.js`. Ohne WebGL oder über Menü › Ansicht läuft alles in 2D (`render`). Neue Spiele: `regGame`, `VIEWS3D`, `MENU_ORDER` und Vorschaubild `assets/spielesalon/<id>.webp` (640 × 480) ergänzen.
+Regeln und Bots stehen je Spiel in `regGame({ … })` (Zustand als reines JSON), die 3D-Ansicht getrennt davon in `VIEWS3D.<id>` (`build`, `sync` = letzten Zug animieren, `marks` = mögliche Züge, `tap`, `hint`, `win`). `Stage` ist die gemeinsame 3D-Bühne (Licht, Holz/Filz, Kamera, Animationen, Würfel) und regelt die Auflösung selbst, deshalb ohne `flott.js`/`szene.js`. Ohne WebGL oder über Menü › Ansicht läuft alles in 2D (`render`). Neue Spiele: `regGame`, `VIEWS3D`, `MENU_GROUPS` und Vorschaubild `assets/spielesalon/<id>.webp` (640 × 480) ergänzen; Spielregeln zum Auswählen über `opts`, Punkteblock über `sheet` (Beispiel Wizard). Kartenspiele laufen über `cardTable` (Kartenbilder werden gezeichnet, keine Bilddateien).
 
 ## Tempo (`flott.js`, `sw.js`)
 
