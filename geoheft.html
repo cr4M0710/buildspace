@@ -911,6 +911,7 @@ function draw(){
     pctx.save();pctx.shadowColor='rgba(15,30,60,.20)';pctx.shadowBlur=26;pctx.shadowOffsetY=6;pctx.fillStyle='#fff';pctx.fillRect(S.ox,S.oy,p.w*S.z,p.h*S.z);
     pctx.shadowColor='rgba(15,30,60,.12)';pctx.shadowBlur=2;pctx.shadowOffsetY=1;pctx.fillRect(S.ox,S.oy,p.w*S.z,p.h*S.z);pctx.restore();
     renderPage(pctx,p,S.z,S.ox,S.oy,{skip:skipSet()})}
+  if(FL){flipMalen();drawGeo();return}
   ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(pc,0,0);ctx.setTransform(dpr,0,0,dpr,0,0);
   const z=S.z;
   ctx.save();ctx.translate(S.ox,S.oy);ctx.scale(z,z);
@@ -1119,6 +1120,7 @@ cv.addEventListener('pointercancel',onUp);
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerleave',()=>{if(LZ.hover||S.ehover){LZ.hover=S.ehover=null;req()}});
 function onDown(e){
+  flipFertig();           /* laufendes Umblättern zuerst abschließen */
   if(federId)fit(true);   /* laufendes Zurückfedern sofort beenden, damit nichts unter dem Finger wegrutscht */
   clearTimeout(zurueckT);
   e.preventDefault();closePanels();
@@ -1187,7 +1189,7 @@ function updSeg(w){const k=S.doc.calib,a=G.a;let b=snapPoint(w);snapAt=b;
   G.b=b;G.line={t:'l',x1:a[0],y1:a[1],x2:b[0],y2:b[1],c:G.col||S.color,w:G.wd||S.pw,m:G.m};
   const L=dist(a,b),deg=normA(-Math.atan2(b[1]-a[1],b[0]-a[0]))/DEG%180;
   if(L>.2)badge(fmt(L/k/10,2)+' cm · '+fdeg(deg)+'°',0)}
-function startPinch(a,b){federStop();const p1=ptrs.get(a).s,p2=ptrs.get(b).s;G={type:'pinch',a,b,d0:dist(p1,p2),m0:[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2],z0:S.z,o0:[S.ox,S.oy],t0:performance.now(),moved:false,edge:viewEdges(),m1:null,sc:0};snapAt=null;req()}
+function startPinch(a,b){flipAbbruch();federStop();const p1=ptrs.get(a).s,p2=ptrs.get(b).s;G={type:'pinch',a,b,f1:p1,f2:p2,d0:dist(p1,p2),m0:[(p1[0]+p2[0])/2,(p1[1]+p2[1])/2],z0:S.z,o0:[S.ox,S.oy],t0:performance.now(),moved:false,edge:viewEdges(),m1:null,sc:0};snapAt=null;req()}
 function startGeoTwo(a,b){const f1=s2w(...ptrs.get(a).s),f2=s2w(...ptrs.get(b).s);G={type:'geoTwo',a,b,f1,f2,g0:{x:S.geo.x,y:S.geo.y,a:S.geo.a},s0:[ptrs.get(a).s,ptrs.get(b).s],t0:performance.now(),moved:false}}
 function onMove(e){
   const P=ptrs.get(e.pointerId);
@@ -1195,7 +1197,15 @@ function onMove(e){
   e.preventDefault();P.s=evPos(e);if(!G)return;
   if(G.type==='pinch'){if(e.pointerId!==G.a&&e.pointerId!==G.b)return;const p1=ptrs.get(G.a),p2=ptrs.get(G.b);if(!p1||!p2)return;
     const d=dist(p1.s,p2.s),m=[(p1.s[0]+p2.s[0])/2,(p1.s[1]+p2.s[1])/2];if(Math.abs(d-G.d0)>10||dist(m,G.m0)>10)G.moved=true;
-    G.m1=m;G.sc=Math.abs(d/G.d0-1);const z=weich(G.z0*d/G.d0),wx=(G.m0[0]-G.o0[0])/G.z0,wy=(G.m0[1]-G.o0[1])/G.z0;
+    G.m1=m;G.sc=Math.abs(d/G.d0-1);
+    const art=S.set.swipe||'h',dx=m[0]-G.m0[0],dy=m[1]-G.m0[1],main=art==='h'?dx:dy,quer=art==='h'?dy:dx;
+    /* Zwei Finger wischen = beide laufen in dieselbe Richtung. Die Finger melden sich einzeln, deshalb zählt jeder für sich. */
+    const q=art==='h'?0:1,a1=p1.s[q]-G.f1[q],a2=p2.s[q]-G.f2[q];
+    if(G.flip){if(!(G.sc>.5&&Math.abs(a1-a2)>Math.max(Math.abs(a1),Math.abs(a2))*.7)&&!(a1*a2<0&&Math.min(Math.abs(a1),Math.abs(a2))>24)){flipTempo(G,main);flipZiehen(main);return}flipAbbruch();G.flip=false;G.kein=true}
+    else if(!G.kein&&art!=='off'){if((G.sc>.45&&Math.min(Math.abs(a1),Math.abs(a2))>4)||(a1*a2<0&&Math.min(Math.abs(a1),Math.abs(a2))>14))G.kein=true;
+      else if(G.sc<.25&&a1*a2>0&&Math.min(Math.abs(a1),Math.abs(a2))>16&&Math.abs(a1-a2)<Math.max(Math.abs(a1),Math.abs(a2))*.6&&Math.abs(main)>Math.abs(quer)*1.4){const r=flipRichtung(art,dx,dy,G.edge);
+        if(r){S.z=G.z0;[S.ox,S.oy]=G.o0;updZoom();flipStart(r,art);G.flip=true;flipTempo(G,main);flipZiehen(main);return}}}
+    const z=weich(G.z0*d/G.d0),wx=(G.m0[0]-G.o0[0])/G.z0,wy=(G.m0[1]-G.o0[1])/G.z0;
     S.z=z;S.ox=m[0]-wx*z;S.oy=m[1]-wy*z;updZoom();req();return}
   if(G.type==='geoTwo'){if(e.pointerId!==G.a&&e.pointerId!==G.b)return;const q1=ptrs.get(G.a),q2=ptrs.get(G.b);if(!q1||!q2)return;
     if(dist(q1.s,G.s0[0])>8||dist(q2.s,G.s0[1])>8)G.moved=true;
@@ -1218,7 +1228,9 @@ function hover(w){
 function moveOne(e,w){
   switch(G.type){
   case 'laser':laserAdd(w,false);break;
-  case 'pan':{const s=evPos(e);S.ox=G.o[0]+s[0]-G.s[0];S.oy=G.o[1]+s[1]-G.s[1];break}
+  case 'pan':{const s=evPos(e),dx=s[0]-G.s[0],dy=s[1]-G.s[1];
+    if(G.touch&&flipPan(G,dx,dy))break;
+    S.ox=G.o[0]+dx;S.oy=G.o[1]+dy;break}
   case 'stroke':{const p=G.it.p,lx=p[p.length-3],ly=p[p.length-2];if(Math.hypot(w[0]-lx,w[1]-ly)*S.z<1.2)break;
     p.push(+w[0].toFixed(2),+w[1].toFixed(2),e.pointerType==='pen'?(e.pressure||.5):.5);
     const s=evPos(e);if(dist(s,G.hx)>5){G.hx=s;holdArm()}break}
@@ -1240,19 +1252,30 @@ function moveOne(e,w){
   case 'compArc':{const c=S.comp,a=Math.atan2(w[1]-c.cy,w[0]-c.cx);G.sweep=clamp(G.sweep+angDiff(a,G.last),-2*Math.PI,2*Math.PI);G.last=a;c.ang=G.a0+G.sweep;if(G.tap&&dist(evPos(e),G.tap)>8)G.tap=null;break}
   }
 }
+function flipTempo(g,main){const t=performance.now(),h=g.hist||(g.hist=[]);h.push([t,main]);while(h.length>2&&t-h[0][0]>90)h.shift()}
+function flipV(g){const h=g.hist;if(!h||h.length<2)return 0;const a=h[0],b=h[h.length-1];return performance.now()-b[0]>90?0:(b[1]-a[1])/Math.max(16,b[0]-a[0])}
+/* Wischen mit einem Finger: true = es wird geblättert, das Blatt nicht frei verschieben */
+function flipPan(g,dx,dy){const art=S.set.swipe||'h';if(art==='off'||g.kein)return false;
+  const main=art==='h'?dx:dy,quer=art==='h'?dy:dx;
+  if(!g.flip){if(Math.max(Math.abs(dx),Math.abs(dy))<10)return false;
+    const r=Math.abs(main)>Math.abs(quer)*1.2?flipRichtung(art,dx,dy,g.edge):0;
+    if(!r){g.kein=true;return false}
+    S.ox=g.o[0];S.oy=g.o[1];flipStart(r,art);g.flip=true;g.hist=[[g.t0,0]]}
+  flipTempo(g,main);flipZiehen(main);return true}
 function onUp(e){
   const had=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);if(!had||!G)return;
   if(G.type==='pinch'||G.type==='geoTwo'){if(e.pointerId===G.a||e.pointerId===G.b){
       if(!G.moved&&performance.now()-G.t0<320){if(G.type==='geoTwo')Object.assign(S.geo,G.g0);if(doUndo(S.undo,S.redo))badge('Rückgängig',900)}
       else if(G.type==='geoTwo')scheduleSave();
-      else if(G.m1&&G.sc<.25){const g2=G;G=null;if(swipeEnd(g2.m1[0]-g2.m0[0],g2.m1[1]-g2.m0[1],performance.now()-g2.t0,g2.edge)==='bleibt'){S.z=g2.z0;[S.ox,S.oy]=g2.o0;updZoom()}}
-      if(S.z<minZ()-1e-6)federGanz();
+      else if(G.flip)flipLos(flipV(G),e.type==='pointercancel');
+      if(!FL&&S.z<minZ()-1e-6)federGanz();
       G=null;req()}return}
   if(e.pointerId!==G.id)return;
   const g=G;G=null;clearTimeout(g.holdT);const w=s2w(...evPos(e));
   switch(g.type){
   case 'stroke':setItems([...page().items,g.it]);break;
-  case 'pan':if(g.touch&&e.type==='pointerup'){const q=evPos(e);if(swipeEnd(q[0]-g.s[0],q[1]-g.s[1],performance.now()-g.t0,g.edge)==='bleibt')[S.ox,S.oy]=g.o}break;
+  case 'pan':if(g.touch){if(!g.flip&&e.type==='pointerup'){const q=evPos(e);flipPan(g,q[0]-g.s[0],q[1]-g.s[1])}  /* sehr kurzer Wisch ohne Zwischenschritte */
+      if(g.flip)flipLos(flipV(g),e.type==='pointercancel')}break;
   case 'edge':if(g.line&&Math.abs(g.t1-g.t0)>.3)setItems([...page().items,g.line]);hideBadge();break;
   case 'seg':if(g.line&&dist(g.a,g.b)>.4)setItems([...page().items,g.line]);hideBadge();break;
   case 'erase':if(page().items!==g.before){const now=page().items;page().items=g.before;setItems(now)}
@@ -1546,8 +1569,10 @@ $('#gA').addEventListener('change',e=>{const v=parseFloat(String(e.target.value)
 $('#gA').addEventListener('keydown',e=>{if(e.key==='Enter')e.target.blur();e.stopPropagation()});
 function updUI(){normLib();const ix=bookIdx(),n=ix.length,k=ix.indexOf(S.pi);$('#pgLbl').innerHTML=`<b>${esc(book().name)}</b><small class="long">Seite ${k+1} von ${n}</small><small class="short">${k+1}/${n}</small>`;$('#bPrev').disabled=k===0;$('#bNext').disabled=k>=n-1;
   updUndo();updSub();if(!$('#pPages').hidden)renderPages()}
-function stepPage(d){const ix=bookIdx(),j=ix[ix.indexOf(S.pi)+d];if(j!=null)goPage(j)}
-function goPage(i){if(i<0||i>=S.doc.pages.length)return;commitText();clearSel();S.ang=[];if(bkOf(S.doc.pages[i])!==curBk()){S.undo=[];S.redo=[]}
+function stepPage(d){flipFertig();const ix=bookIdx(),j=ix[ix.indexOf(S.pi)+d];if(j==null)return;
+  if(G||wenigBewegung()){goPage(j);return}
+  flipStart(d,S.set.swipe==='v'?'v':'h');flipLauf(FL.e,()=>goPage(j))}
+function goPage(i){if(i<0||i>=S.doc.pages.length)return;flipAbbruch();commitText();clearSel();S.ang=[];if(bkOf(S.doc.pages[i])!==curBk()){S.undo=[];S.redo=[]}
   S.pi=i;S.comp.has=false;laserClear();fit();
   if(S.geo.on){const p=page();if(S.geo.x<0||S.geo.x>p.w||S.geo.y<GH*.5||S.geo.y>p.h+20){S.geo.x=p.w/2;S.geo.y=Math.min(p.h-12,p.h*.62+GH*.5)}}
   updUI();scheduleSave()}
@@ -2200,16 +2225,58 @@ function selTransform(art){if(!S.sel.length)return;const b=bboxOf(S.sel),cx=b.x+
 
 /* ---------- Blättern durch Wischen ---------- */
 function viewEdges(){const p=page();return {l:S.ox>=-8,r:S.ox+p.w*S.z<=W+8,t:S.oy>=-8,b:S.oy+p.h*S.z<=H+8}}
-/* true = die Geste war ein Wischen und wurde verarbeitet */
-function swipeEnd(dx,dy,ms,edge){const art=S.set.swipe||'h';if(art==='off'||ms>650)return false;
-  const main=art==='h'?dx:dy,quer=art==='h'?dy:dx;if(Math.abs(main)<70||Math.abs(main)<Math.abs(quer)*1.6)return false;
-  const d=main<0?1:-1; // nach links bzw. oben = nächste Seite
-  if(!(art==='h'?(d>0?edge.r:edge.l):(d>0?edge.b:edge.t)))return false;
-  const ix=bookIdx(),j=ix[ix.indexOf(S.pi)+d];
-  if(j==null){if(d>0){askNewPage();return 'bleibt'}badge('Das ist die erste Seite',1200);return 'bleibt'}
-  goPage(j);badge('Seite '+(ix.indexOf(j)+1)+' von '+ix.length,900);
-  if(cv.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)cv.animate([{transform:art==='h'?`translateX(${d*70}px)`:`translateY(${d*70}px)`,opacity:.35},{transform:'none',opacity:1}],{duration:260,easing:'cubic-bezier(.2,.8,.2,1)'});
-  return true}
+/* Beim Blättern läuft die Nachbarseite mit: die aktuelle Seite folgt dem Finger, die nächste schiebt sich daneben herein. */
+let FL=null;const FGAP=16;
+const flipCv=document.createElement('canvas'),fctx=flipCv.getContext('2d');
+const wenigBewegung=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Darf in diese Richtung geblättert werden? (herangezoomt erst am Blattrand) */
+function flipRichtung(art,dx,dy,edge){const main=art==='h'?dx:dy,d=main<0?1:-1; // nach links bzw. oben = nächste Seite
+  return (art==='h'?(d>0?edge.r:edge.l):(d>0?edge.b:edge.t))?d:0}
+/* Ansicht, in der die Seite j nach dem Blättern stehen wird */
+function flipZiel(j){const m={pi:S.pi,z:S.z,ox:S.ox,oy:S.oy,f:fitZ};S.pi=j;fit();const t={z:S.z,ox:S.ox,oy:S.oy};
+  S.pi=m.pi;S.z=m.z;S.ox=m.ox;S.oy=m.oy;fitZ=m.f;updZoom();return t}
+function flipStart(d,art){commitText();clearSel();snapAt=null;
+  const p=page(),ix=bookIdx(),j=ix[ix.indexOf(S.pi)+d],neu=j==null&&d>0,keine=j==null&&d<0;
+  const t=j!=null?flipZiel(j):{z:S.z,ox:S.ox,oy:S.oy},q=j!=null?S.doc.pages[j]:p,w=q.w*t.z,h=q.h*t.z;
+  const e=art==='h'?(d>0?t.ox-(S.ox+p.w*S.z+FGAP):t.ox+w+FGAP-S.ox):(d>0?t.oy-(S.oy+p.h*S.z+FGAP):t.oy+h+FGAP-S.oy);
+  FL={d,art,j,neu,keine,t,w,h,e,off:0,q,nr:j!=null?ix.indexOf(j)+1:0,n:ix.length,key:'',raf:0,ende:null};req()}
+function flipZiehen(main){if(!FL)return;
+  if(FL.keine){FL.off=Math.max(0,main)*.22;req();return}
+  FL.off=FL.d>0?clamp(main,FL.e,0):clamp(main,0,FL.e);
+  if(FL.neu)badge(flipReicht()?'Loslassen: neue Seite':'Letzte Seite',0);
+  else badge((flipReicht()?'Loslassen: ':'')+'Seite '+FL.nr+' von '+FL.n,0);
+  req()}
+function flipReicht(){return !!FL&&!FL.keine&&Math.abs(FL.off)>=Math.min((FL.art==='h'?W:H)*.22,170)}
+function flipLauf(ziel,fertig){const f=FL,von=f.off,dauer=wenigBewegung()?0:Math.round(180+Math.min(160,Math.abs(ziel-von)*.22)),t0=performance.now();
+  f.ende=()=>{cancelAnimationFrame(f.raf);if(FL!==f)return;FL=null;pcKey='';fertig();req()};
+  if(!dauer){f.ende();return}
+  const schritt=t=>{const u=Math.min(1,Math.max(0,(t-t0)/dauer));f.off=von+(ziel-von)*(1-Math.pow(1-u,3));req();if(u<1)f.raf=requestAnimationFrame(schritt);else f.ende()};
+  f.raf=requestAnimationFrame(schritt)}
+function flipFertig(){if(FL&&FL.ende)FL.ende()}
+function flipAbbruch(){if(!FL)return;cancelAnimationFrame(FL.raf);FL=null;pcKey='';hideBadge();req()}
+/* Loslassen: weit genug oder schnell genug = umblättern, sonst zurückfedern. v = Tempo in px/ms */
+function flipLos(v,abbruch){const f=FL;if(!f)return;
+  const vor=v*Math.sign(f.e); // > 0 = Finger bewegt sich noch in Blätter-Richtung
+  const ja=!abbruch&&!f.keine&&vor>-.3&&(flipReicht()||(Math.abs(f.off)>=40&&vor>.45));
+  if(f.neu){flipLauf(0,()=>{hideBadge();if(ja)askNewPage()});return}
+  if(!ja){flipLauf(0,()=>{if(f.keine&&!abbruch&&f.off>12)badge('Das ist die erste Seite',1200);else hideBadge()});return}
+  flipLauf(f.e,()=>{goPage(f.j);badge('Seite '+f.nr+' von '+f.n,900)})}
+function flipMalen(){const f=FL,h=f.art==='h';
+  ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=deskCol;ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.drawImage(pc,h?Math.round(f.off*dpr):0,h?0:Math.round(f.off*dpr));
+  if(!f.keine){const key=[S.ver,W,H,dpr,deskCol].join('|');
+    if(key!==f.key){f.key=key;const t=f.t,bw=Math.min(W*3,Math.max(W,t.ox+f.w+40)),bh=Math.min(H*3,Math.max(H,t.oy+f.h+40));
+      flipCv.width=Math.round(bw*dpr);flipCv.height=Math.round(bh*dpr);fctx.setTransform(dpr,0,0,dpr,0,0);
+      if(f.neu){fctx.fillStyle='rgba(255,255,255,.6)';fctx.strokeStyle='#007AFF';fctx.lineWidth=2;fctx.setLineDash([9,7]);
+        fctx.fillRect(t.ox,t.oy,f.w,f.h);fctx.strokeRect(t.ox+1,t.oy+1,f.w-2,f.h-2);fctx.setLineDash([]);
+        const x=t.ox+f.w/2,y=Math.min(t.oy+f.h/2,H/2);fctx.fillStyle='#007AFF';fctx.beginPath();fctx.arc(x,y-18,28,0,7);fctx.fill();
+        fctx.strokeStyle='#fff';fctx.lineWidth=3.5;fctx.lineCap='round';fctx.beginPath();fctx.moveTo(x-12,y-18);fctx.lineTo(x+12,y-18);fctx.moveTo(x,y-30);fctx.lineTo(x,y-6);fctx.stroke();
+        fctx.fillStyle='#1B2F4A';fctx.font='800 17px Nunito, sans-serif';fctx.textAlign='center';fctx.textBaseline='top';fctx.fillText('Neue Seite',x,y+20)}
+      else{fctx.save();fctx.shadowColor='rgba(15,30,60,.26)';fctx.shadowBlur=26;fctx.shadowOffsetY=6;fctx.fillStyle='#fff';fctx.fillRect(t.ox,t.oy,f.w,f.h);fctx.restore();
+        renderPage(fctx,f.q,t.z,t.ox,t.oy)}}
+    const s=Math.round((f.off-f.e)*dpr);ctx.globalAlpha=.6+.4*Math.min(1,Math.abs(f.off/f.e)*2.5);
+    ctx.drawImage(flipCv,h?s:0,h?0:s);ctx.globalAlpha=1}
+  ctx.setTransform(dpr,0,0,dpr,0,0)}
 
 /* ---------- Neue Seite: gleiche oder andere Vorlage? ---------- */
 function addSamePage(){pushPagesUndo();const p=page(),land=p.w>p.h;S.doc.pages.splice(S.pi+1,0,{...newPage(p.bg?'kariert':p.paper,land?297:210,land?210:297),...(p.cfg&&!p.bg?{cfg:{...p.cfg}}:{}),bk:curBk()});changed();goPage(S.pi+1)}
