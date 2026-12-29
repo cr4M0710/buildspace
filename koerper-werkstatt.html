@@ -75,7 +75,10 @@ input[type=range]{width:100%;height:36px;accent-color:var(--ink)}
 .steps li b.g{color:var(--g)} .steps li b.m{color:var(--m)}
 .steps li.res{background:var(--ok-bg);color:var(--ok)}
 .steps li small{font-family:var(--body);font-weight:400;font-size:15px;color:var(--muted);display:block}
-#netSvg{filter:drop-shadow(0 1px 1px rgba(11,27,51,.18)) drop-shadow(0 8px 12px rgba(11,27,51,.16))}
+.netbox{margin-top:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:12px;border:1.5px solid var(--line)}
+@media (max-width:560px){#netSvg{width:600px}}
+.net-r{fill:none;stroke:var(--m);stroke-opacity:.16;stroke-width:.7}
+.net-f{filter:drop-shadow(0 1px 1px rgba(11,27,51,.18)) drop-shadow(0 8px 12px rgba(11,27,51,.16))}
 .net-g{fill:color-mix(in srgb,var(--g) 48%,var(--card));stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
 .net-m{fill:color-mix(in srgb,var(--m) 40%,var(--card));stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
 .nlab{font-family:var(--head);font-weight:700;font-size:14px;fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round}
@@ -207,7 +210,8 @@ html[data-look="dunkel"]:not(#_m){--bg:#0f1a18;--grid:rgba(190,240,225,.05);--in
     <div class="card">
       <h2>Das Netz</h2>
       <p class="muted" id="netCap" style="margin-top:4px"></p>
-      <svg class="fig" id="netSvg" viewBox="0 0 560 360" role="img" aria-label="Netz des Körpers" style="margin-top:10px"></svg>
+      <div class="netbox"><svg class="fig" id="netSvg" viewBox="0 0 560 360" role="img" aria-label="Netz des Körpers"></svg></div>
+      <p class="muted" id="netScale" style="margin-top:8px;font-size:16px">1 Kästchen = 1 cm. Der Maßstab bleibt beim Verändern immer gleich.</p>
     </div>
   </section>
 
@@ -285,13 +289,13 @@ var PI=Math.PI;
 
 /* ============ Körper-Definitionen ============ */
 var BODIES={
-  wuerfel:{name:"Würfel",dims:[{k:"a",label:"Kante a",min:1,max:12,step:.5,def:4}]},
-  quader:{name:"Quader",dims:[{k:"l",label:"Länge l",min:1,max:12,step:.5,def:5},{k:"b",label:"Breite b",min:1,max:12,step:.5,def:3},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:4}]},
-  prisma:{name:"Dreiecksprisma",dims:[{k:"p",label:"Kathete p",min:1,max:12,step:.5,def:3},{k:"q",label:"Kathete q",min:1,max:12,step:.5,def:4},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:6}]},
-  zylinder:{name:"Zylinder",dims:[{k:"r",label:"Radius r",min:1,max:8,step:.5,def:3},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:5}]},
-  pyramide:{name:"Pyramide",dims:[{k:"a",label:"Grundkante a",min:1,max:12,step:.5,def:6},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:4}]},
-  kegel:{name:"Kegel",dims:[{k:"r",label:"Radius r",min:1,max:8,step:.5,def:3},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:4}]},
-  kugel:{name:"Kugel",dims:[{k:"r",label:"Radius r",min:1,max:8,step:.5,def:3}]}
+  wuerfel:{name:"Würfel",dims:[{k:"a",label:"Kante a",min:1,max:12,step:.5,def:6}]},
+  quader:{name:"Quader",dims:[{k:"l",label:"Länge l",min:1,max:12,step:.5,def:9},{k:"b",label:"Breite b",min:1,max:12,step:.5,def:5},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:6}]},
+  prisma:{name:"Dreiecksprisma",dims:[{k:"p",label:"Kathete p",min:1,max:12,step:.5,def:6},{k:"q",label:"Kathete q",min:1,max:12,step:.5,def:8},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:9}]},
+  zylinder:{name:"Zylinder",dims:[{k:"r",label:"Radius r",min:1,max:8,step:.5,def:4},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:8}]},
+  pyramide:{name:"Pyramide",dims:[{k:"a",label:"Grundkante a",min:1,max:12,step:.5,def:10},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:12}]},
+  kegel:{name:"Kegel",dims:[{k:"r",label:"Radius r",min:1,max:8,step:.5,def:6},{k:"h",label:"Höhe h",min:1,max:12,step:.5,def:8}]},
+  kugel:{name:"Kugel",dims:[{k:"r",label:"Radius r",min:1,max:8,step:.5,def:5}]}
 };
 var ORDER=["wuerfel","quader","prisma","zylinder","pyramide","kegel","kugel"];
 function defaults(id){var d={};BODIES[id].dims.forEach(function(x){d[x.k]=x.def});return d}
@@ -418,42 +422,75 @@ function netFor(id,d){
   }
   return {shapes:S,cap:cap};
 }
-function drawNet(svg,net){
-  var W=560,H=360,pad=26;
+function drawNet(svg,net,id,d){
   if(!net.shapes.length){
+    svg.setAttribute("viewBox","0 0 560 360");$("#netScale").hidden=true;
     svg.innerHTML=K3.zeichne([K3.kugel(1)],K3.passe([K3.kugel(1)],{x:200,y:50,w:160,h:160},{yaw:0,pitch:.35}),{farbe:FARBE.mantel,schatten:true})+'<text class="nlab" x="280" y="300" style="font-size:20px">Kugel: kein Netz möglich</text>';
     return;
   }
-  var xs=[],ys=[];
-  net.shapes.forEach(function(s){
-    if(s.t==="poly")s.pts.forEach(function(p){xs.push(p[0]);ys.push(p[1])});
-    else if(s.t==="circle"){xs.push(s.c[0]-s.r,s.c[0]+s.r);ys.push(s.c[1]-s.r,s.c[1]+s.r)}
-    else{xs.push(0);ys.push(0);for(var i=0;i<=40;i++){var t=-s.phi/2+s.phi*i/40;xs.push(s.s*Math.sin(t));ys.push(s.s*Math.cos(t))}}
-  });
-  var mnx=Math.min.apply(null,xs),mxx=Math.max.apply(null,xs),mny=Math.min.apply(null,ys),mxy=Math.max.apply(null,ys);
-  var sc=Math.min((W-2*pad)/(mxx-mnx),(H-2*pad)/(mxy-mny));
-  var ox=(W-sc*(mxx-mnx))/2-mnx*sc,oy=(H-sc*(mxy-mny))/2-mny*sc;
+  /* Fester Maßstab und fester Ankerpunkt: Kästchenraster 1 cm, nur die geänderte Seite wird größer */
+  var R=netRahmen(id),A=netAnker(id,d),sc=R.sc,ox=R.ox-A[0]*sc,oy=R.oy-A[1]*sc,i,k;
+  svg.setAttribute("viewBox","0 0 "+R.W+" "+R.H);
   function X(x){return (ox+x*sc).toFixed(1)}
   function Y(y){return (oy+y*sc).toFixed(1)}
-  var out="";
+  var out="",text="",g="";
+  for(i=R.ox%sc;i<R.W;i+=sc)g+="M"+i.toFixed(2)+" 0V"+R.H.toFixed(2);
+  for(i=R.oy%sc;i<R.H;i+=sc)g+="M0 "+i.toFixed(2)+"H"+R.W;
+  out+='<path class="net-r" d="'+g+'"/><g class="net-f">';
   net.shapes.forEach(function(s){
-    var cls=s.role===1?"net-g":"net-m",lx,ly,wpx;
+    var cls=s.role===1?"net-g":"net-m",lx,ly,bw,bh;
     if(s.t==="poly"){
       out+='<polygon class="'+cls+'" points="'+s.pts.map(function(p){return X(p[0])+","+Y(p[1])}).join(" ")+'"/>';
-      var cx=0,cy=0;s.pts.forEach(function(p){cx+=p[0];cy+=p[1]});cx/=s.pts.length;cy/=s.pts.length;
-      var px=s.pts.map(function(p){return p[0]}),minp=Math.min.apply(null,px),maxp=Math.max.apply(null,px);
-      lx=cx;ly=cy;wpx=(maxp-minp)*sc;
+      lx=ly=0;s.pts.forEach(function(p){lx+=p[0]/s.pts.length;ly+=p[1]/s.pts.length});
+      var px=s.pts.map(function(p){return p[0]}),py=s.pts.map(function(p){return p[1]}),f=s.pts.length===3?.55:1;
+      bw=(Math.max.apply(null,px)-Math.min.apply(null,px))*sc*f;bh=(Math.max.apply(null,py)-Math.min.apply(null,py))*sc*f;
     }else if(s.t==="circle"){
       out+='<circle class="'+cls+'" cx="'+X(s.c[0])+'" cy="'+Y(s.c[1])+'" r="'+(s.r*sc).toFixed(1)+'"/>';
-      lx=s.c[0];ly=s.c[1];wpx=s.r*2*sc;
+      lx=s.c[0];ly=s.c[1];bw=s.r*1.8*sc;bh=s.r*sc;
     }else{
       var P1=[s.s*Math.sin(s.phi/2),s.s*Math.cos(s.phi/2)],P2=[-P1[0],P1[1]];
       out+='<path class="'+cls+'" d="M'+X(0)+","+Y(0)+" L"+X(P1[0])+","+Y(P1[1])+" A"+(s.s*sc).toFixed(1)+","+(s.s*sc).toFixed(1)+" 0 "+(s.phi>PI?1:0)+" 1 "+X(P2[0])+","+Y(P2[1])+' Z"/>';
-      lx=0;ly=s.s*0.55;wpx=s.s*sc;
+      lx=0;ly=s.s*0.6;bw=2*ly*Math.tan(Math.min(s.phi/2,1))*sc;bh=s.s*.6*sc;
     }
-    if(wpx>60)out+='<text class="nlab" x="'+X(lx)+'" y="'+(parseFloat(Y(ly))+5)+'">'+s.label+'</text>';
+    text+=netText(s.label,parseFloat(X(lx)),parseFloat(Y(ly)),bw-6,bh-4);
   });
-  svg.innerHTML=out;
+  if(id==="prisma"){ /* rechter Winkel der beiden Dreiecke: Viertelkreis mit Punkt */
+    var rw=Math.min(d.p,d.q,2.4)*.6*sc;[[0,-1,0],[d.h,1,1]].forEach(function(e){var x=+X(d.p),y=+Y(e[0]);text+='<path d="M'+x+","+(y+e[1]*rw)+" A"+rw+","+rw+" 0 0 "+e[2]+" "+(x-rw)+","+y+'" fill="none" stroke="var(--ink)" stroke-width="1.5"/><circle cx="'+(x-rw*.42)+'" cy="'+(y+e[1]*rw*.42)+'" r="1.6" style="fill:var(--ink)"/>'});
+  }
+  svg.innerHTML=out+"</g>"+text; /* Schrift immer zuletzt, damit keine Nachbarfläche sie verdeckt */
+  $("#netScale").hidden=false;
+}
+/* Beschriftung passend zur Fläche: eine Zeile, sonst zwei (Name / Maße), sonst nur die Maße, sonst weglassen */
+var MESS=document.createElement("canvas").getContext("2d");
+function netText(t,x,y,bw,bh){
+  function breit(z,fs){MESS.font="700 "+fs+"px Inter, Trebuchet MS, sans-serif";return MESS.measureText(z).width*1.04}
+  var m=t.match(/^(\S{3,}) (.*)$/),V=[[t]];if(m)V.push([m[1],m[2]],[m[2]]);
+  for(var fs=14;fs>=9;fs--)for(var i=0;i<V.length;i++){
+    var z=V[i];if(i===2&&fs>9)continue;
+    if(z.length*fs*1.2>bh||!z.every(function(q){return breit(q,fs)<=bw}))continue;
+    return z.map(function(q,k){return '<text class="nlab" x="'+x.toFixed(1)+'" y="'+(y+fs*.36+(k-(z.length-1)/2)*fs*1.2).toFixed(1)+'" style="font-size:'+fs+'px;stroke-width:'+(fs*.22).toFixed(1)+'px">'+q+'</text>'}).join("");
+  }
+  return "";
+}
+/* Ankerpunkt im Netz, der beim Verändern liegen bleibt */
+function netAnker(id,d){return id==="wuerfel"?[d.a,0]:id==="quader"?[d.b,0]:id==="pyramide"?[d.a/2,d.a/2]:[0,0]}
+/* Zeichenfläche je Körper: so groß, dass auch die größten Reglerwerte im selben Maßstab hineinpassen */
+var NR={};
+function netRahmen(id){
+  if(NR[id])return NR[id];
+  var x0=0,x1=0,y0=0,y1=0,D=BODIES[id].dims,n=1<<D.length,q;
+  for(q=0;q<n*3;q++){
+    var d={};D.forEach(function(x,i){var hi=(q>>i)&1;d[x.k]=hi?x.max:(q>=2*n?x.def:q>=n?(x.min+x.max)/2:x.min)});
+    var A=netAnker(id,d);
+    netFor(id,d).shapes.forEach(function(s){
+      function p(x,y){x-=A[0];y-=A[1];x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
+      if(s.t==="poly")s.pts.forEach(function(a){p(a[0],a[1])});
+      else if(s.t==="circle"){p(s.c[0]-s.r,s.c[1]-s.r);p(s.c[0]+s.r,s.c[1]+s.r)}
+      else for(var i=0;i<=40;i++){var t=-s.phi/2+s.phi*i/40;p(s.s*Math.sin(t),s.s*Math.cos(t))}
+    });
+  }
+  var W=560,pad=8,sc=Math.min((W-2*pad)/(x1-x0),430/(y1-y0));
+  return NR[id]={W:W,H:(y1-y0)*sc+2*pad,sc:sc,ox:(W-(x1-x0)*sc)/2-x0*sc,oy:pad-y0*sc};
 }
 
 /* ============ 3D-Darstellung (Licht, Schatten und Verläufe aus koerper.js) ============ */
@@ -493,6 +530,7 @@ function bemasse(id,d,cam,L){
     if(id==="wuerfel"){if(L.a)s+=kante(cam,q.x,L.a)}
     else{if(L.l)s+=kante(cam,q.x,L.l);if(L.b)s+=kante(cam,q.y,L.b);if(L.h)s+=kante(cam,q.z,L.h)}
   }else if(id==="prisma"){
+    var zo=cam.d[2]<=0?H:0;if(Math.abs(cam.d[2])>.12)s+=K3.rechterWinkel(cam,[0,0,zo],[d.p,0,zo],[0,d.q,zo]);
     if(L.p)s+=kante(cam,[[[0,0,0],[d.p,0,0]],[[0,0,H],[d.p,0,H]]],L.p);
     if(L.q)s+=kante(cam,[[[0,0,0],[0,d.q,0]],[[0,0,H],[0,d.q,H]]],L.q);
     if(L.h)s+=kante(cam,[[0,0],[d.p,0],[0,d.q]].map(function(e){return [[e[0],e[1],0],[e[0],e[1],H]]}),L.h);
@@ -505,6 +543,7 @@ function bemasse(id,d,cam,L){
     var r=d.r,rx=[r+R[0]*r,r+R[1]*r],lx=[r-R[0]*r,r-R[1]*r],oben=cam.d[2]<=0,z=(id==="zylinder"&&oben)?H:0;
     if(L.d)s+=K3.mass(cam,[lx[0],lx[1],0],[rx[0],rx[1],0],L.d,{mitte:cam.mitte,abstand:Math.abs(cam.d[2])*r*cam.U+14,textfarbe:"var(--ink)"});
     if(L.r)s+=innen(cam,[r,r,z],[rx[0],rx[1],z],L.r,id==="kegel"&&L.h);
+    if(id==="kegel"&&L.r&&L.h)s+=K3.rechterWinkel(cam,[r,r,0],[rx[0],rx[1],0],[r,r,H],{farbe:"#FFD75E"});
     if(id==="kegel"){
       if(L.h)s+=innen(cam,[r,r,0],[r,r,H],L.h);
       if(L.s)s+=K3.mass(cam,[lx[0],lx[1],0],[r,r,H],L.s,{mitte:cam.mitte,textfarbe:"var(--ink)"});
@@ -571,7 +610,7 @@ function buildSliders(){
   });
 }
 function drawLab3D(){
-  var m=masse(LAB.id,LAB.d),sc=(LAB.id==="kugel"?140:158)/Math.max(m.R,0.42*rref(LAB.id)),L={};
+  var sc=(LAB.id==="kugel"?150:168)/rref(LAB.id),L={}; /* fester Maßstab: ein Regler ändert nur seine eigene Kante */
   BODIES[LAB.id].dims.forEach(function(x){L[x.k]=x.k+" = "+fmt(LAB.d[x.k],1)+" cm"});
   $("#v3").innerHTML=koerperSvg(LAB.id,LAB.d,kameraUm(LAB.id,LAB.d,sc,200,172,VIEW.ry,VIEW.rx),L);
 }
@@ -586,11 +625,13 @@ function drawLab(){
   $("#calcSteps").innerHTML=h;
   var net=netFor(LAB.id,LAB.d);
   $("#netCap").textContent=net.cap;
-  drawNet($("#netSvg"),net);
+  drawNet($("#netSvg"),net,LAB.id,LAB.d);
 }
+/* iPhone: das Netz ist breiter als der Bildschirm und lässt sich wischen – auf die Mitte des Netzes stellen */
+function netMitte(){var b=$(".netbox"),g=$("#netSvg .net-f");if(!g||b.scrollWidth<=b.clientWidth)return;var r=g.getBoundingClientRect(),q=b.getBoundingClientRect();b.scrollLeft+=r.left+r.width/2-q.left-q.width/2}
 function pickLab(id){
   LAB.id=id;LAB.d=defaults(id);
-  buildChips($("#bodyChips"),id,pickLab);buildSliders();drawLab();
+  buildChips($("#bodyChips"),id,pickLab);buildSliders();drawLab();netMitte();
 }
 makeDraggable($("#v3"),function(){drawLab3D()});
 $("#autoBtn").addEventListener("click",function(){
@@ -606,10 +647,10 @@ var KS=[0.5,2,3,4];
 function scaledDims(id,k){var d=defaults(id),o={};Object.keys(d).forEach(function(x){o[x]=d[x]*k});return o}
 function drawScale3D(){
   var d0=defaults(SC.id),d1=scaledDims(SC.id,SC.k);
-  var m0=masse(SC.id,d0),m1=masse(SC.id,d1),sc=108/Math.max(m0.R,m1.R);
-  function steht(d,m,cx){var c=kameraUm(SC.id,d,sc,cx,0,VIEW.ry,VIEW.rx),b=c.p([m.c[0],m.c[1],0]);c.y+=248-b[1];return koerperSvg(SC.id,d,c)} /* beide stehen auf demselben Tisch */
-  var s=steht(d0,m0,100)+steht(d1,m1,285);
-  s+='<text class="nlab" x="100" y="345" style="font-size:16px">Original</text><text class="nlab" x="285" y="345" style="font-size:16px">k = '+fmt(SC.k,1)+'</text>';
+  var m0=masse(SC.id,d0),m1=masse(SC.id,d1),sc=122/(m0.R*Math.max.apply(null,KS)); /* Original bleibt bei jedem k gleich groß */
+  function steht(d,m,cx){var c=kameraUm(SC.id,d,sc,cx,0,VIEW.ry,VIEW.rx),b=c.p([m.c[0],m.c[1],0]);c.y+=262-b[1];return koerperSvg(SC.id,d,c)} /* beide stehen auf demselben Tisch */
+  var s=steht(d0,m0,62)+steht(d1,m1,262);
+  s+='<text class="nlab" x="62" y="345" style="font-size:16px">Original</text><text class="nlab" x="262" y="345" style="font-size:16px">k = '+fmt(SC.k,1)+'</text>';
   $("#v3s").innerHTML=s;
 }
 function drawScale(){
