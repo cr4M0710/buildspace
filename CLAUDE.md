@@ -97,7 +97,7 @@ Jede Seite lädt im `<head>` (nicht `defer`) `<script src="knopf.js"></script>` 
 
 ## Zum Home-Bildschirm hinzugefügt
 
-Liegt ein einzelnes Tool als App auf dem Home-Bildschirm, blendet `knopf.js` die Website-Extras aus (Zurück, QR-Aushang, Freigeben, Bewertung, „Passt dazu“). Wer die buildspace-Startseite als App nutzt, behält sie. Neue Website-Extras dort (`bs-app-css`) ergänzen. Eigenes App-Symbol: `<name>.webmanifest` + `apple-touch-icon` (Beispiel `geoheft.webmanifest`, `assets/geoheft/`).
+Liegt ein einzelnes Tool als App auf dem Home-Bildschirm, blendet `knopf.js` die Website-Extras aus (Zurück, QR-Aushang, Freigeben, Bewertung, „Passt dazu“). Wer die buildspace-Startseite als App nutzt, behält sie. Neue Website-Extras dort (`bs-app-css`) ergänzen. Eigenes App-Symbol: `<name>.webmanifest` + `apple-touch-icon` (Beispiel `geoheft.webmanifest`, `assets/geoheft/`). **Alle Freizeit-Tools** haben ein eigenes Symbol: `assets/app-icons/<slug>-{32,180,192,512}.png`, Vektor-Original in `assets/app-icons/svg/<slug>.svg` (1024 × 1024, vollflächig ohne runde Ecken, ein großes Motiv mit Licht von oben, Farben des Tools). Bei neuen Freizeit-Tools ebenso ergänzen.
 
 ## Mehrere Geräte in einer Lobby (`lobby.js`)
 
