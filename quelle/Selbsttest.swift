@@ -29,8 +29,8 @@ import CryptoKit
         }
     }
     static func rechnen() {
-        for (t, e) in [("3*28", "84"), ("Summe: 12,50+7,5", "20"), ("1.250:5", "250"), ("(2+3)*4", "20"), ("2^3^2", "512"), ("-2^2", "-4"), ("80*19%", "15,2"), ("10/4", "2,5"), ("Klasse 7: 24-3", nil), ("7", nil), ("5/0", nil), ("a+b", nil), ("2 × 3 + 1", "7"), ("1/3", "0,333333"), ("0,1+0,2", "0,3")] as [(String, String?)] {
-            let r = Rechner.ergebnis(vor: t); pruef("Rechnen \(t)", r == e || (t.hasPrefix("Klasse") && (r == nil || r == "21")), r ?? "nichts")
+        for (t, e) in [("3*28", "84"), ("Summe: 12,50+7,5", "20"), ("1.250:5", "250"), ("(2+3)*4", "20"), ("2^3^2", "512"), ("-2^2", "-4"), ("80*19%", "15,2"), ("10/4", "2,5"), ("Klasse 7: 24-3", "21"), ("7", nil), ("5/0", nil), ("a+b", nil), ("2 × 3 + 1", "7"), ("1/3", "0,333333"), ("0,1+0,2", "0,3")] as [(String, String?)] {
+            let r = Rechner.ergebnis(vor: t); pruef("Rechnen \(t)", r == e, r ?? "nichts")
         }
         for _ in 0..<500 { let a = Int.random(in: 0...99), b = Int.random(in: 1...99), c = Int.random(in: 0...99); let r = Rechner.ergebnis(vor: "\(a)+\(b)*\(c)-\(b)"); pruef("Zufall", r == "\(a + b * c - b)", r ?? "") }
     }

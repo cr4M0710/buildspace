@@ -272,12 +272,13 @@ final class NotizText: NSTextView {
         didChangeText()
     }
     func fertigeEntfernen() {
-        let s = string as NSString
         undoManager?.beginUndoGrouping()
-        for r in absaetze(s).reversed() where art(r) == .fertig {
+        let weg = absaetze(string as NSString).filter { art($0) == .fertig }     // vorher bestimmen, der Text ändert sich gleich
+        for r in weg.reversed() {
+            let l = (string as NSString).length
             var x = r
-            if NSMaxRange(r) == s.length, inhaltsEnde(r) == s.length, r.location > 0 { x = NSRange(location: r.location - 1, length: r.length + 1) }
-            if NSMaxRange(x) > (string as NSString).length { x.length = (string as NSString).length - x.location }
+            if NSMaxRange(x) > l { x.length = l - x.location }
+            if NSMaxRange(x) == l, inhaltsEnde(x) == l, x.location > 0 { x = NSRange(location: x.location - 1, length: x.length + 1) }
             ersetze(x, "")
         }
         undoManager?.endUndoGrouping()

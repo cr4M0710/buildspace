@@ -199,7 +199,10 @@ struct Rechner {
     /// Rechnet den Ausdruck am Ende des Textes aus. nil, wenn dort keiner steht.
     static func ergebnis(vor s: String) -> String? {
         let erlaubt = Set("0123456789.,+-−*/×÷·:()%^ ")
-        let teil = String(s.reversed().prefix { erlaubt.contains($0) }.reversed()).trimmingCharacters(in: .whitespaces)
+        var teil = String(s.reversed().prefix { erlaubt.contains($0) }.reversed())
+        // „Klasse 7: 24-3“: Ein Doppelpunkt mit Abstand nur dahinter beschriftet, er teilt nicht.
+        if let r = teil.range(of: #"(?<! ):\s"#, options: [.regularExpression, .backwards]) ?? teil.range(of: #"^\s*:"#, options: .regularExpression) { teil = String(teil[r.upperBound...]) }
+        teil = teil.trimmingCharacters(in: .whitespaces)
         guard teil.contains(where: { $0.isNumber }), teil.dropFirst().contains(where: { "+-−*/×÷·:^%".contains($0) }) else { return nil }
         var r = Rechner(teil)
         guard let w = r.summe(), r.i == r.z.count, w.isFinite, abs(w) < 1e15 else { return nil }
