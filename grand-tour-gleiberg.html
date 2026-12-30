@@ -139,6 +139,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 <div id="laden" class="weg" role="dialog" aria-label="Fahrradladen"><div></div></div>
 <div id="foto" class="weg"><button class="kn zwei" id="fZu">Zurück ins Spiel</button></div>
 <script>window.GTG_DATEN="assets/gleiberg/v6/";</script>
+<script src="jolt-welt.js"></script>
 <script type="module">
 // game/js/spiel.js
 import * as THREE15 from "three";
@@ -11824,6 +11825,178 @@ var fz = 0;
 var fn = 0;
 var nass = 0;
 G2.regenZiel = 0;
+// Lose Sachen am Straßenrand mit echter Physik (Jolt): Mülltonnen, Leitkegel, Kisten
+var LOSE = {
+  j: null, felder: new Map(), im: null, frei: {}, F: 32, still: 0,
+  FARBE: [0x26282b, 0x2a4f93, 0x5b3d26, 0xc99a12],
+  start(sz) {
+    if (!window.BuildspaceJolt || this.laeuft) return;
+    this.laeuft = true;
+    window.BuildspaceJolt.welt({ g: 9.81, kachel: 8, raster: 1, hoehe: (x, z) => hoehe(x, z) + gehHoehe(x, z), koerper: (a, b, c, d) => this.fest(a, b, c, d), auf: (q, k) => this.klang(q, k) }).then((w) => {
+      this.j = w;
+      this.baue(sz);
+    }).catch((e) => console.warn("Jolt nicht verfügbar:", e));
+  },
+  fest(x0, z0, x1, z1) {
+    const l = [], s = new Set();
+    for (let x = x0; x <= x1; x += Z) for (let z = z0; z <= z1; z += Z) for (const q of raster[zelle(x, z)] || []) {
+      if (s.has(q) || q.r < 0) continue;
+      s.add(q);
+      const mx = q.k ? q.x : (q.x1 + q.x2) / 2, mz = q.k ? q.z : (q.z1 + q.z2) / 2, g = hoehe(mx, mz), u = Math.max(q.unten ?? -1e9, g - 1.5), o = Math.min(q.oben, g + 7);
+      if (o - u < 0.1) continue;
+      if (q.k) l.push({ x: q.x, z: q.z, r: Math.max(0.05, q.r), y0: u, y1: o });
+      else {
+        const dx = q.x2 - q.x1, dz = q.z2 - q.z1, L = Math.hypot(dx, dz);
+        if (L > 0.05) l.push({ x: mx, y: (u + o) / 2, z: mz, hx: Math.max(0.06, q.r), hy: (o - u) / 2, hz: L / 2, rot: Math.atan2(dx, dz) });
+      }
+    }
+    return l;
+  },
+  baue(sz) {
+    const teil = (g, f, x, y, z) => {
+      g = g.index ? g.toNonIndexed() : g;
+      g.translate(x, y, z);
+      const c = new THREE15.Color(f), n = g.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+      g.setAttribute("color", new THREE15.BufferAttribute(a, 3));
+      return g;
+    }, eins = (l) => {
+      const o = new THREE15.BufferGeometry();
+      for (const [k, s] of [["position", 3], ["normal", 3], ["color", 3]]) {
+        const a = new Float32Array(l.reduce((n, g) => n + g.attributes[k].array.length, 0));
+        let p = 0;
+        for (const g of l) {
+          a.set(g.attributes[k].array, p);
+          p += g.attributes[k].array.length;
+        }
+        o.setAttribute(k, new THREE15.BufferAttribute(a, s));
+      }
+      return o;
+    }, B = (a, b, c) => new THREE15.BoxGeometry(a, b, c), C = (a, b, h, n = 14) => new THREE15.CylinderGeometry(a, b, h, n);
+    // Tonne: Korpus und Deckel in der Farbe, Räder, Griff und Kante dunkel. Ursprung = Mitte
+    const korpus = new THREE15.CylinderGeometry(0.4, 0.32, 0.9, 4, 1).rotateY(Math.PI / 4).toNonIndexed();
+    korpus.computeVertexNormals();
+    const tonne = eins([teil(korpus, 0xffffff, 0, -0.04, 0), teil(B(0.6, 0.05, 0.62), 0xe8e8e8, 0, 0.44, 0), teil(B(0.5, 0.05, 0.5), 0xffffff, 0, 0.48, 0), teil(B(0.46, 0.04, 0.05), 0x222222, 0, 0.42, -0.35), teil(C(0.1, 0.1, 0.06).rotateZ(Math.PI / 2), 0x151515, 0.24, -0.43, -0.25), teil(C(0.1, 0.1, 0.06).rotateZ(Math.PI / 2), 0x151515, -0.24, -0.43, -0.25)]);
+    const kegel2 = eins([teil(B(0.38, 0.04, 0.38), 0x1c1c1c, 0, -0.33, 0), teil(C(0.11, 0.15, 0.2, 18), 0xe0480c, 0, -0.21, 0), teil(C(0.085, 0.11, 0.14, 18), 0xe9e7e1, 0, -0.04, 0), teil(C(0.055, 0.085, 0.16, 18), 0xe0480c, 0, 0.11, 0), teil(C(0.035, 0.055, 0.1, 18), 0xe9e7e1, 0, 0.24, 0), teil(C(0.02, 0.035, 0.06, 18), 0xe0480c, 0, 0.32, 0)]);
+    const latten = [teil(B(0.5, 0.28, 0.32), 0x5e4326, 0, 0, 0)];
+    for (const y of [-0.1, 0, 0.1]) for (const s of [-1, 1]) latten.push(teil(B(0.56, 0.075, 0.02), 0xa67c4a, 0, y, s * 0.17), teil(B(0.02, 0.075, 0.36), 0x98703f, s * 0.27, y, 0));
+    this.im = {};
+    for (const [k, g, n, r] of [["tonne", tonne, 90, 0.55], ["kegel", kegel2, 60, 0.7], ["kiste", eins(latten), 60, 0.9]]) {
+      const m = this.im[k] = new THREE15.InstancedMesh(g, new THREE15.MeshStandardMaterial({ vertexColors: true, roughness: r }), n);
+      m.castShadow = m.receiveShadow = true;
+      m.frustumCulled = false;
+      m.setColorAt(0, new THREE15.Color(1, 1, 1));
+      this.frei[k] = [];
+      for (let i = n - 1; i >= 0; i--) {
+        m.setMatrixAt(i, this.M.makeScale(0, 0, 0));
+        this.frei[k].push(i);
+      }
+      sz.add(m);
+    }
+  },
+  M: new THREE15.Matrix4(), V: new THREE15.Vector3(), Q: new THREE15.Quaternion(), S: new THREE15.Vector3(1, 1, 1),
+  zeige(q) {
+    const d = q.daten;
+    d.m.setMatrixAt(d.i, this.M.compose(this.V.set(q.x, q.y, q.z), this.Q.set(q.q[0], q.q[1], q.q[2], q.q[3]), this.S));
+    d.m.instanceMatrix.needsUpdate = true;
+    d.w = q.wach;
+  },
+  platz(x, z, r) {
+    const q = { x, z }, y = hoehe(x, z) + 0.4;
+    return drin(x, z, 12) && !imHaus(x, y, z) && !schiebe(q, r, y);
+  },
+  feld(i, k) {
+    const l = [], F = this.F, neu = (art, x, z, h, r, f) => {
+      const n = this.frei[art].pop();
+      if (n === void 0) return;
+      const m = this.im[art];
+      m.setColorAt(n, new THREE15.Color(f));
+      m.instanceColor.needsUpdate = true;
+      const y = Math.max(hoehe(x, z) + gehHoehe(x, z), hoehe(x + 0.25, z), hoehe(x - 0.25, z)) + 0.02 + h, form = art === "tonne" ? { kasten: [0.28, 0.5, 0.3] } : art === "kegel" ? { rolle: [0.17, 0.35] } : { kasten: [0.28, 0.15, 0.18] };
+      const q = this.j.teil(form, { x, y, z, q: [0, Math.sin(r / 2), 0, Math.cos(r / 2)], m: art === "tonne" ? 16 : art === "kegel" ? 3 : 5, mu: 0.55, e: 0.18, schlaf: true, daten: { m, art, i: n } });
+      l.push(q);
+      this.zeige(q);
+    };
+    let n = 0;
+    for (let v = 0; v < 26 && n < 2; v++) {
+      const x = (i + zufall(i * 31 + v, k * 17)) * F, z = (k + zufall(k * 23 + v, i * 13 + 5)) * F, w = wegAbstand(x, z);
+      if (w > -0.45 || w < -1.5 || asphalt(x + 0, z) < 0.05 && asphalt(x + 2, z) < 0.4 && asphalt(x - 2, z) < 0.4 && asphalt(x, z + 2) < 0.4 && asphalt(x, z - 2) < 0.4) continue;
+      // längs der Straße: Richtung quer zum steilsten Anstieg des Abstands
+      const gx = wegAbstand(x + 0.5, z) - wegAbstand(x - 0.5, z), gz = wegAbstand(x, z + 0.5) - wegAbstand(x, z - 0.5), L = Math.hypot(gx, gz);
+      if (L < 0.2) continue;
+      const tx = -gz / L, tz = gx / L, r = Math.atan2(gx, gz), nah = [-9, -5, 0, 5, 9].some((a) => imHaus(x - gx / L * 7 + tx * a, hoehe(x, z) + 1, z - gz / L * 7 + tz * a) || imHaus(x - gx / L * 11 + tx * a, hoehe(x, z) + 1, z - gz / L * 11 + tz * a)), a = zufall(i + v * 3, k);
+      if (nah && a < 0.72) {
+        const m = 2 + (a * 10 | 0) % 2;
+        if (!this.platz(x + tx * 0.35 * (m - 1), z + tz * 0.35 * (m - 1), 0.5 + m * 0.3)) continue;
+        for (let q = 0; q < m; q++) neu("tonne", x + tx * q * 0.7, z + tz * q * 0.7, 0.53, r + (zufall(x, q) - 0.5) * 0.3, this.FARBE[(q + (a * 40 | 0)) % 4]);
+      } else if (nah || a < 0.25) {
+        if (!this.platz(x, z, 0.8)) continue;
+        for (const [q, h] of [[-0.32, 0], [0.32, 0], [0, 0.31]]) neu("kiste", x + tx * q, z + tz * q, 0.16 + h, Math.atan2(tx, tz) + Math.PI / 2, 0xffffff);
+      } else if (a > 0.86) {
+        if (!this.platz(x, z, 0.5)) continue;
+        for (let q = -2; q <= 2; q++) if (this.platz(x + tx * q * 2.2, z + tz * q * 2.2, 0.3)) neu("kegel", x + tx * q * 2.2, z + tz * q * 2.2, 0.35, 0, 0xffffff);
+      } else continue;
+      n++;
+    }
+    return l;
+  },
+  klang(q, k) {
+    if (k < 2 || this.still > 0 || Math.hypot(q.x - G2.P.x, q.z - G2.P.z) > 30) return;
+    this.still = 0.08;
+    G2.ton.blech(klemm(k / 40, 0.03, 0.3) * (q.daten.art === "tonne" ? 1 : 0.5));
+  },
+  knall(x, y, z, r, k) {
+    this.j?.knall(x, y, z, r, k);
+  },
+  update(dt) {
+    const P = G2.P, j = this.j;
+    if (!j || !P) return;
+    this.still -= dt;
+    const F = this.F, ci = Math.floor(P.x / F), ck = Math.floor(P.z / F), R = 3;
+    if (this.felder.size && this.ci === ci && this.ck === ck) ; else {
+      this.ci = ci;
+      this.ck = ck;
+      for (const [n, l] of this.felder) {
+        const [a, b] = n.split("|").map(Number);
+        if (Math.abs(a - ci) <= R + 1 && Math.abs(b - ck) <= R + 1) continue;
+        for (const q of l) {
+          const d = q.daten;
+          d.m.setMatrixAt(d.i, this.M.makeScale(0, 0, 0));
+          d.m.instanceMatrix.needsUpdate = true;
+          this.frei[d.art].push(d.i);
+          q.weg();
+        }
+        this.felder.delete(n);
+      }
+      for (let r = 0; r <= R; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
+        if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue;
+        const n = ci + a + "|" + (ck + b);
+        if (!this.felder.has(n)) this.felder.set(n, this.feld(ci + a, ck + b));
+      }
+    }
+    const auto = (n, a) => j.schieber(n, { x: a.x, y: hoehe(a.x, a.z) + 0.75, z: a.z, kasten: [0.92, 0.55, 2.15], rot: a.r });
+    if (P.art === "auto" && P.w) auto("ich", P.w);
+    else if (P.art === "rad") j.schieber("rad", { x: P.x, y: P.y + 0.6, z: P.z, kasten: [0.25, 0.5, 0.85], rot: P.r });
+    else j.schieber("fuss", { x: P.x, y: P.y + 0.05, z: P.z, r: 0.32, h: 1.7 });
+    G2.autos.forEach((a, i) => {
+      if (!a.weit && Math.hypot(a.x - P.x, a.z - P.z) < 60) auto("a" + i, a);
+    });
+    G2.leute.forEach((a, i) => {
+      if (!a.weit && !(a.liegt > 0) && Math.hypot(a.x - P.x, a.z - P.z) < 30) j.schieber("l" + i, { x: a.x, y: hoehe(a.x, a.z) + 0.05, z: a.z, r: 0.28, h: 1.6 });
+    });
+    // Anstoßen kostet das eigene Auto etwas Schwung
+    if (P.art === "auto" && P.w && Math.abs(P.w.vl) > 4) for (const l of this.felder.values()) for (const q of l) if (q.wach && !q.daten.hit && q.tempo > 2 && Math.hypot(q.x - P.w.x, q.z - P.w.z) < 4) {
+      q.daten.hit = 1;
+      const m = q.daten.art === "tonne" ? 0.965 : 0.99;
+      P.w.vx *= m;
+      P.w.vz *= m;
+      if (q.daten.art === "tonne") G2.wackeln?.(0.08);
+    }
+    j.schritt(dt);
+    for (const l of this.felder.values()) for (const q of l) if (q.wach || q.daten.w) this.zeige(q);
+  }
+};
+G2.lose = LOSE;
 function tick(dt, t) {
   const P = G2.P;
   U.zeit.value = t;
@@ -11870,6 +12043,8 @@ function tick(dt, t) {
     minimap();
     kamera(dt);
     G2.waffenUpdate(dt);
+    LOSE.start(szene);
+    LOSE.update(dt);
     if ((sf += dt) > 20) {
       sf = 0;
       G2.sichern();

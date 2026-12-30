@@ -7,7 +7,7 @@
    Schriften kommen immer zuerst aus dem Cache. Offline läuft alles weiter.
    Die Tool-Seiten werden in Ruhe vorab geladen, wenn die Startseite fertig
    ist (Nachricht "vorladen" aus app.js), damit nichts beim Spielen bremst. */
-const CACHE = 'buildspace-v63';
+const CACHE = 'buildspace-v64';
 /* Bibliotheken von Fremd-Servern (three.js, PeerJS, QR, Schriften) landen in
    einem eigenen Cache, der Versions-Wechsel überlebt — sie sind fest
    versioniert und ändern sich nicht. */
@@ -38,6 +38,7 @@ const SHELL = [
   'tour.js',
   'knopf.js',
   'lobby.js',
+  'jolt-welt.js',
   'flott.js',
   'szene.js',
   'stil.js',

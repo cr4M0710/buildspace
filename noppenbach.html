@@ -102,6 +102,7 @@ button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{ou
 <div id="lade"><div><i style="background:#d5301f"></i><i style="background:#f5c518;animation-delay:.15s"></i><i style="background:#3f9a45;animation-delay:.3s"></i></div><p>Noppenbach wird aufgebaut …</p></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="lobby.js"></script>
+<script src="jolt-welt.js"></script>
 <script>
 /* Noppenbach – 3D-Bausteinabenteuer. Eigene Welt und eigene Figuren, keine Marken Dritter.
    Aufbau: 1 Grundlagen · 2 Steinformen · 3 Kunststoff · 4 Bild · 5 Welt · 6 Figuren · 7 Gegner · 8 Ton · 9 Teilchen ·
@@ -717,14 +718,27 @@ const Teilchen = {
   init() {
     const m = plastik({ vertexColors: false }); this.im = this.arten.map(([w, d, h], i) => { const s = new Steine().stein([-w / 2, -h / 2, -d / 2, w, d, h, '#fff', i === 3 ? 'c' : 'b']), q = new T.InstancedMesh(s.geo(), m, this.N); q.instanceMatrix.setUsage(T.DynamicDrawUsage); q.castShadow = true; q.receiveShadow = true; q.frustumCulled = false; q.setColorAt(0, new T.Color('#fff')); Bild.szene.add(q); const p = []; for (let k = 0; k < this.N; k++) p.push({ an: false }); q.nx = 0; q.pl = p; return q; });
     this.m4 = new T.Matrix4(); this.q = new T.Quaternion(); this.e = new T.Euler(); this.v = new T.Vector3(); this.s = new T.Vector3(); this.gr = [];
+    /* echte Physik für die Trümmersteine; lädt nebenher, bis dahin fliegen sie wie bisher */
+    if (window.BuildspaceJolt && !window.BS_FOTO) BuildspaceJolt.welt({ g: 38, kachel: 8, koerper: (a, b, c, d) => this.fest(a, b, c, d), auf: (t, k) => { if (k > 7 && R() < 0.12) Ton.klick(R() * 8 - 6, Math.min(0.12, k * 0.006)); } }).then((w) => { this.j = w; }).catch((e) => console.warn('Jolt nicht verfügbar:', e));
   },
-  neu(x, y, z, farbe, o = {}) { const a = o.art === undefined ? Math.floor(R() * 4) : o.art, im = this.im[a], i = im.nx; im.nx = (i + 1) % this.N; const p = im.pl[i], k = o.kraft === undefined ? 7 : o.kraft, w = R() * 6.28; Object.assign(p, { an: true, x, y, z, vx: Math.cos(w) * k * R() + (o.vx || 0), vy: 5 + R() * 9 * (o.hoch || 1), vz: Math.sin(w) * k * R() + (o.vz || 0), rx: R() * 6, ry: R() * 6, rz: R() * 6, wx: R() * 16 - 8, wy: R() * 10 - 5, wz: R() * 16 - 8, t: (o.t || 2.2) + R() * 1.4, s: o.s || 0.75, h: this.arten[a][2] / 2, ruhe: false }); im.setColorAt(i, lin(farbe)); im.instanceColor.needsUpdate = true; },
+  /* Boden und feste Steine eines Feldes als Kästen; gleiche Höhen einer Reihe zusammengefasst */
+  fest(x0, z0, x1, z1) {
+    const l = []; for (let z = z0; z < z1; z++) for (let x = x0; x < x1;) { const y = Welt.hoehe(x, z); let e = x + 1; while (e < x1 && Welt.hoehe(e, z) === y) e++; if (y > -50) l.push({ x: (x + e) / 2, y: y - 1.5, z: z + 0.5, hx: (e - x) / 2, hy: 1.5, hz: 0.5 }); x = e; }
+    Welt.um((x0 + x1) / 2, (z0 + z1) / 2, 4, (q) => { if (!Welt.beweglich.includes(q) && q.x1 > x0 && q.x0 < x1 && q.z1 > z0 && q.z0 < z1) l.push({ x: (q.x0 + q.x1) / 2, y: (q.y0 + q.y1) / 2, z: (q.z0 + q.z1) / 2, hx: (q.x1 - q.x0) / 2, hy: (q.y1 - q.y0) / 2, hz: (q.z1 - q.z0) / 2 }); }); return l;
+  },
+  /* fester Stand der Welt geändert (zerlegt, gebaut, Tor offen) */
+  neueWelt() { if (this.j) this.j.neuBauen(); },
+  neu(x, y, z, farbe, o = {}) { const a = o.art === undefined ? Math.floor(R() * 4) : o.art, im = this.im[a], i = im.nx; im.nx = (i + 1) % this.N; const p = im.pl[i], k = o.kraft === undefined ? 7 : o.kraft, w = R() * 6.28; Object.assign(p, { an: true, x, y, z, vx: Math.cos(w) * k * R() + (o.vx || 0), vy: 5 + R() * 9 * (o.hoch || 1), vz: Math.sin(w) * k * R() + (o.vz || 0), rx: R() * 6, ry: R() * 6, rz: R() * 6, wx: R() * 16 - 8, wy: R() * 10 - 5, wz: R() * 16 - 8, t: (o.t || 2.2) + R() * 1.4, s: o.s || 0.75, h: this.arten[a][2] / 2, ruhe: false }); if (p.j) { p.j.weg(); p.j = null; }
+    if (this.j && p.s >= 0.5 && !(o.t < 1)) { const g = this.arten[a], e = this.q.setFromEuler(this.e.set(p.rx, p.ry, p.rz)); p.j = this.j.teil({ kasten: [g[0] / 2 * p.s, g[2] / 2 * p.s, g[1] / 2 * p.s] }, { x, y, z, q: [e.x, e.y, e.z, e.w], v: [p.vx, p.vy, p.vz], w: [p.wx, p.wy, p.wz], m: g[0] * g[1] * g[2], mu: 0.5, e: 0.3 }); p.t = 7 + R() * 5; }
+    im.setColorAt(i, lin(farbe)); im.instanceColor.needsUpdate = true; },
   explosion(l, x, y, z, rot, o = {}) { const c = Math.cos(rot), s = Math.sin(rot), n = Math.min(l.length * 2, o.n || 16); for (let i = 0; i < n; i++) { const q = l[Math.floor(i * l.length / n)], a = q[0] + q[3] * R(), b = q[2] + q[4] * R(), v = q[3] * q[4]; this.neu(x + a * c + b * s, y + q[1] + q[5] / 2, z - a * s + b * c, q[6], Object.assign({ art: v > 3 ? 2 : v > 1.5 ? 1 : R() < 0.5 ? 0 : 3 }, o)); } },
   netze(l, k = 7) { for (const m of l) { Bild.szene.add(m); this.gr.push({ m, v: new T.Vector3((R() - 0.5) * k * 2, 7 + R() * 7, (R() - 0.5) * k * 2), w: new T.Vector3(R() * 12 - 6, R() * 12 - 6, R() * 12 - 6), t: 1.7 }); } },
   schritt(dt) {
-    for (const im of this.im) { let n = 0; for (let i = 0; i < this.N; i++) { const p = im.pl[i]; if (!p.an) { if (p.weg) continue; p.weg = true; this.m4.makeScale(0, 0, 0); im.setMatrixAt(i, this.m4); n++; continue; } p.weg = false; n++; p.t -= dt; if (p.t < 0) { p.an = false; continue; }
-      if (!p.ruhe) { p.vy -= 38 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt; const h = Welt.hoehe(p.x, p.z), b = (h > -50 ? h : -3) + p.h * p.s; if (p.y < b && p.y > b - 2.5) { p.y = b; if (p.vy < -5) { p.vy *= -0.38; p.vx *= 0.6; p.vz *= 0.6; p.wx *= 0.5; p.wz *= 0.5; if (R() < 0.12) Ton.klick(R() * 8 - 6, 0.07); } else { p.ruhe = true; p.rx = Math.round(p.rx / Math.PI) * Math.PI; p.rz = 0; } } }
-      const s = p.s * Math.min(1, p.t * 3); this.m4.compose(this.v.set(p.x, p.y, p.z), this.q.setFromEuler(this.e.set(p.rx, p.ry, p.rz)), this.s.set(s, s, s)); im.setMatrixAt(i, this.m4); } if (n) im.instanceMatrix.needsUpdate = true; }
+    if (this.j) { if (Spiel.phase !== 'menu') { const H = Held; if (!H.tot) this.j.schieber('held', { x: H.p.x, y: H.p.y + 0.1, z: H.p.z, r: 0.8, h: 3.4 }); for (const g of Spiel.gegner.values()) this.j.schieber('g' + g.id, { x: g.p.x, y: g.p.y + 0.1, z: g.p.z, r: 0.7, h: 2 }); } this.j.schritt(dt); }
+    for (const im of this.im) { let n = 0; for (let i = 0; i < this.N; i++) { const p = im.pl[i]; if (!p.an) { if (p.weg) continue; p.weg = true; this.m4.makeScale(0, 0, 0); im.setMatrixAt(i, this.m4); n++; continue; } p.weg = false; n++; p.t -= dt; if (p.t < 0 || (p.j && p.y < -4)) { p.an = false; if (p.j) { p.j.weg(); p.j = null; } continue; }
+      if (p.j) { p.x = p.j.x; p.y = p.j.y; p.z = p.j.z; }
+      else if (!p.ruhe) { p.vy -= 38 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt; const h = Welt.hoehe(p.x, p.z), b = (h > -50 ? h : -3) + p.h * p.s; if (p.y < b && p.y > b - 2.5) { p.y = b; if (p.vy < -5) { p.vy *= -0.38; p.vx *= 0.6; p.vz *= 0.6; p.wx *= 0.5; p.wz *= 0.5; if (R() < 0.12) Ton.klick(R() * 8 - 6, 0.07); } else { p.ruhe = true; p.rx = Math.round(p.rx / Math.PI) * Math.PI; p.rz = 0; } } }
+      const s = p.s * Math.min(1, p.t * 3); this.m4.compose(this.v.set(p.x, p.y, p.z), p.j ? this.q.set(p.j.q[0], p.j.q[1], p.j.q[2], p.j.q[3]) : this.q.setFromEuler(this.e.set(p.rx, p.ry, p.rz)), this.s.set(s, s, s)); im.setMatrixAt(i, this.m4); } if (n) im.instanceMatrix.needsUpdate = true; }
     this.gr = this.gr.filter((g) => { g.t -= dt; g.v.y -= 38 * dt; const m = g.m; m.position.addScaledVector(g.v, dt); m.rotation.x += g.w.x * dt; m.rotation.z += g.w.z * dt; const h = Welt.hoehe(m.position.x, m.position.z) + 0.5; if (h > -50 && m.position.y < h && g.v.y < 0) { m.position.y = h; g.v.y *= -0.45; g.v.x *= 0.6; g.v.z *= 0.6; g.w.multiplyScalar(0.5); if (g.v.y > 2) Ton.klick(-6, 0.2); } if (g.t < 0.25) m.scale.multiplyScalar(0.85); if (g.t < 0) { Bild.szene.remove(m); return false; } return true; });
   }
 };
@@ -763,7 +777,7 @@ const Dinge = {
   l: [],
   neu(typ, x, z, o = {}) { const f = FORM[typ], y = o.y === undefined ? Welt.hoehe(x, z) : o.y; if (y < -50) return; if (!f.geo) f.geo = new Steine().alle(f.l).geo(); const m = new T.Mesh(f.geo, Mat.p); m.castShadow = m.receiveShadow = true; m.position.set(x, y, z); m.rotation.y = o.rot === undefined ? 0 : o.rot; Bild.szene.add(m); const r = f.r * 0.86, d = Object.assign({ i: this.l.length, typ, f, m, x, y, z, an: true, w: 0, box: Welt.fest(x - r, y, z - r, x + r, y + f.h, z + r, { duenn: true }) }, o); this.l.push(d); return d; },
   /* zerlegt ein Ding in seine Steine */
-  weg(d, sofort, vx = 0, vz = 0) { if (!d.an) return; d.an = false; d.box.an = false; d.m.visible = false; if (!sofort) { Teilchen.explosion(d.f.l, d.x, d.y, d.z, d.m.rotation.y, { vx, vz, n: d.f.hart ? 30 : 14 }); Ton.bruch(); Noppen.spende(d.x, d.y + 0.8, d.z, d.f.w); if (d.teil !== undefined) Teile.zeige(d.teil); if (d.f.hart) Spiel.wackel = 0.5; } if (d.grp && !this.l.some((q) => q.grp === d.grp && q.an)) { if (sofort) Spiel.tun(d.grp, true); else Spiel.spaeter(() => Spiel.tun(d.grp), 250); } },
+  weg(d, sofort, vx = 0, vz = 0) { if (!d.an) return; d.an = false; d.box.an = false; d.m.visible = false; Teilchen.neueWelt(); if (!sofort) { Teilchen.explosion(d.f.l, d.x, d.y, d.z, d.m.rotation.y, { vx, vz, n: d.f.hart ? 30 : 14 }); Ton.bruch(); Noppen.spende(d.x, d.y + 0.8, d.z, d.f.w); if (d.teil !== undefined) Teile.zeige(d.teil); if (d.f.hart) Spiel.wackel = 0.5; } if (d.grp && !this.l.some((q) => q.grp === d.grp && q.an)) { if (sofort) Spiel.tun(d.grp, true); else Spiel.spaeter(() => Spiel.tun(d.grp), 250); } },
   schritt(dt) { for (const d of this.l) if (d.w > 0) { d.w = Math.max(0, d.w - dt); d.m.rotation.z = Math.sin(d.w * 60) * d.w * 0.35; } }
 };
 class Bau {
@@ -780,7 +794,7 @@ class Bau {
     if (this.f >= 1 && da === this.st.length && !this.fertig) Spiel.tun(this.id);
   }
   /* alle Steine sitzen: ein Netz daraus machen */
-  abschluss(sofort) { if (this.fertig) return; this.fertig = this.ruht = this.sicht = true; this.g.visible = true; this.g.clear(); const m = this.netz = new T.Mesh(new Steine().alle(this.l).geo(), Mat.p); m.castShadow = m.receiveShadow = true; this.g.add(m); if (!sofort) { Ton.fertig(); this.blitz = 1; Spiel.funken(this.mitte || this.haufen); } for (const b of this.solid) b.an = true; }
+  abschluss(sofort) { if (this.fertig) return; setTimeout(() => Teilchen.neueWelt(), 60); this.fertig = this.ruht = this.sicht = true; this.g.visible = true; this.g.clear(); const m = this.netz = new T.Mesh(new Steine().alle(this.l).geo(), Mat.p); m.castShadow = m.receiveShadow = true; this.g.add(m); if (!sofort) { Ton.fertig(); this.blitz = 1; Spiel.funken(this.mitte || this.haufen); } for (const b of this.solid) b.an = true; }
   zurueck() { this.sicht = this.fertig = this.ruht = false; this.f = 0; this.g.visible = false; this.g.clear(); this.g.position.set(0, 0, 0); this.g.rotation.y = 0; for (const s of this.st) { s.t = 0; s.los = false; this.g.add(s.m); } for (const b of this.solid) b.an = false; }
 }
 const Teile = {

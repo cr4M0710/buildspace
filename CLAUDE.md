@@ -137,6 +137,15 @@ Bausteinabenteuer und Grundlage für weitere Ausbaustufen (Marcs Wunsch). Eigene
 
 Objekt `PHY`: Das Reifenmodell (`stepKart`) rechnet Gas, Bremse, Seitenhalt und Drift, Jolt (`assets/jolt/`, 1.1.2, MIT) Federung, Kippen, Sprünge, Stöße und lose Teile. Im Mehrspieler fährt jedes Gerät seine eigenen Karts als Jolt-Fahrzeug, die Karts der anderen sind geführte Körper (`k.pup`). Lädt Jolt nicht, fährt die einfache Physik weiter (`PHY.on` ist dann `false`), beide Wege beim Ändern mitpflegen. Mehrspieler lokal testen: `?net=local` in mehreren Fenstern. `kart-krawall-jolt.html` leitet nur noch weiter.
 
+### Echte Physik für lose Teile (`jolt-welt.js`, Jolt)
+
+**Marcs Vorgabe:** Jolt Physics künftig in allen Spielen und Tools einsetzen, bei denen es sinnvoll ist, also wo in 3D etwas fällt, umkippt, wegfliegt, gestoßen oder zerlegt wird. Nicht bei Brettspielen mit festem Ergebnis, 2D-Tools oder reinen Rundgängen.
+- `jolt-welt.js` (Aufbau steht oben in der Datei) kennt kein Three.js: `BuildspaceJolt.welt({ g, hoehe, koerper })` liefert eine Welt mit `teil`, `schieber` (Figuren, Fahrzeuge), `knall`, `schuss`, `schritt`. Boden und Wände entstehen nur dort, wo sich etwas bewegt; ändert sich die feste Welt, `neuBauen()` aufrufen.
+- Lädt nebenher (rund 0,9 MB), das Spiel läuft bis dahin und auch ohne Jolt weiter. `assets/jolt/` nie doppelt ablegen.
+- Lose Teile sind im Mehrspieler nur Schmuck: Jedes Gerät rechnet sie selbst, Treffer und Punkte dürfen nicht davon abhängen.
+- Eingebaut: Kart Krawall (eigenes `PHY`, mit Fahrzeugfederung), Noppenbach (`Teilchen`: Trümmersteine), Sprudelsturm (`Lose`: Dosen, Fässer, Trümmer), Grand Tour Gleiberg (`LOSE`: Mülltonnen, Leitkegel, Kisten am Straßenrand), Kalthafen (`Kram`: Kanister, Eimer, Kartons), Nachtwache (`joltTeil`: Bretter, Splitter).
+- Bewusst ohne: Pummelparty (cannon, Würfel und Sumo eigens abgestimmt), Jelly Rush (Host rechnet die Physik für alle), Blockwerk, Spielesalon, Lernspiele ohne bewegte Körper.
+
 ## Tempo (`flott.js`, `sw.js`)
 
 - **3D-Seiten (Three.js)** laden direkt nach `three.min.js` `<script src="flott.js"></script>`: misst die Bildrate und senkt bei Ruckeln stufenweise Effekte und Auflösung (nie unter 1 Bildpunkt je CSS-Pixel). Bei Three.js als Modul `BuildspaceFlott.anpassen(renderer)` aufrufen. Prüfen: `BuildspaceFlott.stand()`. Nicht in Spielen, die ihre Auflösung selbst fein regeln (`nachtwache.html`, `sprudelsturm.html`, `spielesalon.html`, `noppenbach.html`).
