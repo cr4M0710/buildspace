@@ -143,7 +143,7 @@ Objekt `PHY`: Das Reifenmodell (`stepKart`) rechnet Gas, Bremse, Seitenhalt und 
 - `jolt-welt.js` (Aufbau steht oben in der Datei) kennt kein Three.js: `BuildspaceJolt.welt({ g, hoehe, koerper })` liefert eine Welt mit `teil`, `schieber` (Figuren, Fahrzeuge), `knall`, `schuss`, `schritt`. Boden und Wände entstehen nur dort, wo sich etwas bewegt; ändert sich die feste Welt, `neuBauen()` aufrufen.
 - Lädt nebenher (rund 0,9 MB), das Spiel läuft bis dahin und auch ohne Jolt weiter. `assets/jolt/` nie doppelt ablegen.
 - Lose Teile sind im Mehrspieler nur Schmuck: Jedes Gerät rechnet sie selbst, Treffer und Punkte dürfen nicht davon abhängen.
-- Eingebaut: Kart Krawall (eigenes `PHY`, mit Fahrzeugfederung), Noppenbach (`Teilchen`: Trümmersteine), Sprudelsturm (`Lose`: Dosen, Fässer, Trümmer), Grand Tour Gleiberg (`LOSE`: Mülltonnen, Leitkegel, Kisten am Straßenrand), Kalthafen (`Kram`: Kanister, Eimer, Kartons), Nachtwache (`joltTeil`: Bretter, Splitter).
+- Eingebaut: Kart Krawall (eigenes `PHY`, mit Fahrzeugfederung), Noppenbach (`Teilchen`: Trümmersteine), Sprudelsturm (`Lose`: Dosen, Fässer, Trümmer), Grand Tour Gleiberg (`LOSE`: Mülltonnen, Leitkegel, Kisten am Straßenrand), Kalthafen (`Kram`: Kanister, Eimer, Kartons), Nachtwache (`joltTeil`: Bretter, Splitter), Zufalls-Labor (Objekt `B`: Würfe werden vorausgerechnet und abgespielt; bei Würfel und Münze bestimmt das Modell `VERSUCH` das Ergebnis, beim Quader die Physik).
 - Bewusst ohne: Pummelparty (cannon, Würfel und Sumo eigens abgestimmt), Jelly Rush (Host rechnet die Physik für alle), Blockwerk, Spielesalon, Lernspiele ohne bewegte Körper.
 
 ## Tempo (`flott.js`, `sw.js`)

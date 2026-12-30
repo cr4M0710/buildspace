@@ -22,7 +22,8 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] mathe-warmup-generator
 - [x] formelsammlung
 - [x] funktionsleiter (Allein-Modus neu, Klassenauswertung nach Themen)
-- [ ] zufalls-labor, gleichungs-waage, geoheft, rechenblick
+- [x] zufalls-labor (3D-Labor mit Jolt, 7 Versuche, Schätz-Duell; alter Zwei-Geräte-Modus entfernt, lief auf buildspace nie)
+- [ ] gleichungs-waage, geoheft, rechenblick
 - [ ] rsa-lernpfad, mathewettbewerb-lernpfad, trigonometrie-lernpfad
 - [ ] ue-dezimalzahlen-6, ue-geometrie-5, ue-geometrie-7, ue-potenzen-10, kerncurriculum-mathematik
 
