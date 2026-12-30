@@ -1,5 +1,8 @@
 // node spick_design.js <name> "Titel" → design/<name>/project/* (Artboards mit Inline-Stilen)
-const fs=require('fs');(async()=>{const [,,n,titel]=process.argv,{S,css}=JSON.parse(fs.readFileSync(`spick/${n}.json`)),h=await require('./h').start(),p=await h.open('404.html').catch(()=>null)||await h.open('index.html');
+const fs=require('fs');
+// Schriften aus assets/fonts/ fest einbetten (keine Verbindung zu Google, DSGVO)
+const SCHRIFT=[['Fredoka',500],['Fredoka',600],['Nunito',400],['Nunito',600],['Nunito',700],['Nunito',800]].map(([f,w])=>`@font-face{font-family:'${f}';font-style:normal;font-weight:${w};src:url(data:font/woff2;base64,${fs.readFileSync(`/home/claude/buildspace/assets/fonts/${f.toLowerCase()}-latin-${w}-normal.woff2`).toString('base64')}) format('woff2')}`).join('\n');
+(async()=>{const [,,n,titel]=process.argv,{S,css}=JSON.parse(fs.readFileSync(`spick/${n}.json`)),h=await require('./h').start(),p=await h.open('404.html').catch(()=>null)||await h.open('index.html');
 const px=css.replace(/(-?[\d.]+)mm/g,(m,x)=>+(x*3.7795).toFixed(1)+'px').replace(/(-?[\d.]+)pt/g,(m,x)=>+(x*4/3).toFixed(1)+'px');
 const R=await p.evaluate(([S,px])=>S.map(s=>{const st=document.createElement('style');st.textContent=px;document.head.append(st);const d=document.createElement('div');d.innerHTML=s;document.body.append(d);
  d.querySelectorAll('ol').forEach(o=>[...o.children].forEach((li,i)=>{const b=document.createElement('span');b.className='zahl';b.textContent=i+1;li.prepend(b)}));
@@ -20,8 +23,8 @@ fs.writeFileSync(Z+f,`<!doctype html>
 <body>
 <x-dc>
 <helmet>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&amp;family=Nunito:wght@500;700;800&amp;display=swap">
 <style>
+${SCHRIFT}
 body{margin:0}
 a{color:#2E6099}a:hover{color:#1E4472}
 </style>
