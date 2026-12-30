@@ -97,8 +97,10 @@ final class MenuPunkt: NSMenuItem {
 }
 
 let argumente = CommandLine.arguments
-if argumente.contains("--selbsttest") { exit(Selbsttest.los() ? 0 : 1) }
-let delegat = App(probe: argumente.firstIndex(of: "--probelauf").map { argumente[$0 + 1] })
-NSApplication.shared.delegate = delegat
-NSApp.setActivationPolicy(.accessory)
-NSApp.run()
+MainActor.assumeIsolated {
+    if argumente.contains("--selbsttest") { exit(Selbsttest.los() ? 0 : 1) }
+    let delegat = App(probe: argumente.firstIndex(of: "--probelauf").map { argumente[$0 + 1] })
+    NSApplication.shared.delegate = delegat
+    NSApp.setActivationPolicy(.accessory)
+    withExtendedLifetime(delegat) { NSApp.run() }
+}
