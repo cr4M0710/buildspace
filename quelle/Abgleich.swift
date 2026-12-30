@@ -46,7 +46,9 @@ enum NotizenApp {
 
 @MainActor final class Abgleich: ObservableObject {
     static var s: Abgleich!
-    @Published var standNotizen = "Aus", standAufgaben = "Aus", arbeitet = false
+    @Published var standNotizen = "Aus"
+    @Published var standAufgaben = "Aus"
+    @Published var arbeitet = false
     private let ablage: Ablage, lager = EKEventStore()
     private var takt: Timer?, abos = Set<AnyCancellable>(), nochmal = false, beobachter: NSObjectProtocol?, geplant: DispatchWorkItem?
 
