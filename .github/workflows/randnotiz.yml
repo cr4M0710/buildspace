@@ -1,0 +1,25 @@
+name: Randnotiz bauen
+on:
+  push:
+    branches: [randnotiz-bau]
+permissions:
+  contents: write
+jobs:
+  bauen:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./bauen.sh "$RUNNER_TEMP/aus"
+      - run: |
+          "$RUNNER_TEMP/aus/Randnotiz.app/Contents/MacOS/Randnotiz" --selbsttest
+      - name: Probelauf
+        run: |
+          mkdir -p fotos; perl -e 'alarm 150; exec @ARGV' "$RUNNER_TEMP/aus/Randnotiz.app/Contents/MacOS/Randnotiz" --probelauf "$PWD/fotos"
+      - name: Ablegen
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/aus" && ditto -c -k --keepParent Randnotiz.app Randnotiz.zip && cp Randnotiz.zip "$GITHUB_WORKSPACE/" ; cd "$GITHUB_WORKSPACE"
+          git config user.name "randnotiz-bau"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A Randnotiz.zip fotos && git commit -qm "Randnotiz: gebaut [still]" && git push -q
