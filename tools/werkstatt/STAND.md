@@ -16,7 +16,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] potenz-werkstatt
 - [x] pythagoras-werkstatt
 - [x] parabel-werkstatt
-- [ ] zahlen-werkstatt
+- [x] zahlen-werkstatt
 
 ## 2 Weitere Mathe-Tools und Lernpfade
 - [ ] mathe-warmup-generator, formelsammlung, tafelwerk, funktionsleiter, zufalls-labor, gleichungs-waage, geoheft, rechenblick
