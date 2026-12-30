@@ -47,7 +47,7 @@ import AppKit
                 pruef("Zeile gezogen", a.aktive[1].zeilen[0].inhalt != erste && a.aktive[1].zeilen.contains { $0.inhalt == erste }, a.aktive[1].text) }
             r.schliessen(sofort: true); await gleite(frei)
             // Reiter nach links ziehen
-            let start = reiter(0); await gleite(start); maus(start, .leftMouseDown); await warte(0.1)
+            let start = reiter(0); await gleite(start); await warte(0.2); maus(start, .leftMouseDown); await warte(0.1)
             for i in 1...20 { maus(NSPoint(x: start.x - (start.x - 12) * CGFloat(i) / 20, y: start.y), .leftMouseDragged); await warte(0.02) }
             maus(NSPoint(x: 12, y: start.y), .leftMouseUp); await warte(0.4); pruef("an andere Seite gezogen", a.e.seite == .links, a.e.seite)
             await gleite(frei); await warte(0.6)
