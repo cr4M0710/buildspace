@@ -106,7 +106,8 @@ enum NotizenApp {
         }
         guard let liste else { return }
         if liste.title != n0.name { liste.title = n0.name; try lager.saveCalendar(liste, commit: true) }
-        let da: [EKReminder] = await withCheckedContinuation { k in lager.fetchReminders(matching: lager.predicateForReminders(in: [liste])) { r in nonisolated(unsafe) let x = r ?? []; k.resume(returning: x) } }
+        let antwort: [EKReminder]? = await withCheckedContinuation { k in lager.fetchReminders(matching: lager.predicateForReminders(in: [liste])) { r in nonisolated(unsafe) let x = r; k.resume(returning: x) } }
+        guard let da = antwort else { return }     // keine Antwort heißt nicht, dass alles gelöscht wurde
         let obj = Dictionary(da.map { ($0.calendarItemIdentifier, $0) }, uniquingKeysWith: { a, _ in a })
         let fern = da.map { FernAufgabe(fern: $0.calendarItemIdentifier, titel: ($0.title ?? "").trimmingCharacters(in: .whitespaces), fertig: $0.isCompleted, wann: $0.dueDateComponents.flatMap { Calendar.current.date(from: $0) }) }
         // Ab hier ohne Unterbrechung, damit nichts dazwischenkommt.
