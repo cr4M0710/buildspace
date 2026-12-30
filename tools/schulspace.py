@@ -137,6 +137,10 @@ PATCHES = {
    'replace': [('Allein, zu zweit an einem Gerät oder zu zweit an zwei Geräten mit Code.', 'Allein oder zu zweit abwechselnd an einem Gerät.')],
    'js': note('#modes', HINT),
  },
+ 'funktionsleiter.html': {   # nur „Allein klettern“; das Klassenspiel braucht PeerJS
+   'css': '#joinB,#hostB{display:none!important}.wege{grid-template-columns:minmax(0,560px)!important}.leiste>div{padding-right:146px!important}',
+   'js': tour_filter(['#joinB', '#hostB']),
+ },
  'millionenquiz.html': {},   # blendet das Klassenspiel ohne PeerJS selbst aus
  'spielesalon.html': {
    'css': '.card:has(#inCode),#joinNote,#mFriends{display:none!important}',
