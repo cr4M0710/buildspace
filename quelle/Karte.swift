@@ -2,12 +2,14 @@
 import AppKit
 import SwiftUI
 
+struct Eng: LabelStyle { func makeBody(configuration c: Configuration) -> some View { HStack(spacing: 5) { c.icon; c.title } } }
+
 struct Knopf: ButtonStyle {
     var farbe: Color = .primary, flaeche = true
     @State private var drueber = false
     func makeBody(configuration c: Configuration) -> some View {
-        c.label.font(.system(size: 12, weight: .medium)).foregroundStyle(farbe.opacity(flaeche ? 0.92 : drueber ? 0.95 : 0.6))
-            .padding(.horizontal, flaeche ? 9 : 5).frame(minWidth: 26, minHeight: 26)
+        c.label.lineLimit(1).fixedSize().font(.system(size: 12, weight: .medium)).foregroundStyle(farbe.opacity(flaeche ? 0.92 : drueber ? 0.95 : 0.6))
+            .padding(.horizontal, flaeche ? 8 : 5).frame(minWidth: 26, minHeight: 26)
             .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(flaeche ? (drueber ? 0.14 : 0.075) : (drueber ? 0.08 : 0))))
             .contentShape(Rectangle()).scaleEffect(c.isPressed ? 0.95 : 1).animation(.spring(response: 0.2, dampingFraction: 0.7), value: c.isPressed)
             .onHover { drueber = $0 }
@@ -22,7 +24,7 @@ struct KartenAnsicht: View {
         ZStack {
             if let id = rand.offen, let n = ablage[id] {
                 KarteInhalt(n: n, rand: rand, ablage: ablage, diktat: Diktat.s)
-                    .modifier(Leuchten(an: rand.faellig.contains(id), farbe: Color(n.farbe), radius: 26))
+                    .modifier(Leuchten(an: rand.faellig.contains(id), farbe: Color(n.farbe), radius: 24))
                     .padding(Rand.saum).offset(versatz).opacity(rand.da ? 1 : 0)
             }
         }.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
@@ -90,7 +92,7 @@ struct KarteInhalt: View {
     }
 
     private var leiste: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Button { ed?.neueAufgabe() } label: { Label("Aufgabe", systemImage: "checkmark.square") }.help("Aufgabe hinzufügen (oder [] tippen)")
             Button { wann = Date().addingTimeInterval(3600); rand.klappe = "erinnerung" } label: { Label("Erinnerung", systemImage: "bell") }.help("Zeit für diese Zeile")
                 .popover(isPresented: klappe("erinnerung"), arrowEdge: .bottom) { erinnerung }
@@ -98,7 +100,7 @@ struct KarteInhalt: View {
             Button { rand.klappe = "timer" } label: { Image(systemName: "timer") }.help("Timer").accessibilityLabel("Timer").popover(isPresented: klappe("timer"), arrowEdge: .bottom) { timer }
             Button { rand.schreibbereit(); DispatchQueue.main.async { NSApp.orderFrontCharacterPalette(nil) } } label: { Image(systemName: "face.smiling") }.help("Emoji und Symbole").accessibilityLabel("Emoji und Symbole")
             Spacer(minLength: 0)
-        }.buttonStyle(Knopf()).labelStyle(.titleAndIcon).padding(.horizontal, 12).padding(.bottom, 10)
+        }.buttonStyle(Knopf()).labelStyle(Eng()).padding(.horizontal, 12).padding(.bottom, 10)
     }
 
     private var erinnerung: some View {
@@ -109,7 +111,7 @@ struct KarteInhalt: View {
             }.buttonStyle(Knopf())
             HStack { DatePicker("", selection: $wann, in: Date()..., displayedComponents: [.date, .hourAndMinute]).labelsHidden(); Button("Setzen") { ed?.erinnere(wann); rand.klappe = nil }.keyboardShortcut(.defaultAction) }
             Text("Oder einfach dazuschreiben: „morgen 17 Uhr“, „Fr 8:00“, „in 20 min“.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-        }.padding(14).frame(width: 320)
+        }.padding(14).frame(width: 336)
     }
     private func schnellZeiten() -> [(String, Date)] {
         let k = Calendar.current, j = Date(), m = k.date(byAdding: .day, value: 1, to: j)!
@@ -153,7 +155,7 @@ struct KarteInhalt: View {
                 ForEach(VORLAGEN) { v in
                     Button { ablage.aendere(n.id) { x in x.text = v.text; x.stile = []; x.termine = []; x.ids = []; x.rev += 1; if x.name.hasPrefix("Notiz ") { x.name = v.id } }; rand.schreibbereit() } label: { Label(v.id, systemImage: v.symbol) }
                 }
-            }.buttonStyle(Knopf()).labelStyle(.titleAndIcon)
+            }.buttonStyle(Knopf()).labelStyle(Eng())
         }.padding(.horizontal, 18).padding(.bottom, 8)
     }
 
@@ -180,7 +182,7 @@ struct KarteInhalt: View {
                     .frame(width: 32, height: 32).background(Circle().fill(diktat.laeuft ? c : c.opacity(0.16))).overlay(Circle().strokeBorder(c.opacity(0.45)))
                     .background(Circle().fill(c.opacity(diktat.laeuft ? 0.3 : 0)).scaleEffect(1 + diktat.pegel * 0.7)).animation(.easeOut(duration: 0.12), value: diktat.pegel)
             }.buttonStyle(.plain).help(diktat.laeuft ? "Diktat beenden" : "Diktieren").accessibilityLabel(diktat.laeuft ? "Diktat beenden" : "Diktieren")
-        }.buttonStyle(Knopf(flaeche: false)).labelStyle(.titleAndIcon).padding(.leading, 12).padding(.trailing, 12).padding(.bottom, 10).padding(.top, 4)
+        }.buttonStyle(Knopf(flaeche: false)).labelStyle(Eng()).padding(.leading, 12).padding(.trailing, 12).padding(.bottom, 10).padding(.top, 4)
     }
 
     private var griff: some View {
@@ -192,7 +194,7 @@ struct KarteInhalt: View {
                 let (o, b, h) = startMass!, s: Double = rand.geo.seite == .rechts ? -1 : 1, mitte: Double = rand.geo.seite.hochkant ? 1 : 2, mitte2: Double = rand.geo.seite.hochkant ? 2 : 1
                 var e = ablage.e
                 let dx = Double(p.x - o.x), dy = Double(o.y - p.y)
-                e.breite = min(max(b + s * dx * mitte, 300), 760); e.hoehe = min(max(h + dy * mitte2, 300), 1100); ablage.e = e
+                e.breite = min(max(b + s * dx * mitte, 330), 760); e.hoehe = min(max(h + dy * mitte2, 300), 1100); ablage.e = e
             }.onEnded { _ in startMass = nil })
             .accessibilityHidden(true)
     }

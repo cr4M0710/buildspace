@@ -402,6 +402,15 @@ final class NotizText: NSTextView {
     }
 }
 
+/// Hält das Schreibfeld genau so breit wie den sichtbaren Bereich.
+final class Rolle: NSScrollView {
+    override func tile() {
+        super.tile()
+        if let d = documentView, abs(d.frame.width - contentSize.width) > 0.5 { d.setFrameSize(NSSize(width: contentSize.width, height: max(d.frame.height, contentSize.height))) }
+        if let t = documentView as? NotizText { t.minSize = NSSize(width: 0, height: contentSize.height) }
+    }
+}
+
 /// SwiftUI-Hülle. Lädt neu, wenn die Notiz wechselt oder von außen geändert wurde.
 struct EditorFeld: NSViewRepresentable {
     let id: String
@@ -413,7 +422,7 @@ struct EditorFeld: NSViewRepresentable {
     @MainActor final class Merker { var id = ""; var rev = -1; var aus: Aussehen? }
     func makeCoordinator() -> Merker { Merker() }
     func makeNSView(context: Context) -> NSScrollView {
-        let t = NotizText.bauen(), sv = NSScrollView()
+        let t = NotizText.bauen(), sv = Rolle()
         sv.documentView = t; sv.drawsBackground = false; sv.hasVerticalScroller = true; sv.scrollerStyle = .overlay; sv.autohidesScrollers = true
         bereit(t); return sv
     }
@@ -422,7 +431,8 @@ struct EditorFeld: NSViewRepresentable {
         let m = context.coordinator, a = Aussehen(farbe: n.farbe, dunkel: dunkel, groesse: ablage.e.groesse, schrift: ablage.e.schrift, rechnen: ablage.e.rechnen)
         t.aus = a; t.beiEscape = escape
         t.beiAenderung = { [weak t, weak ablage, id] in guard let t else { return }; ablage?.aendere(id) { t.auslesen(&$0) } }
-        if m.id != id || m.rev != n.rev { m.id = id; m.rev = n.rev; m.aus = a; t.laden(n) }
+        let neu = m.id != id
+        if neu || m.rev != n.rev { m.id = id; m.rev = n.rev; m.aus = a; t.laden(n); if neu { t.setSelectedRange(NSRange(location: n.text.utf16.count, length: 0)) } }
         else if m.aus != a { m.aus = a; t.stilen() }
     }
 }

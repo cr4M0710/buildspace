@@ -144,7 +144,7 @@ struct FensterAnsicht: View {
                 Picker("Darstellung", selection: $ablage.e.thema) { Label("Hell", systemImage: "sun.max").tag(1); Label("Dunkel", systemImage: "moon").tag(2); Text("Automatisch").tag(0) }.pickerStyle(.segmented)
                 Picker("Schrift", selection: $ablage.e.schrift) { Text("Standard").tag(0); Text("Rund").tag(1); Text("Serifen").tag(2); Text("Mono").tag(3) }
                 LabeledContent("Textgröße") { HStack { Slider(value: $ablage.e.groesse, in: 12...24, step: 1); Text("\(Int(ablage.e.groesse))").monospacedDigit().foregroundStyle(.secondary) } }
-                LabeledContent("Breite der Notiz") { Slider(value: $ablage.e.breite, in: 300...760) }
+                LabeledContent("Breite der Notiz") { Slider(value: $ablage.e.breite, in: 330...760) }
                 LabeledContent("Höhe der Notiz") { Slider(value: $ablage.e.hoehe, in: 300...1100) }
             }
             Section { Toggle("Reiter erst zeigen, wenn die Maus am Rand ist", isOn: $ablage.e.unsichtbar) } footer: { Text("Fällige Notizen leuchten trotzdem.") }

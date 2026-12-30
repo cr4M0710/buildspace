@@ -96,10 +96,10 @@ final class Wirt<V: View>: NSHostingView<V> {
     weak var editor: NotizText?
     var letzte: String?
     let reiter = Tafel(schluessel: false), karte = Tafel(schluessel: true)
-    static let saum: CGFloat = 34               // Platz für Schatten und Leuchten
+    static let saum: CGFloat = 64               // Platz für Schatten und Leuchten
     private var betreten = false, trotzdem = false
     private var seitWann = Date(), kandidat: Int?, raus: Date?
-    private var takt: Timer?, uhr: Timer?, abos = Set<AnyCancellable>(), zugStart: NSPoint?
+    private var takt: Timer?, uhr: Timer?, abos = Set<AnyCancellable>(), zugStart: NSPoint?, zugWache: Any?
     private var schliessLauf = 0
     var bewegt: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -135,7 +135,7 @@ final class Wirt<V: View>: NSHostingView<V> {
         let a = ablage.aktive, f = NSFont.systemFont(ofSize: 13, weight: .semibold)
         let b = (a.map(\.name) + ["Neue Notiz"]).map { ($0 as NSString).size(withAttributes: [.font: f]).width }.max() ?? 80
         // visibleFrame: Reiter stehen neben dem Dock und unter der Menüleiste, nie darunter.
-        geo = Geo(seite: ablage.e.seite, sicht: schirm.visibleFrame, anzahl: a.count, pos: ablage.e.pos, pille: min(max(b + 46, 112), 210).rounded())
+        geo = Geo(seite: ablage.e.seite, sicht: schirm.visibleFrame, anzahl: a.count, pos: ablage.e.pos, pille: min(max(b + 64, 124), 230).rounded())
         beamer = ablage.e.beamerSchutz && NSScreen.screens.contains { CGDisplayIsInMirrorSet(Self.nummer($0)) != 0 }
         if !beamer { trotzdem = false }
         for p in [reiter, karte] {
@@ -288,17 +288,25 @@ final class Wirt<V: View>: NSHostingView<V> {
     }
 
     // MARK: Reiter an eine andere Seite ziehen
-    func zieh() {
+    /// Ab hier hört ein eigener Beobachter zu, weil die gegriffene Pille beim Ziehen verschwindet.
+    func ziehStart(_ i: Int) {
+        guard zugWache == nil else { return }
+        zugStart = NSEvent.mouseLocation
+        zugWache = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] e in
+            if e.type == .leftMouseUp { self?.ziehEnde(i) } else { self?.zieh() }
+            return e
+        }
+    }
+    private func zieh() {
         let p = NSEvent.mouseLocation
-        if zugStart == nil { zugStart = p; return }
         if !ziehtReiter, hypot(p.x - zugStart!.x, p.y - zugStart!.y) < 8 { return }
         if !ziehtReiter { ziehtReiter = true; schliessen(sofort: true); namen = false }
         let s = NSScreen.screens.first { $0.frame.contains(p) } ?? schirm, (seite, pos) = Geo.naechste(p, s.visibleFrame)
         geo = Geo(seite: seite, sicht: s.visibleFrame, anzahl: geo.anzahl, pos: pos, pille: geo.pille)
         reiter.setFrame(geo.fenster, display: true)
     }
-    func ziehEnde(_ i: Int) {
-        zugStart = nil
+    private func ziehEnde(_ i: Int) {
+        if let w = zugWache { NSEvent.removeMonitor(w); zugWache = nil }
         if !ziehtReiter { klick(i); return }
         ziehtReiter = false
         let s = NSScreen.screens.first { $0.visibleFrame == geo.sicht } ?? schirm
@@ -366,7 +374,7 @@ struct ReiterAnsicht: View {
         return .offset(o).combined(with: .opacity)
     }
     private func zug(_ i: Int) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged { _ in rand.zieh() }.onEnded { _ in rand.ziehEnde(i) }
+        DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged { _ in rand.ziehStart(i) }
     }
     @ViewBuilder private func streifen(_ g: Geo, _ i: Int, _ n: Notiz) -> some View {
         let offen = rand.offen == n.id, faellig = rand.faellig.contains(n.id)
@@ -406,7 +414,7 @@ struct ReiterAnsicht: View {
     }
     @ViewBuilder private func plusPille(_ g: Geo) -> some View {
         huelle(g, g.gross(g.anzahl), hier: rand.zeigt == g.anzahl, .gray) {
-            Image(systemName: "plus").font(.system(size: 10, weight: .bold)).frame(width: 8); Text("Neue Notiz"); Spacer(minLength: 0)
+            Image(systemName: "plus").font(.system(size: 10, weight: .bold)).frame(width: 8); Text("Neue Notiz").lineLimit(1); Spacer(minLength: 0)
         }
         .gesture(zug(g.anzahl)).accessibilityLabel("Neue Notiz").accessibilityAddTraits(.isButton)
     }

@@ -97,6 +97,8 @@ import CryptoKit
         leer(); t.erinnere(Date().addingTimeInterval(7200)); tipp("Tee"); t.auslesen(&n); pruef("Erinnerung in leerer Notiz", n.zeilen[0].titel == "Tee" && n.termine.count == 1, t.string.debugDescription)
         var v = Notiz(name: "x", farbe: 0); v.text = "\(OFFEN)a\nb"; v.ids = ["id1"]; t.laden(v); t.setSelectedRange(NSRange(location: 3, length: 0)); tipp("\nc"); t.auslesen(&n); pruef("neue Zeile, neue Kennung", n.ids.count == 2 && n.ids[0] == "id1" && n.ids[1] != "id1", n.ids)
         w.close()
+        var lang = Notiz(name: "x", farbe: 0); lang.text = String(repeating: "Wort ", count: 60)
+        let r = Rolle(frame: .zero); r.documentView = t; r.setFrameSize(NSSize(width: 340, height: 400)); r.tile(); t.laden(lang); pruef("Umbruch", t.frame.width == r.contentSize.width && t.textContainer!.size.width < 340, t.frame)
     }
     static func ablage() {
         let o = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), d = UserDefaults(suiteName: "rn-test-\(getpid())")!, k = Tresor(key: SymmetricKey(size: .bits256))
