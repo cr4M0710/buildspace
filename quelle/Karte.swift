@@ -189,9 +189,10 @@ struct KarteInhalt: View {
             .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global).onChanged { _ in
                 let p = NSEvent.mouseLocation
                 if startMass == nil { startMass = (p, ablage.e.breite, ablage.e.hoehe) }
-                let (o, b, h) = startMass!, s: Double = rand.geo.seite == .rechts ? -1 : 1, mitte: Double = rand.geo.seite.hochkant ? 1 : 2
+                let (o, b, h) = startMass!, s: Double = rand.geo.seite == .rechts ? -1 : 1, mitte: Double = rand.geo.seite.hochkant ? 1 : 2, mitte2: Double = rand.geo.seite.hochkant ? 2 : 1
                 var e = ablage.e
-                e.breite = min(max(b + s * (p.x - o.x) * mitte, 300), 760); e.hoehe = min(max(h + (o.y - p.y) * (rand.geo.seite.hochkant ? 2 : 1), 300), 1100); ablage.e = e
+                let dx = Double(p.x - o.x), dy = Double(o.y - p.y)
+                e.breite = min(max(b + s * dx * mitte, 300), 760); e.hoehe = min(max(h + dy * mitte2, 300), 1100); ablage.e = e
             }.onEnded { _ in startMass = nil })
             .accessibilityHidden(true)
     }
