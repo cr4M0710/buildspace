@@ -77,7 +77,7 @@ def convert(name, patch):
             return 'data:image/webp;base64,' + base64.b64encode(f.read()).decode()
     m = re.search(r"const P_='(assets/[a-z-]+/)';", s)   # Bildordner als Konstante (Zahlen-Werkstatt)
     if m: s = re.sub(r"P_\+'([a-z]+\.webp)'", lambda x: "'" + m.group(1) + x.group(1) + "'", s)
-    s = re.sub(r'assets/(?:flaechen-koerper|brueche|prozent|dezimal|stellenwert|strahl|geometrie|dreieck|winkel|potenz|pythagoras|parabel|zahlen|zufall)/[a-z]+\.webp', bild, s)
+    s = re.sub(r'assets/(?:flaechen-koerper|brueche|prozent|dezimal|stellenwert|strahl|geometrie|dreieck|winkel|potenz|pythagoras|parabel|zahlen|zufall|waage)/[a-z]+\.webp', bild, s)
     # 7) dateispezifische Anpassungen
     if patch:
         for a, b in patch.get('replace', []):
@@ -143,8 +143,8 @@ PATCHES = {
    'js': tour_filter(['#loginBig']),
  },
  'gleichungs-waage.html': {
-   'css': '#modes .pick[data-mode="net"],#netTabs{display:none!important}#modes{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}',
-   'replace': [('Allein, zu zweit an einem Gerät oder zu zweit an zwei Geräten mit Code.', 'Allein oder zu zweit abwechselnd an einem Gerät.')],
+   'css': '.leiste>div{padding-right:146px!important}@media (max-width:1139px){.leiste>div{padding-right:14px!important}}#modes .pick[data-mode="net"],#netTabs{display:none!important}#modes{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))!important}',
+   'replace': [('Allein, zu zweit an einem Gerät oder an zwei Geräten mit Code.', 'Allein oder zu zweit abwechselnd an einem Gerät.')],
    'js': note('#modes', HINT),
  },
  'funktionsleiter.html': {   # nur „Allein klettern“; das Klassenspiel braucht PeerJS
