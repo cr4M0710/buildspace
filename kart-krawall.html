@@ -1476,10 +1476,169 @@ function setupRace(demo) {
   else if (mode === 'gp' && GP.active) { const order = GP.race === 0 ? [1, 2, 3, 4, 5, 6, 7, 0] : gpOrder(); order.forEach((rid, slot) => { const r = GP.roster[rid], k = createKart(r.ch, r.kt, r.isPlayer, D, slot, rid); karts.push(k); if (r.isPlayer) player = k; }); }
   else { const o = shuffle([...Array(8).keys()].filter(i => i !== Settings.character)); for (let s = 0; s < 7; s++) karts.push(createKart(o[s], Math.random() * 4 | 0, false, D, s, s + 1)); player = createKart(Settings.character, Settings.kart, true, D, 7, 0); karts.push(player); }
   const on = !demo && mode !== 'tt' && itemsOn(); for (const b of Items.boxes) { b.timer = on ? 0 : 1e9; b.mesh.visible = on; }
-  setupGhost(); raceTime = 0; lapStart = 0; reactAt = null; reactDone = false; wrongWay = 0; finishShownAt = 0; updateVisuals(0, true);
+  PHY.begin(); setupGhost(); raceTime = 0; lapStart = 0; reactAt = null; reactDone = false; wrongWay = 0; finishShownAt = 0; updateVisuals(0, true);
 }
 const itemsOn = () => mode === 'mp' ? Net.cfg.items !== false : Settings.items !== false;
 function T_reset() { for (const o of Track.obs) if (o.free) { o.free = null; o.mesh.position.set(o.x, o.y, o.z); o.mesh.rotation.set(0, o.rot0, 0); o.mesh.updateMatrix(); } }
+
+/* ===== JOLT PHYSICS =====
+   Arbeitsteilung: Das Reifenmodell in stepKart liefert Gas, Bremse, Seitenhalt und Drift als Geschwindigkeitsänderung.
+   Jolt rechnet damit weiter: Federung je Rad, Kippen und Nicken, Sprünge, Rempler, Leitplanken und alle losen Teile.
+   Koordinaten wie im Spiel; Ursprung eines Karts = Boden unter der Mitte, vorn = +z des Modells. */
+const PHY = {
+  J: null, ok: false, on: false, track: null, statics: [], props: [], groups: [], cars: [], pups: [], inst: {}, off: 0, time: 0, hop: 0,
+  M: 180, HZ: 2.7, SAG: 0.09, ATT: 0.3,
+  async load() {
+    const J = this.J = await (await import('./assets/jolt/jolt-physics.wasm-compat.js')).default();
+    const S = new J.JoltSettings(), L = 4, of = new J.ObjectLayerPairFilterTable(L); // 0 fest, 1 Kart, 2 lose Teile, 3 Radabtastung
+    for (const [a, b] of [[0, 1], [0, 2], [1, 1], [1, 2], [2, 2], [3, 0]]) of.EnableCollision(a, b);
+    const b0 = new J.BroadPhaseLayer(0), b1 = new J.BroadPhaseLayer(1), bp = new J.BroadPhaseLayerInterfaceTable(L, 2); bp.MapObjectToBroadPhaseLayer(0, b0); for (const l of [1, 2, 3]) bp.MapObjectToBroadPhaseLayer(l, b1);
+    S.mMaxBodies = 600; S.mMaxBodyPairs = 4096; S.mMaxContactConstraints = 2048; S.mMaxWorkerThreads = 0; S.mObjectLayerPairFilter = of; S.mBroadPhaseLayerInterface = bp; S.mObjectVsBroadPhaseLayerFilter = new J.ObjectVsBroadPhaseLayerFilterTable(bp, 2, of, L);
+    this.sys = new J.JoltInterface(S); J.destroy(S); this.ps = this.sys.GetPhysicsSystem(); this.bi = this.ps.GetBodyInterface();
+    this.v = new J.Vec3(0, 0, 0); this.a = new J.Vec3(0, 0, 0); this.p = new J.RVec3(0, 0, 0); this.q = new J.Quat(0, 0, 0, 1);
+    this.v.Set(0, -CONFIG.gravity, 0); this.ps.SetGravity(this.v);
+    this.tester = new J.VehicleCollisionTesterRay(3); this.tester.AddRef(); this.shapes = this.makeShapes(); this.ok = true;
+  },
+  shape(set) { const r = set.Create(); if (r.HasError()) throw new Error(r.GetError().c_str()); const s = r.Get(); s.AddRef(); return s; },
+  // Formen mit Ursprung am Boden
+  makeShapes() {
+    const J = this.J, V3 = (x, y, z) => new J.Vec3(x, y, z), id = new J.Quat(0, 0, 0, 1), up = (s, h) => this.shape(new J.RotatedTranslatedShapeSettings(V3(0, h, 0), id, s)), box = (x, y, z, r = 0.04) => new J.BoxShapeSettings(V3(x, y, z), r), cyl = (h, r) => new J.CylinderShapeSettings(h, r, 0.04);
+    const q90 = new J.Quat(0, 0, Math.SQRT1_2, Math.SQRT1_2), kegel = new J.StaticCompoundShapeSettings(); kegel.AddShape(V3(0, 0.06, 0), id, box(0.42, 0.06, 0.42, 0.02), 0); kegel.AddShape(V3(0, 0.62, 0), id, box(0.17, 0.5, 0.17, 0.04), 0);
+    return { reifen: up(cyl(0.22, 0.74), 0.22), kiste: up(box(0.65, 0.65, 0.65), 0.65), tonne: up(cyl(0.85, 0.56), 0.85), huetchen: this.shape(new J.OffsetCenterOfMassShapeSettings(V3(0, -0.25, 0), kegel)),
+      crate: up(box(1.08, 0.98, 1.08), 0.98), cone: up(box(0.45, 0.72, 0.45), 0.72), bale: this.shape(new J.RotatedTranslatedShapeSettings(V3(0, 1.22, 0), q90, cyl(0.95, 1.22))), snowpile: up(box(1.5, 0.7, 1.4, 0.3), 0.7), cactus: this.shape(new J.OffsetCenterOfMassShapeSettings(V3(0, -0.8, 0), new J.RotatedTranslatedShapeSettings(V3(0, 2.2, 0), id, box(0.5, 2.2, 0.4)))) };
+  },
+  body(shape, layer, x, y, z, ry, o = {}) {
+    const J = this.J; this.p.Set(x, y, z); this.q.Set(0, Math.sin(ry / 2), 0, Math.cos(ry / 2));
+    const st = layer === 0, c = new J.BodyCreationSettings(shape, this.p, this.q, st ? J.EMotionType_Static : o.kin ? J.EMotionType_Kinematic : J.EMotionType_Dynamic, layer);
+    c.mFriction = o.mu != null ? o.mu : 0.6; c.mRestitution = o.e || 0; if (o.m) { c.mOverrideMassProperties = J.EOverrideMassProperties_CalculateInertia; c.mMassPropertiesOverride.mMass = o.m; } if (o.fast) c.mMotionQuality = J.EMotionQuality_LinearCast; if (o.edge) c.mEnhancedInternalEdgeRemoval = true; if (!st) { c.mAngularDamping = o.ad || 0.15; c.mLinearDamping = o.ld || 0.05; }
+    const b = this.bi.CreateBody(c); this.bi.AddBody(b.GetID(), o.awake ? J.EActivation_Activate : J.EActivation_DontActivate); J.destroy(c); return b;
+  },
+  drop(b) { this.bi.RemoveBody(b.GetID()); this.bi.DestroyBody(b.GetID()); },
+  // Dreiecksnetz; jede Fläche zeigt zur angegebenen Seite (want)
+  mesh(tris, mu, e) {
+    const J = this.J, vl = new J.VertexList(), il = new J.IndexedTriangleList(), f = new J.Float3(0, 0, 0), t = new J.IndexedTriangle(), ml = new J.PhysicsMaterialList(); vl.reserve(tris.P.length / 3); il.reserve(tris.I.length / 3);
+    for (let i = 0; i < tris.P.length; i += 3) { f.x = tris.P[i]; f.y = tris.P[i + 1]; f.z = tris.P[i + 2]; vl.push_back(f); }
+    for (let i = 0; i < tris.I.length; i += 3) { t.set_mIdx(0, tris.I[i]); t.set_mIdx(1, tris.I[i + 1]); t.set_mIdx(2, tris.I[i + 2]); il.push_back(t); }
+    const ms = new J.MeshShapeSettings(vl, il, ml); ms.Sanitize(); const s = this.shape(ms); this.statics.push(this.body(s, 0, 0, 0, 0, 0, { mu, e })); s.Release(); [vl, il, f, t, ml, ms].forEach(x => J.destroy(x));
+  },
+  buildWorld() {
+    this.clearWorld(); const T = this.track = Track, N = T.N, mod = i => ((i % N) + N) % N, P = [], I = [], W = { P: [], I: [] };
+    const tri = (A, a, b, c, nx, ny, nz) => { const p = A.P, o = i => [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], [x, y, z] = o(a), B = o(b), C2 = o(c), ux = B[0] - x, uy = B[1] - y, uz = B[2] - z, vx = C2[0] - x, vy = C2[1] - y, vz = C2[2] - z, d = (uy * vz - uz * vy) * nx + (uz * vx - ux * vz) * ny + (ux * vy - uy * vx) * nz; if (Math.abs(d) < 1e-6) return; if (d > 0) A.I.push(a, b, c); else A.I.push(a, c, b); };
+    const F = { P, I };
+    // Boden: Fahrbahn, Randsteine mit Rippen, Auslauf mit leichten Bodenwellen
+    const bump = !T.th.void && !T.th.flat, side = (i, sd) => { const w = T.w[i], L = T.haz[i] ? w + 2.6 : Math.max(w + 2.6, T.lim[sd][i] + 2.6), k = T.kerb[sd][i] && !T.haz[i] ? 1 : 0, rip = k * (i % 2) * 0.05; return [[w - 0.1, 0], [w + 0.7, k * 0.13 + rip], [w + 1.25, k * 0.15 + rip], [Math.min(L, w + 1.9), 0], [(w + 1.9 + L) / 2, 1], [L, 1]].map(([l, h], c) => [l, c > 3 ? (bump && T.gapD[i] > 12 ? (noise2(i * 0.9 + 40 * sd, l * 0.5) - 0.5) * 0.16 : 0) : h]); };
+    const nc = 13; for (let i = 0; i < N; i++) { const p = T.pts[i], r = T.right[i], a = side(i, 0).reverse().map(([l, h]) => [-l, h]), b = side(i, 1); for (const [l, h] of [...a, [0, 0], ...b]) P.push(p.x + r.x * l, T.H[i] + h, p.z + r.z * l); }
+    for (let i = 0; i < N; i++) { const j = mod(i + 1); if (T.gap[i] || T.gap[j]) continue; for (let c = 0; c < nc - 1; c++) { const a = i * nc + c, b = j * nc + c; tri(F, a, a + 1, b, 0, 1, 0); tri(F, a + 1, b + 1, b, 0, 1, 0); } }
+    // Schanzen: Auffahrt mit abgeschrägten Flanken
+    for (const r of T.ramps) { const o = P.length / 3; for (let k = 0; k <= r.len; k++) { const i = mod(r.a + k), p = T.pts[i], q = T.right[i], hw = r.jump ? T.w[i] + 0.4 : r.hw, h = r.h * k / r.len; for (const [l, y] of [[-hw - 1.6, -0.03], [-hw, h], [0, h], [hw, h], [hw + 1.6, -0.03]]) P.push(p.x + q.x * l, T.H[i] + y, p.z + q.z * l); if (k) for (let c = 0; c < 4; c++) { const a = o + (k - 1) * 5 + c, b = a + 5; tri(F, a, a + 1, b, 0, 1, 0); tri(F, a + 1, b + 1, b, 0, 1, 0); } } }
+    this.mesh(F, 0.7, 0);
+    // Banden: senkrecht, zur Strecke gerichtet
+    if (!T.th.void) for (const sd of [0, 1]) { const s = sd ? 1 : -1, o = W.P.length / 3, open = i => T.haz[i] || T.gapD[i] < 4; for (let i = 0; i < N; i++) { const p = T.pts[i], r = T.right[i], l = s * (T.lim[sd][i] + 1.1); W.P.push(p.x + r.x * l, T.H[i] - 1, p.z + r.z * l, p.x + r.x * l, T.H[i] + 5, p.z + r.z * l); } for (let i = 0; i < N; i++) { const j = mod(i + 1); if (open(i) || open(j)) continue; const r = T.right[i], a = o + i * 2, b = o + j * 2; tri(W, a, a + 1, b, -s * r.x, 0, -s * r.z); tri(W, a + 1, b + 1, b, -s * r.x, 0, -s * r.z); } }
+    if (W.I.length) this.mesh(W, 0.35, 0.25);
+    // vorhandene Hindernisse: feste als Säule, der Rest beweglich
+    const J = this.J; for (const o of T.obs) { if (o.m > 9) { const cs = new J.CylinderShapeSettings(3, o.r * 0.92, 0.05), sh = this.shape(cs); this.statics.push(this.body(sh, 0, o.x, o.y + 3, o.z, 0, { mu: 0.35, e: 0.2 })); sh.Release(); J.destroy(cs); } else this.addProp(o.kind, o.x, o.y, o.z, o.rot0, Math.max(4, o.m * 90), { obs: o, idx: o.idx, items: [], t: 0 }, true); }
+    this.placeProps(T); this.ps.OptimizeBroadPhase();
+  },
+  addProp(kind, x, y, z, ry, m, g, own) { const b = this.body(this.shapes[kind], 2, x, y, z, ry, { m, fast: true, ld: 0.12, ad: 0.35 }), pr = { kind, b, id: b.GetID(), x, y, z, ry, g, obs: own ? g.obs : null, s: 0 }; if (!g.items.length) this.groups.push(g); g.items.push(pr); this.props.push(pr); return pr; },
+  // Lose Teile: Reifenstapel, Kistenpyramiden und Fässer im Auslauf, Hütchen am Rand, einige Kistentürme neben der Ideallinie
+  placeProps(T) {
+    const N = T.N, mod = i => ((i % N) + N) % N, near = (i, a) => Math.abs(idxDiff(i, a, N)), spots = [], rnd = seeded(N % 97 + 3), step = 24;
+    const free = i => !inJumpZone(i, 26, 24) && !T.haz[i] && !T.haz[mod(i + 6)] && T.gapD[i] > 26 && !T.wall[i] && near(i, 0) > 14 && !T.ramps.some(r => { const d = idxDiff(i, r.a, N); return d > -10 && d < r.len + 26; }) && !T.obs.some(o => near(i, o.idx) < 9) && !T.pads.some(p => near(i, p) < 7) && !Items.boxes.some(b => Math.hypot(b.x - T.pts[i].x, b.z - T.pts[i].z) < 14);
+    let n = 0, road = 0; for (let i = 26; i < N - 30 && spots.length < 22; i += step) { if (!free(i)) continue;
+      const k = T.k[mod(i + 4)], out = Math.abs(k) > 1 / 90 ? (k > 0 ? 0 : 1) : rnd() < 0.5 ? 0 : 1, s = out ? 1 : -1, room = T.lim[out][i] - T.w[i];
+      const ls = T.line[i] > 0 ? -1 : 1, lane = ls * (T.w[i] - 1.5); if (n % 3 === 1 && road < 7 && Math.abs(lane - T.line[i]) > 6.5 && T.w[i] > 7) { spots.push([i, lane, 'turm']); road++; }
+      else if (room > 5.5) spots.push([i, s * (T.w[i] + 2.4), ['reifen', 'kisten', 'reihe', 'tonnen'][n % 4]]); else if (Math.abs(T.line[i] - s * T.w[i]) > 3) spots.push([i, s * (T.w[i] - 0.2), 'huetchen']); n++; }
+    for (const [i, lat, art] of spots) {
+      const p = T.pts[i], r = T.right[i], t = T.tan[i], ry = Math.atan2(t.x, t.z), g = { idx: i, items: [], t: 0 }, at = (l, f) => [p.x + r.x * (lat + l) + t.x * f, T.H[mod(i + Math.round(f / T.step))] + 0.02, p.z + r.z * (lat + l) + t.z * f], put = (k, l, f, h, m, a = 0) => { const [x, y, z] = at(l, f); this.addProp(k, x, y + h, z, ry + a, m, g); };
+      if (art === 'reifen' || art === 'reihe') for (const [l, f] of art === 'reifen' ? [[0, 0], [1.5, 0.75], [1.5, -0.75], [0, 1.5]] : [[0, -2.3], [0, -0.77], [0, 0.77], [0, 2.3]]) for (let q = 0; q < 3; q++) put('reifen', l, f, q * 0.445, 7, rnd() * 6);
+      else if (art === 'kisten') for (let q = 0; q < 3; q++) for (let c = 0; c < 3 - q; c++) put('kiste', 0.4, (c - (2 - q) / 2) * 1.42, q * 1.305, 8, (rnd() - 0.5) * 0.12);
+      else if (art === 'turm') { for (let q = 0; q < 2; q++) for (const f of [-0.72, 0.72]) put('kiste', 0, f, q * 1.305, 7, (rnd() - 0.5) * 0.2); put('kiste', 0, 0, 2.61, 6, 0.2); }
+      else if (art === 'tonnen') { for (const [l, f] of [[0, 0], [1.25, 0], [0, 1.25], [1.25, 1.25]]) put('tonne', l, f, 0, 12); put('tonne', 0.6, 0.6, 1.71, 9); }
+      else for (let q = 0; q < 5; q++) put('huetchen', 0, (q - 2) * 2.4, 0, 2.5);
+    }
+    // gleiche Teile in einem Zeichenaufruf
+    const geo = { reifen: () => { const b = new Bld(); b.add(new THREE.TorusGeometry(0.5, 0.24, 10, 22).rotateX(Math.PI / 2), 0x26272a, [0, 0.22, 0], null, [1, 0.92, 1]); b.add(new THREE.TorusGeometry(0.5, 0.246, 6, 22).rotateX(Math.PI / 2), 0xd9d5ca, [0, 0.22, 0], null, [1, 0.3, 1]); return b.geo(); },
+      tonne: () => { const b = new Bld(); b.add(new THREE.CylinderGeometry(0.55, 0.55, 1.68, 22), 0xffffff, [0, 0.85, 0]); for (const y of [0.05, 0.58, 1.12, 1.66]) b.add(new THREE.TorusGeometry(0.55, 0.035, 6, 22).rotateX(Math.PI / 2), 0xd0d0d0, [0, y, 0]); b.add(new THREE.CylinderGeometry(0.47, 0.47, 0.02, 20), 0x8a8a8a, [0, 1.66, 0]); return b.geo(); },
+      kiste: () => obstacleMesh('crate', 1).geometry.clone().scale(0.6, 0.66, 0.6), huetchen: () => obstacleMesh('cone', 1).geometry.clone().scale(0.84, 0.76, 0.84) };
+    const col = [0x1c4fa8, 0xc4241c, 0xe8b414, 0x3a6b46]; this.inst = {};
+    for (const k in geo) { const l = this.props.filter(q => q.kind === k && !q.obs); if (!l.length) continue; const m = new THREE.InstancedMesh(geo[k](), Std(0xffffff, { vertexColors: true, roughness: k === 'tonne' ? 0.45 : 0.85, metalness: k === 'tonne' ? 0.35 : 0 }), l.length); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; l.forEach((q, i) => { q.i = i; if (k === 'tonne') m.setColorAt(i, C(col[i % 4])); }); trackGroup.add(m); this.inst[k] = m; }
+    this.props.forEach(q => this.show(q)); this.flush();
+  },
+  _m: new THREE.Matrix4(), _q: new THREE.Quaternion(), _p: new THREE.Vector3(), _s: new THREE.Vector3(1, 1, 1),
+  show(q) { const p = q.b.GetPosition(), x = p.GetX(), y = p.GetY(), z = p.GetZ(), r = q.b.GetRotation(); this._q.set(r.GetX(), r.GetY(), r.GetZ(), r.GetW()); q.px = x; q.py = y; q.pz = z; if (q.obs) { q.obs.mesh.position.set(x, y, z); q.obs.mesh.quaternion.copy(this._q); return; } const m = this.inst[q.kind]; m.setMatrixAt(q.i, this._m.compose(this._p.set(x, y, z), this._q, this._s)); m._d = true; },
+  flush() { for (const k in this.inst) { const m = this.inst[k]; if (m._d) { m._d = false; m.instanceMatrix.needsUpdate = true; } } },
+  home(g) { for (const q of g.items) { this.p.Set(q.x, q.y, q.z); this.q.Set(0, Math.sin(q.ry / 2), 0, Math.cos(q.ry / 2)); this.v.Set(0, 0, 0); this.bi.SetPositionRotationAndVelocity(q.id, this.p, this.q, this.v, this.v); this.bi.DeactivateBody(q.id); q.s = 0; q.gone = false; this.show(q); if (q.obs) q.obs.free = null; } g.t = 0; },
+  clearWorld() { this.dropCars(); for (const q of this.props) this.drop(q.b); for (const b of this.statics) this.drop(b); this.props = []; this.statics = []; this.groups = []; this.inst = {}; this.track = null; },
+  // ---- Karts ----
+  makeCar(k) {
+    const J = this.J, V3 = (x, y, z) => new J.Vec3(x, y, z), id = new J.Quat(0, 0, 0, 1), cp = new J.StaticCompoundShapeSettings(), sx = k.kt.sx, sz = k.kt.sz; cp.AddShape(V3(0, 0.55, 0), id, new J.BoxShapeSettings(V3(1.08 * sx, 0.24, 1.82 * sz), 0.1), 0); cp.AddShape(V3(0, 1.3, -0.4), id, new J.BoxShapeSettings(V3(0.34, 0.5, 0.36), 0.08), 0);
+    const raw = this.shape(cp), c = raw.GetCenterOfMass(), o = V3(0, 0.42 - c.GetY(), -c.GetZ()), sh = new J.OffsetCenterOfMassShape(raw, o); sh.AddRef(); const b = this.body(sh, 1, k.x, k.y + 0.05, k.z, Math.PI / 2 - k.h, { m: this.M * k.weight, mu: 0.12, e: 0.18, fast: true, edge: true, awake: true, ad: 0.02, ld: 0.001 }); b.SetAllowSleeping(false); b.GetMotionProperties().SetMaxAngularVelocity(12);
+    const vs = new J.VehicleConstraintSettings(); vs.mMaxPitchRollAngle = 38 * DEG; vs.mWheels.clear(); const base = [];
+    for (const w of k.mesh.wheels) { const u = w.userData, s = new J.WheelSettingsWV(); s.mPosition = this.set(this.v, u.x, u.r + this.ATT, u.z); s.mSuspensionMinLength = 0.12; s.mSuspensionMaxLength = this.ATT + this.SAG; s.mSuspensionSpring.mFrequency = this.HZ; s.mSuspensionSpring.mDamping = 0.42; s.mRadius = u.r; s.mWidth = u.f ? 0.36 : 0.56; s.mMaxSteerAngle = 0; s.mLongitudinalFriction.Clear(); s.mLongitudinalFriction.AddPoint(0, 0); s.mLateralFriction.Clear(); s.mLateralFriction.AddPoint(0, 0); vs.mWheels.push_back(s); base.push(u.r + this.ATT); }
+    vs.mController = new J.WheeledVehicleControllerSettings(); const con = new J.VehicleConstraint(b, vs); con.SetVehicleCollisionTester(this.tester); this.ps.AddConstraint(con); const li = new J.VehicleConstraintStepListener(con); this.ps.AddStepListener(li); J.destroy(vs); [cp, o, id].forEach(x => J.destroy(x));
+    const wh = [0, 1, 2, 3].map(i => con.GetWheel(i)); k.car = { b, id: b.GetID(), con, li, wh, base, len: [0.3, 0.3, 0.3, 0.3], q: new THREE.Quaternion(), hitT: 0, sh, raw }; k.wc = 4; k.airT = 0; k.fallV = 0; k.jump = null; k.oob = 0; this.cars.push(k);
+  },
+  set(v, x, y, z) { v.Set(x, y, z); return v; },
+  dropCars() { for (const k of this.cars) { const c = k.car; this.ps.RemoveStepListener(c.li); this.J.destroy(c.li); this.ps.RemoveConstraint(c.con); this.drop(c.b); c.sh.Release(); c.raw.Release(); k.car = null; } this.cars = []; this.pups.slice().forEach(k => this.dropPup(k)); },
+  // Karts anderer Geräte: Lage kommt aus dem Netz, hier nur ein geführter Körper zum Anstoßen
+  makePup(k) { const J = this.J, b = this.body(this.pupShape || (this.pupShape = this.shape(new J.RotatedTranslatedShapeSettings(new J.Vec3(0, 0.62, 0), new J.Quat(0, 0, 0, 1), new J.BoxShapeSettings(new J.Vec3(1.05, 0.36, 1.78), 0.12)))), 1, k.x, k.y, k.z, Math.PI / 2 - k.h, { mu: 0.12, e: 0.12, kin: true, awake: true }); k.pup = { b, id: b.GetID(), x: k.x, z: k.z }; this.pups.push(k); },
+  dropPup(k) { this.drop(k.pup.b); k.pup = null; this.pups.splice(this.pups.indexOf(k), 1); },
+  movePup(k, dt) { const u = k.pup, a = Math.PI / 2 - k.h, y = k.respawn > 0 ? k.y + 60 : k.y; this.p.Set(k.x, y, k.z); this.q.Set(0, Math.sin(a / 2), 0, Math.cos(a / 2)); if (Math.hypot(k.x - u.x, k.z - u.z) > 4 || k.respawn > 0) this.bi.SetPositionAndRotation(u.id, this.p, this.q, this.J.EActivation_Activate); else this.bi.MoveKinematic(u.id, this.p, this.q, dt); u.x = k.x; u.z = k.z; },
+  // Verlässt jemand den Raum, übernimmt der Computer das Kart: aus dem geführten Körper wird ein echtes Fahrzeug
+  sync() { for (const k of karts) if (!k.puppet && !k.car) { if (k.pup) this.dropPup(k); this.makeCar(k); this.place(k, roadH(k.idx, k.x, k.z) + this.off); const vx = k.vx, vz = k.vz; this.read(k); k.vx = k.pvx = vx; k.vz = k.pvz = vz; } },
+  place(k, y, still) { const c = k.car, a = Math.PI / 2 - k.h; this.p.Set(k.x, y, k.z); if (still) this.q.Set(0, Math.sin(a / 2), 0, Math.cos(a / 2)); else { const s = Math.atan(Track.slope[k.idx]) * -0.5, cy = Math.cos(a / 2), sy = Math.sin(a / 2), cx = Math.cos(s), sx = Math.sin(s); this.q.Set(cy * sx, sy * cx, -sy * sx, cy * cx); } this.v.Set(0, 0, 0); this.bi.SetPositionRotationAndVelocity(c.id, this.p, this.q, this.v, this.v); this.bi.ActivateBody(c.id); },
+  begin() {
+    if (!this.ok) { this.on = false; if (this.track) { const T = this.track, own = T === Track; for (const k in this.inst) { const m = this.inst[k]; trackGroup.remove(m); m.geometry.dispose(); m.material.dispose(); } this.clearWorld(); if (own) for (const o of T.obs) { o.free = null; o.mesh.position.set(o.x, o.y, o.z); o.mesh.rotation.set(0, o.rot0, 0); } } return; }
+    this.on = true; if (this.track !== Track) this.buildWorld(); else { this.dropCars(); this.groups.forEach(g => this.home(g)); this.flush(); }
+    karts.forEach(k => k.puppet ? this.makePup(k) : this.makeCar(k)); const own = this.cars.slice();
+    // Karts in die Federn sinken lassen; daraus ergibt sich die Ruhehöhe
+    const st = own.map(k => [k.x, k.z, k.h]); for (let n = 0; n < 45; n++) { this.sys.Step(1 / 60, 1); own.forEach(k => { const v = k.car.b.GetLinearVelocity(); this.v.Set(0, v.GetY(), 0); k.car.b.SetLinearVelocity(this.v); }); }
+    this.off = own.reduce((s, k) => s + k.car.b.GetPosition().GetY() - roadH(k.idx, k.x, k.z), 0) / own.length; own.forEach((k, i) => { [k.x, k.z, k.h] = st[i]; this.place(k, roadH(k.idx, k.x, k.z) + this.off); this.read(k); k.pvx = k.pvz = 0; });
+  },
+  // Zustand aus Jolt übernehmen
+  read(k) {
+    const c = k.car, p = c.b.GetPosition(); k.x = p.GetX(); k.y = p.GetY() - this.off; k.z = p.GetZ(); const r = c.b.GetRotation(); c.q.set(r.GetX(), r.GetY(), r.GetZ(), r.GetW()); const q = c.q, fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y); k.h = Math.atan2(fz, fx); c.ux = 2 * (q.x * q.y - q.w * q.z); c.uy = 1 - 2 * (q.x * q.x + q.z * q.z); c.uz = 2 * (q.y * q.z + q.w * q.x);
+    const v = c.b.GetLinearVelocity(); k.vx = v.GetX(); k.vy = v.GetY(); k.vz = v.GetZ(); const w = c.b.GetAngularVelocity(); c.wx = w.GetX(); c.wy = w.GetY(); c.wz = w.GetZ(); k.w = clamp(-(c.wx * c.ux + c.wy * c.uy + c.wz * c.uz), -4.5, 4.5);
+    let n = 0; for (let i = 0; i < 4; i++) { if (c.wh[i].HasContact()) n++; c.len[i] = c.wh[i].GetSuspensionLength(); } k.wc = n; const s = nearestSample(k.x, k.z, k.idx); k.idx = s.idx; k.lat = s.lat;
+  },
+  step(dt) {
+    const T = Track; this.time += dt;
+    for (const k of karts) {
+      if (!k.car) { if (k.pup) this.movePup(k, dt); continue; }
+      const c = k.car; if (k.respawn > 0) { this.place(k, roadH(k.idx, k.x, k.z) + this.off); c.hold = true; k.jump = null; continue; } c.hold = false; if (k.falling > 0) { if (T.haz[k.idx] && !T.gap[k.idx]) { const r = T.right[k.idx], s = k.lat > 0 ? 1 : -1, o = (k.vx * r.x + k.vz * r.z) * s; if (o < 9) { this.v.Set(k.vx + r.x * s * (9 - o), Math.min(0, c.b.GetLinearVelocity().GetY()), k.vz + r.z * s * (9 - o)); c.b.SetLinearVelocity(this.v); } } continue; }
+      // Fahrtrichtung und Tempo kommen vom Reifenmodell, Hoch/Runter und Kippen von Jolt
+      let vy = k.jump != null ? k.jump : c.b.GetLinearVelocity().GetY(); k.jump = null; const road = roadH(k.idx, k.x, k.z); if (k.rocket > 0 && T.gap[k.idx]) vy = (road + 0.15 - k.y) * 9; if (!k.air && !k.onRamp && k.wc < 4 && k.rocket <= 0 && !T.gap[k.idx]) vy -= 16 * dt; /* Abtrieb: hält das Kart über Kuppen am Boden */ k.sx = k.vx; k.sz = k.vz; this.v.Set(k.vx, vy, k.vz); c.b.SetLinearVelocity(this.v); k.sw = k.w;
+      const ux = c.ux, uy = c.uy, uz = c.uz, wu = c.wx * ux + c.wy * uy + c.wz * uz; let wx = c.wx - ux * wu, wy = c.wy - uy * wu, wz = c.wz - uz * wu;
+      if (k.air) { const e = 26 * dt, d = Math.exp(-5 * dt); wx = wx * d + uz * -e; wz = wz * d + ux * e; } // im Flug sanft waagerecht halten
+      this.a.Set(wx - ux * k.w, wy - uy * k.w, wz - uz * k.w); c.b.SetAngularVelocity(this.a);
+      // Reifenkräfte greifen am Boden an und kippen den Aufbau: Drehmoment aus Hebelarm mal Impuls
+      if (!k.air) { const m = this.M * k.weight * 0.2, lx = clamp(k.vx - k.pvx, -1.4, 1.4), lz = clamp(k.vz - k.pvz, -1.4, 1.4); this.a.Set(-m * lz, 0, m * lx); c.b.AddAngularImpulse(this.a); }
+    }
+    this.sys.Step(dt, 1);
+    for (const k of this.cars) {
+      const c = k.car; if (c.hold) { const x = k.x, z = k.z, h = k.h; this.read(k); k.x = x; k.z = z; k.h = h; k.vx = k.vz = k.vy = k.w = 0; k.pvx = k.pvz = 0; k.fallV = 0; k.airT = 0; continue; }
+      this.read(k); if (k.falling > 0) continue; k.w = k.sw + clamp(k.w - k.sw, -1.3, 1.3); const dx = k.vx - k.sx, dz = k.vz - k.sz, dv = Math.hypot(dx, dz); c.hitT -= dt;
+      if (T.haz[k.idx] && !k.air) { const r = T.right[k.idx], o = (dx * r.x + dz * r.z) * Math.sign(k.lat); if (o > 0.4) { const q = o * 0.6 * Math.sign(k.lat); k.vx -= r.x * q; k.vz -= r.z * q; } } // am Abgrund stoßen Rempler weniger weit nach außen
+      if (dv > 1.6 && c.hitT <= 0) { c.hitT = 0.14; const wall = Math.abs(k.lat) > limAt(k.idx, k.lat) - 1.4 && !T.haz[k.idx], hx = k.x - dx / dv * 1.35, hz = k.z - dz / dv * 1.35, mate = !wall && karts.some(o => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < 4.2); if (k.isPlayer || !mate || !player || Math.hypot(player.x - k.x, player.z - k.z) > 4.2) hitFx(k, hx, hz, dv * 1.7, wall || mate); if (k.isPlayer && mate) player.st.hits++; }
+      // festgefahren an der Bande: langsam wieder in Fahrtrichtung drehen
+      if (k.gas > 0 && Math.abs(k.speed) < 9 && !k.air && Math.abs(k.lat) > limAt(k.idx, k.lat) - 1.6) { const t = T.tan[k.idx], d = wrapAngle(Math.atan2(t.z, t.x) - k.h); if (Math.abs(d) < 2.2) { k.w += clamp(d * 3, -2.4, 2.4); k.vx += t.x * 0.3; k.vz += t.z * 0.3; } else { k.vx -= t.x * 0.2; k.vz -= t.z * 0.2; } }
+      // frontal vor einem festen Hindernis: seitlich daran vorbeischieben
+      if (k.gas > 0 && Math.abs(k.speed) < 5 && !k.air) for (const o of T.obs) { if (o.m < 9) continue; const ox = o.x - k.x, oz = o.z - k.z, d = Math.hypot(ox, oz); if (d > o.r + 2.6) continue; const f = Math.cos(k.h) * ox + Math.sin(k.h) * oz; if (f < 0) continue; const l = -Math.sin(k.h) * ox + Math.cos(k.h) * oz, s = l > 0 ? -1 : 1; k.w = s * 1.8; k.vx += -Math.sin(k.h) * s * 2.2; k.vz += Math.cos(k.h) * s * 2.2; if (!k.isPlayer && Math.abs(k.speed) < 1.5 && !(k.bot.rev > 0) && (k.pin = (k.pin || 0) + dt) > 0.3) { k.pin = 0; k.bot.rev = 0.7; } }
+      // Notfälle: hinter der Bande, unter der Strecke oder auf der Seite
+      const bad = (!T.haz[k.idx] && Math.abs(k.lat) > limAt(k.idx, k.lat) + 1.6) || (!T.gap[k.idx] && k.y < T.H[k.idx] - 2.5) || c.uy < 0.5; k.oob = bad ? k.oob + dt : 0; if (k.oob > (c.uy < 0.5 ? 1.4 : 0.35)) { k.oob = 0; startRespawn(k); }
+      k.pvx = k.vx; k.pvz = k.vz;
+    }
+    // lose Teile
+    for (const q of this.props) {
+      if (q.gone || !q.b.IsActive()) continue; const v = q.b.GetLinearVelocity(), s = Math.hypot(v.GetX(), v.GetY(), v.GetZ()); if (s - q.s > 5 && q.g.t >= 0) this.knock(q, s); q.s = s; this.show(q); if (!q.g.t && Math.hypot(q.px - q.x, q.py - q.y, q.pz - q.z) > 0.3) q.g.t = 0.01; if (q.obs && !q.obs.free && q.g.t) q.obs.free = { t: 0 };
+      if (q.py < T.H[nearestSample(q.px, q.pz, q.g.idx).idx] - 30) { q.gone = true; this.bi.DeactivateBody(q.id); }
+    }
+    for (const g of this.groups) if (g.t > 0 && (g.t += dt) > 9 && !karts.some(k => Math.abs(idxDiff(g.idx, k.idx, T.N)) < 55 && (k.isPlayer || Math.abs(idxDiff(g.idx, k.idx, T.N)) < 16))) this.home(g); // wieder aufstellen, wenn niemand hinsieht
+    this.flush();
+  },
+  knock(q, s) { if (camDist(q.px, q.pz) > 90) return; const near = player && state !== 'menu' && Math.hypot(player.x - q.px, player.z - q.pz) < 26; if (near && this.time - this.hop > 0.06) { this.hop = this.time; Sound.bump(clamp(s / 40, 0.15, 0.7)); } const wood = q.kind === 'kiste' || q.kind === 'crate'; if (wood || q.kind === 'bale') for (let i = 0; i < (q.obs ? 9 : 3); i++) Debris.spawn(q.px + rr(0.5), q.py + 0.6, q.pz + rr(0.5), rr(6), 2 + Math.random() * 5, rr(6), wood ? 0x9c7848 : 0xc2a058, wood ? [0.12, 0.04, 0.6] : [0.05, 0.03, 0.5], 1.6 + Math.random(), { floor: T_floor(q) }); }
+};
+const T_floor = q => Track.H[nearestSample(q.px, q.pz, q.g.idx).idx];
 
 /* ===== FAHRPHYSIK =====
    Einspurmodell mit Reifenkennlinie: Schräglauf erzeugt Seitenkraft, Gas und Bremse nehmen Seitenhalt weg,
@@ -1503,9 +1662,26 @@ function startRespawn(k) {
 function launchKart(k, spd) { const J = CONFIG.jump, r = Track.ramps.find(r => { const d = idxDiff(k.idx, r.a, Track.N); return d >= 0 && d <= r.len + 1; }), v = Math.hypot(k.vx, k.vz) || 1; let s = spd; if (r && r.jump) { s = clamp(spd, J.minSpeed, J.maxSpeed); k.vx *= s / v; k.vz *= s / v; } k.air = true; k.vy = s * (r ? r.h / (r.len * Track.step) : 0.15) + (r && r.jump ? 0.6 : 0); k.trick = false; cancelDrift(k); }
 const tyre = (a, B, C1) => Math.sin(C1 * Math.atan(B * a));
 
+// Bodenkontakt, Absprung und Landung, wenn Jolt die Höhe bestimmt
+function joltVertical(k, dt, road, w, u, inGap) {
+  const T = Track;
+  if (!k.air) {
+    k.fallV = 0; const rh = inGap ? 0 : rampHeight(k), leave = () => { k.air = true; k.airT = 0; k.trick = false; cancelDrift(k); };
+    if (rh > 0) { k.onRamp = true; k.airT = 0; }
+    else if (k.onRamp || inGap) { const jump = k.onRamp && k.y - road > 0.7 && u > 8; k.onRamp = false; if (jump) { launchKart(k, u); k.jump = k.vy; k.airT = 0; } else if (inGap) leave(); }
+    else if (k.wc === 0 && k.y - road > 0.3) { if ((k.airT += dt) > 0.09) leave(); } else k.airT = 0;
+  } else {
+    k.airT += dt; k.fallV = Math.min(k.fallV, k.vy);
+    if (!inGap && k.wc >= 2 && k.airT > 0.12) {
+      const imp = -k.fallV; k.air = false; k.airT = 0; k.fallV = 0; if (T.haz[k.idx] && Math.abs(k.lat) > w + 1.4) { startFall(k); return false; }
+      if (k.trick) { k.boost = Math.max(k.boost, CONFIG.trickBoost); backfire(k); if (k.isPlayer) { Sound.boost(); showMsg('Sauber gelandet', 0.8, true); } } k.trick = false; if (imp > 2.5) { if (k.isPlayer) { Sound.land(); camShake = Math.max(camShake, Math.min(0.5, imp * 0.035)); vibrate(20); } landFx(k, imp); }
+    } else if (k.y < road - (inGap ? CONFIG.jump.fallDepth : 1.5)) { startFall(k); return false; }
+  }
+  return true;
+}
 function stepKart(k, inp, dt) {
-  const c = CONFIG.car, D = CONFIG.drift, st = k.stats, T = Track, N = T.N, g = CONFIG.gravity;
-  if (k.falling > 0) { k.falling -= dt; k.vy -= g * dt; k.y += k.vy * dt; k.x += k.vx * dt * 0.7; k.z += k.vz * dt * 0.7; k.gas = 0; if (k.falling <= 0) startRespawn(k); return; }
+  const c = CONFIG.car, D = CONFIG.drift, st = k.stats, T = Track, N = T.N, g = CONFIG.gravity, gs = PHY.on ? 0 : g; // Hangabtrieb rechnet Jolt selbst
+  if (k.falling > 0) { k.falling -= dt; if (!PHY.on) { k.vy -= g * dt; k.y += k.vy * dt; k.x += k.vx * dt * 0.7; k.z += k.vz * dt * 0.7; } k.gas = 0; if (k.falling <= 0) startRespawn(k); return; }
   if (k.respawn > 0) { k.respawn -= dt; k.y = roadH(k.idx, k.x, k.z); k.gas = 0; k.rpm += (0.12 - k.rpm) * 0.1; return; }
   for (const q of ['inv', 'star', 'shrink', 'inked', 'padCool', 'wallHit', 'trickT', 'wheelspin']) if (k[q] > 0) k[q] -= dt;
   if (k.rocket > 0) { k.rocket -= dt; inp = rocketInput(k); if (k.rocket <= 0) k.boost = Math.max(k.boost, 0.7); }
@@ -1530,17 +1706,17 @@ function stepKart(k, inp, dt) {
     if (!k.offroad) k.driftTime += dt * D.passiveCharge * k.driftMul; const lv = D.levels.filter(t => k.driftTime >= t).length; if (lv > k.driftLevel) { k.driftLevel = lv; if (k.isPlayer) { Sound.charge(lv); vibrate(12); } } k.st.drift += dt;
   }
   for (let s = 0; s < n; s++) {
-    fx = Math.cos(k.h); fz = Math.sin(k.h); u = k.vx * fx + k.vz * fz; v = -k.vx * fz + k.vz * fx; const au = Math.abs(u), G = k.air ? 0 : st.mu * g * surf.mu * k.load * (special ? 1.12 : 1); let F = 0;
+    fx = Math.cos(k.h); fz = Math.sin(k.h); u = k.vx * fx + k.vz * fz; v = -k.vx * fz + k.vz * fx; const au = Math.abs(u), G = k.air ? 0 : st.mu * g * surf.mu * k.load * (PHY.on ? [0.25, 0.7, 0.95, 1, 1][k.wc] : 1) * (special ? 1.12 : 1); let F = 0;
     if (!k.air) {
       if (gas > 0) { const lim = G * 0.62, pw = st.accel * mul * Math.min(1, c.powerPoint * vmax / Math.max(1, u)); F += Math.min(lim, pw * (surf.loose && !special ? 0.85 : 1)) * gas; if (boosting && u < vtop) F += CONFIG.boost.accel * Math.min(1, (vtop - u) / 6); }
       else if (boosting && u < vtop) F += CONFIG.boost.accel * Math.min(1, (vtop - u) / 6);
       if (inp.brake) { if (u > 0.5) F -= Math.min(c.brake, G * 0.85); else if (u > -c.reverse) F -= st.accel * 0.55; }
       const rr = c.roll * (special ? 1 : surf.roll) + (gas || inp.brake ? 0 : 2.2); F -= Math.sign(u) * Math.min(rr, au / h) + drag * u * au; if (surf.loose && !special && u > vmax * surf.maxF) F -= (u - vmax * surf.maxF) * 1.6; if (u > vtop && !k.air) F -= (u - vtop) * 1.2;
-      F -= g * k.slopeH;
+      F -= gs * k.slopeH;
     } else F -= drag * 0.4 * u * au;
     let ax = F, ay = 0, wd = 0;
     if (k.air) { wd = -k.w * 1.5 + steerIn * 1.6; }
-    else if (spinning) { const sp = Math.hypot(u, v) || 1, f = Math.min(G * 0.36, sp / h); ax = -u / sp * f - g * k.slopeH; ay = -v / sp * f; k.w *= Math.exp(-6 * h); }
+    else if (spinning) { const sp = Math.hypot(u, v) || 1, f = Math.min(G * 0.36, sp / h); ax = -u / sp * f - gs * k.slopeH; ay = -v / sp * f; k.w *= Math.exp(-6 * h); }
     else if (k.drifting) {
       // geführter Drift: Seitenkraft lenkt die Fahrtrichtung, die Nase steht im Winkel dazu; Einlenken macht enger
       const a = clamp(k.steerS * k.driftDir, -1, 1), sp = Math.max(6, Math.hypot(u, v)), vd = Math.atan2(k.vz, k.vx), tight = 0.3 + 0.62 * (a + 1) / 2, L = Math.min(G * tight, sp * 2.5), beta = lerp(0.24, 0.62, (a + 1) / 2) * k.driftDir, err = wrapAngle(vd + beta - k.h), om = k.driftDir * L / sp, sa = Math.sin(vd - k.h), ca = Math.cos(vd - k.h), scrub = G * 0.1 * Math.abs(sa);
@@ -1560,7 +1736,8 @@ function stepKart(k, inp, dt) {
   const rp = clamp(0.16 + 0.84 * Math.max(Math.abs(u) / (vmax * 1.02), gas * 0.34 * (1 - Math.min(1, Math.abs(u) / 14))), 0, 1.12); k.rpm += (rp + (slide > 0.6 && gas ? 0.05 : 0) - k.rpm) * Math.min(1, dt * 14);
 
   const ns = nearestSample(k.x, k.z, k.idx); k.idx = ns.idx; k.lat = ns.lat; const w = T.w[k.idx], road = roadH(k.idx, k.x, k.z), flying = k.rocket > 0, inGap = T.gap[k.idx] && !flying;
-  if (!k.air) {
+  if (PHY.on) { if (!joltVertical(k, dt, road, w, u, inGap)) return; }
+  else if (!k.air) {
     const rh = inGap ? 0 : rampHeight(k);
     if (rh > 0) { k.y = road + rh; k.onRamp = true; }
     else if (k.onRamp || inGap) { const jump = k.onRamp && k.y - road > 0.8 && u > 8; k.onRamp = false; if (jump) launchKart(k, u); else if (inGap) { k.air = true; k.vy = Math.min(k.vy, 0); k.trick = false; cancelDrift(k); } else k.y = road; }
@@ -1574,7 +1751,7 @@ function stepKart(k, inp, dt) {
     else if (k.y < road - CONFIG.jump.fallDepth) { startFall(k); return; }
   }
   if (!k.air && k.rocket <= 0 && T.haz[k.idx] && Math.abs(k.lat) > w + 1.4) { startFall(k); return; }
-  if (!T.haz[k.idx]) wallContact(k); if (!k.air || k.y - road < 2) obstacleContact(k, dt);
+  if (!PHY.on) { if (!T.haz[k.idx]) wallContact(k); if (!k.air || k.y - road < 2) obstacleContact(k, dt); }
   if (!k.air) for (const pi of T.pads) if (Math.abs(idxDiff(k.idx, pi, N)) <= 2 && Math.abs(k.lat) < 2.9) { if (k.padCool <= 0) { if (k.isPlayer) Sound.boost(); backfire(k); } k.boost = Math.max(k.boost, CONFIG.boostPadTime); k.padCool = 0.5; }
   // Runden zählen über Abschnitte, damit niemand abkürzen kann
   const S = CONFIG.sectors, sec = Math.floor(k.idx / N * S);
@@ -1604,8 +1781,9 @@ const special = k => k.star > 0 || k.rocket > 0;
 function stepObstacles(dt) { for (const o of Track.obs) { const f = o.free; if (!f) continue; f.t += dt; const m = o.mesh; if (f.t < 5) { f.vy -= CONFIG.gravity * dt; m.position.x += f.vx * dt; m.position.z += f.vz * dt; m.position.y += f.vy * dt; m.rotation.x += f.wx * dt; m.rotation.y += f.wy * dt; const gy = Track.H[nearestSample(m.position.x, m.position.z, o.idx).idx]; if (m.position.y < gy) { m.position.y = gy; f.vy = Math.abs(f.vy) > 2 ? -f.vy * 0.35 : 0; f.vx *= 0.72; f.vz *= 0.72; f.wx *= 0.6; f.wy *= 0.7; if (!f.vy) { const q = Math.round(m.rotation.x / (Math.PI / 2)) * Math.PI / 2; m.rotation.x += (q - m.rotation.x) * 0.3; } } } else if (Math.abs(idxDiff(o.idx, player.idx, Track.N)) > 60 && f.t > 8) { o.free = null; m.position.set(o.x, o.y, o.z); m.rotation.set(0, o.rot0, 0); } } }
 function collideKarts() {
   for (let i = 0; i < karts.length; i++) for (let j = i + 1; j < karts.length; j++) {
-    const a = karts[i], b = karts[j]; if (a.respawn > 0 || b.respawn > 0 || a.falling > 0 || b.falling > 0 || Math.abs(a.y - b.y) > 1.5 || (a.puppet && b.puppet)) continue; if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 16) continue; let best = null; const R = 2.05;
+    const a = karts[i], b = karts[j]; if (PHY.on && special(a) === special(b)) continue; if (a.respawn > 0 || b.respawn > 0 || a.falling > 0 || b.falling > 0 || Math.abs(a.y - b.y) > 1.5 || (a.puppet && b.puppet)) continue; if ((a.x - b.x) ** 2 + (a.z - b.z) ** 2 > 16) continue; let best = null; const R = PHY.on ? 2.5 : 2.05;
     for (const p of [0.82, -0.82]) for (const q of [0.82, -0.82]) { const ax = Math.cos(a.h) * p, az = Math.sin(a.h) * p, bx = Math.cos(b.h) * q, bz = Math.sin(b.h) * q, dx = b.x + bx - a.x - ax, dz = b.z + bz - a.z - az, d = Math.hypot(dx, dz); if (d < R && d > 0.001 && (!best || d < best.d)) best = { d, ax, az, bx, bz, nx: dx / d, nz: dz / d }; } if (!best) continue;
+    if (PHY.on) { const s1 = special(a), hit = s1 ? b : a, s = s1 ? 1 : -1; if (hitKart(hit, 'ram', s1 ? a : b) && !hit.puppet) { hit.vx += best.nx * s * 9; hit.vz += best.nz * s * 9; hit.jump = 5; hit.air = true; hit.airT = 0; hit.fallV = 0; } continue; }
     const { d, ax, az, bx, bz, nx, nz } = best, wa = a.weight * (a.star > 0 ? 3 : 1), wb = b.weight * (b.star > 0 ? 3 : 1); let fa = wb / (wa + wb), fb = 1 - fa; if (a.puppet) { fa = 0; fb = 1; } else if (b.puppet) { fa = 1; fb = 0; }
     const push = R - d; a.x -= nx * push * fa; a.z -= nz * push * fa; b.x += nx * push * fb; b.z += nz * push * fb; const avx = a.vx, avz = a.vz, sa = a.puppet ? 0 : b.puppet ? 1 : fa, sb = b.puppet ? 0 : a.puppet ? 1 : fb; let vn = 0;
     if (sa) vn = Math.max(vn, impulse(a, ax + nx, az + nz, -nx, -nz, 0.25, 0.12, sa, b.vx, b.vz)); if (sb) vn = Math.max(vn, impulse(b, bx - nx, bz - nz, nx, nz, 0.25, 0.12, sb, avx, avz));
@@ -1627,7 +1805,7 @@ function botInput(k, dt) {
   const p = T.pts[ti], r = T.right[ti], tx = p.x + r.x * lane - k.x, tz = p.z + r.z * lane - k.z, L = Math.hypot(tx, tz), vd = sp > 8 ? k.h + wrapAngle(Math.atan2(k.vz, k.vx) - k.h) * 0.4 : k.h, df = wrapAngle(Math.atan2(tz, tx) - vd), kap = 2 * Math.sin(clamp(df, -1.4, 1.4)) / Math.max(4, L), G = k.stats.mu * CONFIG.gravity * (k.surf ? k.surf.mu : 1), kmax = Math.min(1 / CONFIG.car.minRadius, G / (sp * sp)); let steer = clamp(kap / kmax * 1.15, -1, 1);
   if (b.slipUp > 0) { b.slipUp -= dt; } else if (!safe && Math.random() < 0.0016 * D.noise) b.slipUp = 0.5; // verbremst sich gelegentlich
   const near = Math.min(T.vref[mod(k.idx + 1)], T.vref[mod(k.idx + 3)]), target = Math.min(k.stats.maxSpeed * 1.5, near * Math.sqrt(k.stats.mu / CONFIG.car.mu) * b.pace * k.speedMul * (safe ? 0.94 : 1) + (b.slipUp > 0 ? 5 : 0)); let throttle = k.speed < target ? 1 : 0, brake = k.speed > target + 1.5 ? 1 : 0; const eg = safe && Math.abs(k.lat) > T.w[k.idx] - 1.6; if (eg && k.speed > 24) { throttle = 0; brake = 1; steer = clamp(steer - Math.sign(k.lat) * 0.6, -1, 1); }
-  if (Math.abs(df) > 1.3 && k.speed < 8) { b.rev = 0.8; } if (b.rev > 0) { b.rev -= dt; return { steer: -Math.sign(df), throttle: 0, brake: 1, drift: false, item: false }; }
+  if (Math.abs(df) > 1.3 && k.speed < 8 && !(PHY.on && k.speed < -6)) { b.rev = 0.8; } if (b.rev > 0) { b.rev -= dt; return { steer: -Math.sign(df), throttle: 0, brake: 1, drift: false, item: false }; }
   // gute Fahrer nutzen enge Kurven zum Driften und nehmen den Schub mit
   const c = T.lk[mod(k.idx + 8)]; let drift = false; if (!safe && D.skill > 0.75 && Math.abs(c) > 1 / 34 && k.speed > 19 && k.speed < 36 && !k.offroad) { if (b.dz !== Math.sign(c)) { b.dz = Math.sign(c); b.dr = Math.random() < (D.skill - 0.68) * 2.2; } drift = !!b.dr && Math.sign(k.steerS || c) === Math.sign(c); if (drift) steer = clamp(steer * 1.1, -1, 1); } else b.dz = 0;
   if (k.air) drift = k.vy < 2 && !k.trick && Math.random() < D.skill * 0.05; const it = botItemInput(k, dt); return { steer, throttle, brake, drift, item: !!it.item, aim: b.aim || it.aim || 0 };
@@ -1978,7 +2156,7 @@ function hitKart(k, kind, src) {
   cancelDrift(k); k.boost = 0; dropShields(k); hitFx(k, k.x, k.z, 9, kind !== 'banana');
   const keep = kind === 'banana' ? 0.85 : kind === 'ram' ? 0.7 : 0.55;
   k.vx *= keep; k.vz *= keep;
-  if (kind === 'explosion') { k.air = true; k.onRamp = false; k.vy = 9.5; k.y += 0.3; k.trick = false; }
+  if (kind === 'explosion') { k.air = true; k.onRamp = false; k.vy = 9.5; k.y += 0.3; k.trick = false; k.jump = 9.5; k.airT = 0; k.fallV = 0; }
   if (k.isPlayer) {
     if (kind === 'banana') Sound.noise(0.9, 1050, 'bandpass', 0.3, 700, 0, null, 7); else Sound.hit(); vibrate(90); camShake = Math.max(camShake, 0.5);
     showMsg({ banana: 'Dreher auf der Ölspur', explosion: 'Erwischt', ram: 'Weggerempelt' }[kind] || 'Getroffen', 0.9, true, 'yellow');
@@ -2128,14 +2306,14 @@ function fixedUpdate(dt) {
   }
   raceTime += dt;
   if (!reactDone && raceTime < 1.3 && state === 'racing') { const S = CONFIG.start; if (Input.read(true).throttle || Input.tap) { reactDone = true; const t = raceTime, b = t <= S.perfect ? 1.3 : t <= S.good ? 0.9 : t <= S.early ? 0.4 : 0; player.boost = Math.max(player.boost, b); if (b) { Sound.boost(); backfire(player); } showMsg('Reaktion ' + t.toFixed(2).replace('.', ',') + ' s', 1.2, true, b >= 0.9 ? 'green' : null); } }
-  applyRubberBand(); updateDraft(dt); standings().forEach((k, i) => { if (state === 'racing' && k.isPlayer && i + 1 < k.place) k.st.over += k.place - i - 1; k.place = i + 1; });
+  if (PHY.on) PHY.sync(); applyRubberBand(); updateDraft(dt); standings().forEach((k, i) => { if (state === 'racing' && k.isPlayer && i + 1 < k.place) k.st.over += k.place - i - 1; k.place = i + 1; });
   for (const k of karts) {
     if (k.puppet) { puppetStep(k, dt); continue; }
     let inp = k.isPlayer && !k.finished && state !== 'menu' ? Input.read(false) : botInput(k, dt); if (k.isPlayer && !k.finished && state !== 'menu') steerAssist(k, inp); if (k.startT > 0) { k.startT -= dt; inp = { steer: 0, throttle: 0, brake: 0, drift: false }; }
     if (k.finished) { inp.throttle = k.speed < 26 ? inp.throttle : 0; inp.item = false; inp.drift = false; } Items.logic(k, inp, dt); stepKart(k, inp, dt);
     if (!k.isPlayer || k.finished || state === 'menu') { if (k.progress > k.lastProg + 3) { k.lastProg = k.progress; k.stuckT = 0; } else if (k.respawn <= 0 && k.falling <= 0 && (k.stuckT += dt) > 4) startRespawn(k); }
   }
-  collideKarts(); stepObstacles(dt); Items.update(dt);
+  if (PHY.on) PHY.step(dt); collideKarts(); if (!PHY.on) stepObstacles(dt); Items.update(dt);
   const ld = Math.max(...karts.map(k => k.progress)) >> 2; while (trace.length <= ld) trace.push(raceTime); if (state === 'menu') return;
   if (mode === 'tt' && !player.finished) recordGhost(dt); if (Net.active && Net.inRace) Net.tick(dt);
   const t = Track.tan[player.idx]; if (!player.finished && player.speed > 5 && Math.cos(player.h) * t.x + Math.sin(player.h) * t.z < -0.3) wrongWay += dt; else wrongWay = 0; if (wrongWay > 1.4) { showMsg('Falsche Richtung', 0.8, true, 'red'); wrongWay = 0.6; }
@@ -2236,11 +2414,11 @@ const dustCol = s => s._c || (s._c = C(s.dust).multiplyScalar(0.42).toArray());
 function drawKart(k, dt, snap) {
   const m = k.mesh, v = k.vis, vl = Math.hypot(k.vx, k.vz), gy = roadH(k.idx, k.x, k.z); k.gy = gy + (k.onRamp ? k.y - gy : 0); const near = camDist(k.x, k.z);
   // Aufbau reagiert wie auf Federn: Kippen, Nicken, Einfedern
-  if (dt > 0) { const h = Math.min(dt, 0.033), ay = k.puppet ? wrapAngle(k.h - (v.lh || k.h)) / h * vl * 0.9 : k.ay; v.lh = k.h; const rt = clamp(-ay / 46 * 0.085, -0.12, 0.12) + (k.air ? 0 : (k.surf.rumble || 0) * Math.min(1, vl / 25) * rr(0.03)), pt = clamp(-k.ax / 40 * 0.05, -0.06, 0.07); v.vr += ((rt - v.roll) * 210 - v.vr * 17) * h; v.roll += v.vr * h; v.vp += ((pt - v.pitch) * 230 - v.vp * 18) * h; v.pitch += v.vp * h; const ht = k.air ? 0 : (k.surf.rumble || 0) * Math.min(1, vl / 25) * Math.random() * 0.07; v.vh += ((ht - v.heave) * 420 - v.vh * 24) * h; v.heave = clamp(v.heave + v.vh * h, -0.14, 0.25); }
+  if (dt > 0 && !k.car) { const h = Math.min(dt, 0.033), ay = k.puppet ? wrapAngle(k.h - (v.lh || k.h)) / h * vl * 0.9 : k.ay; v.lh = k.h; const rt = clamp(-ay / 46 * 0.085, -0.12, 0.12) + (k.air ? 0 : (k.surf.rumble || 0) * Math.min(1, vl / 25) * rr(0.03)), pt = clamp(-k.ax / 40 * 0.05, -0.06, 0.07); v.vr += ((rt - v.roll) * 210 - v.vr * 17) * h; v.roll += v.vr * h; v.vp += ((pt - v.pitch) * 230 - v.vp * 18) * h; v.pitch += v.vp * h; const ht = k.air ? 0 : (k.surf.rumble || 0) * Math.min(1, vl / 25) * Math.random() * 0.07; v.vh += ((ht - v.heave) * 420 - v.vh * 24) * h; v.heave = clamp(v.heave + v.vh * h, -0.14, 0.25); }
   const sl = k.air ? -Math.atan2(k.vy, Math.max(12, vl)) * 0.55 : -Math.atan((k.slopeH || (k.puppet ? Track.slope[k.idx] : 0)) + (k.onRamp ? 0.16 : 0)); v.sp = snap ? sl : (v.sp || 0) + (sl - (v.sp || 0)) * Math.min(1, dt * 13);
-  m.group.position.set(k.x, k.y + Math.max(0, v.heave) + 0.02, k.z); m.group.rotation.y = Math.PI / 2 - k.h; m.tilt.rotation.set(v.sp + v.pitch, 0, v.roll); let yaw = 0, wr = 0; if (k.spin > 0) { const t = 1 - k.spin / k.spinTotal; yaw = k.spinDir * (1 - Math.pow(1 - t, 2.2)) * Math.PI * 2 * (k.spinTotal > 1.05 ? 2 : 1); } if (k.trickT > 0) { const t = Math.sin((1 - k.trickT / 0.5) * Math.PI); yaw += t * 0.7 * (k.steerS >= 0 ? -1 : 1); wr = t * 0.5 * (k.steerS >= 0 ? 1 : -1); } m.body.rotation.y = yaw; m.body.rotation.z = wr; m.body.position.y = Math.min(0, v.heave) * 0.6;
+  m.group.position.set(k.x, k.y + Math.max(0, v.heave) + 0.02, k.z); m.group.rotation.set(0, Math.PI / 2 - k.h, 0); m.tilt.rotation.set(v.sp + v.pitch, 0, v.roll); if (k.car) { const e = PHY._e || (PHY._e = new THREE.Euler()); m.group.position.y = k.y + PHY.off; m.group.quaternion.copy(k.car.q); m.tilt.rotation.set(0, 0, 0); e.setFromQuaternion(k.car.q, 'YXZ'); v.pitch = e.x + Math.atan(k.slopeH || 0); v.roll = e.z; v.heave = 0; } let yaw = 0, wr = 0; if (k.spin > 0) { const t = 1 - k.spin / k.spinTotal; yaw = k.spinDir * (1 - Math.pow(1 - t, 2.2)) * Math.PI * 2 * (k.spinTotal > 1.05 ? 2 : 1); } if (k.trickT > 0) { const t = Math.sin((1 - k.trickT / 0.5) * Math.PI); yaw += t * 0.7 * (k.steerS >= 0 ? -1 : 1); wr = t * 0.5 * (k.steerS >= 0 ? 1 : -1); } m.body.rotation.y = yaw; m.body.rotation.z = wr; m.body.position.y = Math.min(0, v.heave) * 0.6;
   // Räder, Lenkrad, Fahrer
-  const vd = vl > 4 ? wrapAngle(Math.atan2(k.vz, k.vx) - k.h) : 0, sa = clamp((k.drifting ? vd * 0.8 : 0) + k.steerS * (k.drifting ? 0.1 : 0.34 / (1 + vl * 0.02)), -0.55, 0.55); for (const w of m.wheels) { const u = w.userData; u.m.rotation.x += k.speed / u.r * dt * (k.brk && !u.f && !k.drifting ? 0.8 : 1); if (u.f) w.rotation.y = -sa; if (yaw || wr) { const c = Math.cos(yaw), s = Math.sin(yaw); w.position.set(u.x * c + u.z * s, u.r - wr * u.x * -1, u.z * c - u.x * s); w.rotation.y = yaw - (u.f ? sa : 0); w.userData.t = 1; } else if (u.t) { w.position.set(u.x, u.r, u.z); w.rotation.y = 0; u.t = 0; } if (!k.air && Math.abs(v.roll) > 0.03 && !u.f && !yaw) w.position.y = u.r + Math.max(0, u.x * v.roll) * 0.5; }
+  const vd = vl > 4 ? wrapAngle(Math.atan2(k.vz, k.vx) - k.h) : 0, sa = clamp((k.drifting ? vd * 0.8 : 0) + k.steerS * (k.drifting ? 0.1 : 0.34 / (1 + vl * 0.02)), -0.55, 0.55); for (const w of m.wheels) { const u = w.userData; u.m.rotation.x += k.speed / u.r * dt * (k.brk && !u.f && !k.drifting ? 0.8 : 1); if (u.f) w.rotation.y = -sa; if (yaw || wr) { const c = Math.cos(yaw), s = Math.sin(yaw); w.position.set(u.x * c + u.z * s, u.r - wr * u.x * -1, u.z * c - u.x * s); w.rotation.y = yaw - (u.f ? sa : 0); w.userData.t = 1; } else if (u.t) { w.position.set(u.x, u.r, u.z); w.rotation.y = 0; u.t = 0; } if (!k.air && Math.abs(v.roll) > 0.03 && !u.f && !yaw && !k.car) w.position.y = u.r + Math.max(0, u.x * v.roll) * 0.5; } if (k.car && !yaw && !wr) m.wheels.forEach((w, i) => { const c = k.car, y = c.base[i] - c.len[i]; w.position.y += (y - w.position.y) * clamp(dt * 40 + (snap ? 1 : 0), 0, 1); });
   m.steer.rotation.z = sa * 2.2; v.head += (clamp(-(k.steerS * 0.35 + (k.w || 0) * 0.1), -0.55, 0.55) - v.head) * Math.min(1, dt * 7); m.head.rotation.set(-v.pitch * 1.6 + 0.04, v.head, -v.head * 0.35 - v.roll * 0.8); m.driver.rotation.z = -v.head * 0.09;
   m.flame.visible = k.boost > 0 && near < 160; if (m.flame.visible) m.flame.scale.set(1, 1, 0.75 + Math.random() * 0.55); m.jet.visible = k.rocket > 0; if (m.jet.visible) m.jet.userData.fl.scale.z = 1.6 + Math.random() * 0.7; m.bar.visible = k.star > 0;
   m.group.visible = (k.falling <= 0 || k.y > gy - 14) && !(k !== player && near < (camMode() === 2 ? 1.2 : 4.4) && state !== 'menu' && state !== 'finished' && state !== 'results'); m.shadow.position.set(k.x, gy + (k.onRamp ? rampHeight(k) : 0) + 0.07, k.z); m.shadow.rotation.set(-Math.atan(k.slopeH || 0) - (k.onRamp ? 0.16 : 0), Math.PI / 2 - k.h, 0, 'YXZ'); const lift = Math.max(0, k.y - gy - (k.onRamp ? 99 : 0)); m.shadow.visible = k.falling <= 0 && !Track.gap[k.idx] && lift < 5; m.shadow.scale.setScalar(1 + lift * 0.12);
@@ -2812,7 +2990,8 @@ function boot() {
   Debris.init(); Skids.init(); Items.init(); resize(); mode = 'single'; loadTrack(TRACKS.find(t => t.id === Settings.track) || TRACKS[0]); Icons.build(); buildMenu(); buildLobbyUi(); setupRace(true); warmDemo(); selectedCup = currentTrack.cup; renderTrophyLine(); showScreen('mainMenu'); if (urlParams.get('code')) openJoinFromLink(); document.body.classList.add('ready'); last = performance.now(); requestAnimationFrame(frame);
 }
 // erst wenn die Schriften da sind, damit Banden und Startnummern richtig beschriftet werden
-Promise.race([document.fonts && document.fonts.load ? Promise.all(['800 40px "Saira Condensed"', '600 20px "Saira Condensed"', '600 20px "Barlow"'].map(f => document.fonts.load(f))) : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]).catch(() => {}).then(() => setTimeout(boot, 30));
+Promise.race([document.fonts && document.fonts.load ? Promise.all(['800 40px "Saira Condensed"', '600 20px "Saira Condensed"', '600 20px "Barlow"'].map(f => document.fonts.load(f))) : Promise.resolve(), new Promise(r => setTimeout(r, 2500))]).catch(() => {})
+  .then(() => Promise.race([PHY.load(), new Promise((_, no) => setTimeout(() => no(new Error('Zeit abgelaufen')), 12000))])).catch(e => { console.warn('Jolt nicht verfügbar:', e); }).then(() => setTimeout(boot, 30));
 </script>
 <script defer data-category="freizeit" src="protect.js"></script>
 </body>

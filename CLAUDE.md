@@ -133,9 +133,9 @@ Bausteinabenteuer und Grundlage für weitere Ausbaustufen (Marcs Wunsch). Eigene
 - **Neue Inhalte**: Zerlegbares in `FORM` + `Dinge.neu`, Bauhaufen mit `new Bau({ id, l, haufen, box })`, Figuren in `HELDEN`/`LEUTE`/`KOPF`. Reihenfolge von `Dinge` nicht ändern, nur anhängen (Speicherstände).
 - **Bild**: eigene Nachbearbeitung und eigene Grafikstufen (`STUFEN`), deshalb ohne `flott.js`/`szene.js`. Prüfen über `window.NOPPEN`.
 
-### Kart Krawall mit Jolt Physics (`kart-krawall-jolt.html`, Testfassung)
+### Kart Krawall (`kart-krawall.html`)
 
-Kopie von `kart-krawall.html` zum Vergleichen, bewusst **ohne** Eintrag in `posts-data.js` und ohne Mehrspieler; das Original bleibt unverändert. Umschalter „Fahrphysik“ im Hauptmenü und in der Pause (`Settings.jolt`), eigener Speicher `kk-jolt`. Objekt `PHY`: Reifenmodell (`stepKart`) rechnet Gas, Bremse, Seitenhalt und Drift, Jolt (`assets/jolt/`, 1.1.2, MIT) Federung, Kippen, Sprünge, Stöße und lose Teile. Lädt Jolt nicht, fährt die bisherige Physik.
+Objekt `PHY`: Das Reifenmodell (`stepKart`) rechnet Gas, Bremse, Seitenhalt und Drift, Jolt (`assets/jolt/`, 1.1.2, MIT) Federung, Kippen, Sprünge, Stöße und lose Teile. Im Mehrspieler fährt jedes Gerät seine eigenen Karts als Jolt-Fahrzeug, die Karts der anderen sind geführte Körper (`k.pup`). Lädt Jolt nicht, fährt die einfache Physik weiter (`PHY.on` ist dann `false`), beide Wege beim Ändern mitpflegen. Mehrspieler lokal testen: `?net=local` in mehreren Fenstern. `kart-krawall-jolt.html` leitet nur noch weiter.
 
 ## Tempo (`flott.js`, `sw.js`)
 
