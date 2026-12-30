@@ -40,8 +40,9 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 
 ## Inhalte ergänzen (Marc zugesagt am 29.12.2026)
 - [x] Kurz-Check mit 4 Smileys: bruch, prozent, dezimal, stellenwert, zahlenstrahl
-- [ ] Kurz-Check: flaechenwerkstatt
-- [ ] Typische Fehler: flaechenwerkstatt
+- [x] Kurz-Check: flaechenwerkstatt
+- [x] Typische Fehler: flaechenwerkstatt
 - [x] Typische Fehler (falsch gedacht / so stimmt es) wie in der Zahlenstrahl-Werkstatt: bruch, prozent, dezimal, stellenwert
+- [x] Flächen und Körper: Oberfläche beim Üben, im Quiz und auf dem Arbeitsblatt
 - [x] Bruch: das Ganze bestimmen, Brüche in Termen (A/B)
 - [x] Prozent: Sachaufgaben, Jahreszinsen (A/B), Monats- und Tageszinsen (A)
