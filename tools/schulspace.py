@@ -9,7 +9,7 @@ Deshalb: lokale Schriften und tour.js/cursor.js/knopf.js/flott.js/szene.js/stil.
 Icon-Links entfernen, relative Links absolut machen, PeerJS entfernen und
 Online-Modi ausblenden (je Datei unten in PATCHES).
 """
-import base64, re, sys, os
+import base64, gzip, re, sys, os
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.environ.get('OUT', os.path.join(REPO, '..', 'schulspace'))
@@ -53,9 +53,19 @@ def convert(name, patch):
     # 4) protect.js (Login/Freigabe von buildspace) entfällt
     s = re.sub(r'[ \t]*<script[^>]*src="protect\.js"[^>]*>\s*</script>[ \t]*\n?', '', s)
     # 5) tour.js / cursor.js / knopf.js einbetten
-    for js in ('tour.js', 'cursor.js', 'knopf.js', 'flott.js', 'szene.js', 'stil.js', 'koerper.js', 'qrcode-generator.js'):
+    for js in ('tour.js', 'cursor.js', 'knopf.js', 'flott.js', 'szene.js', 'stil.js', 'koerper.js', 'jolt-welt.js', 'qrcode-generator.js'):
         code = re.sub(r'^/\*.*?\*/\s*', '', read(js), count=1, flags=re.S).replace('</script', '<\\/script')
         s = re.sub(r'<script[^>]*src="' + re.escape(js) + r'"[^>]*>\s*</script>', lambda m: '<script>\n' + code + '\n</script>', s)
+    # 5b) Jolt-Physik: Module von Adressen sind auf Schulspace gesperrt -> gepackt als Text einbetten und direkt ausführen
+    lade = "import(ORT + 'assets/jolt/jolt-physics.wasm-compat.js').then(m => m.default())"
+    if lade in s and patch and patch.get('jolt'):
+        kern = read('assets/jolt/jolt-physics.wasm-compat.js')
+        assert kern.count('export default') == 1 and kern.count('import.meta.url') >= 1
+        kern = kern.replace('import.meta.url', '""').replace('export default', 'return')
+        b64 = base64.b64encode(gzip.compress(kern.encode('utf-8'), 9)).decode()
+        s = s.replace(lade, "(async () => { const t = atob(document.getElementById('ss-jolt').textContent.trim()), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); const c = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text(); return new Function(c)()(); })()")
+        i = s.index('<script', s.index('<body'))
+        s = s[:i] + '<script type="text/plain" id="ss-jolt">' + b64 + '</script>\n' + s[i:]
     # 6) relative Links auf buildspace
     s = re.sub(r'href="([a-z0-9-]+\.html)"', lambda m: 'href="' + SITE + m.group(1) + '" target="_blank" rel="noopener"', s)
     # 6b) Spickzettel-Bilder (in JS zusammengesetzte Pfade) von buildspace laden
@@ -67,7 +77,7 @@ def convert(name, patch):
             return 'data:image/webp;base64,' + base64.b64encode(f.read()).decode()
     m = re.search(r"const P_='(assets/[a-z-]+/)';", s)   # Bildordner als Konstante (Zahlen-Werkstatt)
     if m: s = re.sub(r"P_\+'([a-z]+\.webp)'", lambda x: "'" + m.group(1) + x.group(1) + "'", s)
-    s = re.sub(r'assets/(?:flaechen-koerper|brueche|prozent|dezimal|stellenwert|strahl|geometrie|dreieck|winkel|potenz|pythagoras|parabel|zahlen)/[a-z]+\.webp', bild, s)
+    s = re.sub(r'assets/(?:flaechen-koerper|brueche|prozent|dezimal|stellenwert|strahl|geometrie|dreieck|winkel|potenz|pythagoras|parabel|zahlen|zufall)/[a-z]+\.webp', bild, s)
     # 7) dateispezifische Anpassungen
     if patch:
         for a, b in patch.get('replace', []):
@@ -141,6 +151,7 @@ PATCHES = {
    'css': '#joinB,#hostB{display:none!important}.wege{grid-template-columns:minmax(0,560px)!important}.leiste>div{padding-right:146px!important}',
    'js': tour_filter(['#joinB', '#hostB']),
  },
+ 'zufalls-labor.html': {'jolt': True, 'css': '.leiste>div{padding-right:146px!important}@media (max-width:1139px){.leiste>div{padding-right:14px!important}}'},
  'millionenquiz.html': {},   # blendet das Klassenspiel ohne PeerJS selbst aus
  'spielesalon.html': {
    'css': '.card:has(#inCode),#joinNote,#mFriends{display:none!important}',
