@@ -14,7 +14,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] dreieck-werkstatt
 - [x] winkelwerkstatt
 - [x] potenz-werkstatt
-- [ ] pythagoras-werkstatt
+- [x] pythagoras-werkstatt
 - [ ] parabel-werkstatt
 - [ ] zahlen-werkstatt
 
