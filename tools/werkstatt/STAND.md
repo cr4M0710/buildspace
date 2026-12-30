@@ -21,7 +21,8 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 ## 2 Weitere Mathe-Tools und Lernpfade
 - [x] mathe-warmup-generator
 - [x] formelsammlung
-- [ ] funktionsleiter, zufalls-labor, gleichungs-waage, geoheft, rechenblick
+- [x] funktionsleiter (Allein-Modus neu, Klassenauswertung nach Themen)
+- [ ] zufalls-labor, gleichungs-waage, geoheft, rechenblick
 - [ ] rsa-lernpfad, mathewettbewerb-lernpfad, trigonometrie-lernpfad
 - [ ] ue-dezimalzahlen-6, ue-geometrie-5, ue-geometrie-7, ue-potenzen-10, kerncurriculum-mathematik
 
