@@ -2292,7 +2292,7 @@ if (NATIVE && NATIVE.wa_status) {
    Browser: Anmeldung per Firebase (Popup bzw. Weiterleitung).
    Mac-App: Anmeldung im Browser, die Mac-App hält das Konto (NATIVE.cloud).
    ===================================================================== */
-const FBC = { apiKey: 'AIzaSyAt35KpU63iGk8UAX5X4T5Vj18zPf_JUus', authDomain: 'kanban-board-281da.firebaseapp.com', projectId: 'kanban-board-281da', appId: '1:210909884248:web:10ffacb3a74f7b3c887f2d' };
+const FBC = { apiKey: 'AIzaSyAt35KpU63iGk8UAX5X4T5Vj18zPf_JUus', authDomain: 'auth.buildspaceos.de', projectId: 'kanban-board-281da', appId: '1:210909884248:web:10ffacb3a74f7b3c887f2d' };
 const FS_ROOT = `projects/${FBC.projectId}/databases/(default)/documents`;
 const FS_URL = `https://firestore.googleapis.com/v1/${FS_ROOT}`;
 const SYNC_RULE = `match /cockpit/{uid}/{document=**} {

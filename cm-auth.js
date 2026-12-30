@@ -34,7 +34,7 @@
 
   const FIREBASE_CONFIG = {
     apiKey: "AIzaSyAt35KpU63iGk8UAX5X4T5Vj18zPf_JUus",
-    authDomain: "kanban-board-281da.firebaseapp.com",
+    authDomain: "auth.buildspaceos.de",
     projectId: "kanban-board-281da",
     storageBucket: "kanban-board-281da.firebasestorage.app",
     messagingSenderId: "210909884248",
