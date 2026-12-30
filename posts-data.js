@@ -1737,7 +1737,7 @@ const posts = [
    },
    {
     title: "Kalthafen",
-    excerpt: "Taktik-Shooter auf sieben eigenen Karten (Hafen, Ziegelei, Almhof, Palmenhaus, Bahnhof, Lagune, Ruinen): Störsender aufstellen oder entschärfen, Ausrüstung kaufen, dem Team Befehle geben und gemeinsam gewinnen, dazu Gefecht, Waffenlauf und Schießstand. Allein mit Bots in drei Stärken oder zusammen mit bis zu 8 Geräten, Beitritt per QR-Code. Für iPhone, iPad und Computer.",
+    excerpt: "Taktik-Shooter auf zehn eigenen Karten (Hafen, Ziegelei, Almhof, Palmenhaus, Bahnhof, Lagune, Ruinen, dazu Passhöhe, Weinberg und Klippe mit echtem hügeligem Gelände): Störsender aufstellen oder entschärfen, Ausrüstung kaufen, dem Team Befehle geben und gemeinsam gewinnen, dazu Gefecht, Waffenlauf und Schießstand. Allein mit Bots in drei Stärken oder zusammen mit bis zu 8 Geräten, Beitritt per QR-Code. Für iPhone, iPad und Computer.",
     date: "2026-12-25",
     category: "freizeit",
     subcategory: null,
@@ -1745,7 +1745,7 @@ const posts = [
     emoji: "⚓",
     tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Cold Harbour",
-    excerptEn: "Tactical shooter on seven original maps (harbour, brickworks, alpine village, palm house, night rail yard, lagoon, jungle ruins): set up or disarm the jammer, buy equipment, give your team orders and win together, plus skirmish, weapon run and practice range. Solo with bots at three levels or together on up to 8 devices, join by QR code. For iPhone, iPad and computer."
+    excerptEn: "Tactical shooter on ten original maps (harbour, brickworks, alpine village, palm house, night rail yard, lagoon, jungle ruins, plus mountain pass, vineyard and cliff with real hilly terrain): set up or disarm the jammer, buy equipment, give your team orders and win together, plus skirmish, weapon run and practice range. Solo with bots at three levels or together on up to 8 devices, join by QR code. For iPhone, iPad and computer."
    },
    {
     title: "Fünfer und Einser Block",
