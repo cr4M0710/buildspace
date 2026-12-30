@@ -10,7 +10,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] dezimal-werkstatt
 - [x] stellenwert-werkstatt
 - [x] zahlenstrahl-werkstatt
-- [ ] geometrie-werkstatt
+- [x] geometrie-werkstatt
 - [ ] dreieck-werkstatt
 - [ ] winkelwerkstatt
 - [ ] potenz-werkstatt
