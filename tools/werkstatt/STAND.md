@@ -12,7 +12,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] zahlenstrahl-werkstatt
 - [x] geometrie-werkstatt
 - [x] dreieck-werkstatt
-- [ ] winkelwerkstatt
+- [x] winkelwerkstatt
 - [ ] potenz-werkstatt
 - [ ] pythagoras-werkstatt
 - [ ] parabel-werkstatt
