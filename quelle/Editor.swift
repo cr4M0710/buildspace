@@ -340,7 +340,7 @@ final class NotizText: NSTextView {
             // Nur zeigen, wenn in der ersten Zeile rechts Platz ist.
             if let lm = layoutManager {
                 let benutzt = lm.lineFragmentUsedRect(forGlyphAt: lm.glyphIndexForCharacter(at: r.location), effectiveRange: nil).maxX + textContainerOrigin.x
-                let b = str.size(), x = bounds.width - textContainerInset.width - b.width + 6
+                let b = str.size(), x = bounds.width - textContainerInset.width - b.width - 1
                 if benutzt + 10 < x { str.draw(at: NSPoint(x: x, y: z.minY + (zeilenhoehe - b.height) / 2)) }
             }
         }

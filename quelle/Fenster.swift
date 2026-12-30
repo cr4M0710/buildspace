@@ -120,6 +120,7 @@ struct FensterAnsicht: View {
     }
 
     // MARK: Einstellungen
+    private func fuss(_ t: Text) -> some View { t.font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading) }
     private func form<C: View>(_ t: String, _ u: String, @ViewBuilder _ c: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 0) { kopf(t, u).padding(.horizontal, 24).padding(.top, 10); Form { c() }.formStyle(.grouped) }.frame(maxWidth: 640, maxHeight: .infinity, alignment: .topLeading).frame(maxWidth: .infinity)
     }
@@ -129,7 +130,7 @@ struct FensterAnsicht: View {
                 Picker("Seite", selection: $ablage.e.seite) { ForEach(Seite.allCases, id: \.self) { Text($0.name).tag($0) } }.pickerStyle(.segmented)
                 Picker("Bildschirm", selection: $ablage.e.schirm) { Text("Hauptbildschirm").tag(UInt32(0)); ForEach(NSScreen.screens.dropFirst(), id: \.self) { Text($0.localizedName).tag(Rand.nummer($0)) } }
                 LabeledContent("Position") { Slider(value: $ablage.e.pos, in: 0.05...0.95) }
-            } footer: { Text("Du kannst die Reiter auch einfach mit der Maus an eine andere Seite ziehen.") }
+            } footer: { fuss(Text("Du kannst die Reiter auch einfach mit der Maus an eine andere Seite ziehen.")) }
             Section {
                 LabeledContent("Öffnen nach") { HStack { Slider(value: $ablage.e.warten, in: 0.05...0.8); Text(String(format: "%.1f s", ablage.e.warten).replacingOccurrences(of: ".", with: ",")).monospacedDigit().foregroundStyle(.secondary) } }
                 Toggle("Rechnen: „3*28=“ ergänzt das Ergebnis", isOn: $ablage.e.rechnen)
@@ -147,12 +148,12 @@ struct FensterAnsicht: View {
                 LabeledContent("Breite der Notiz") { Slider(value: $ablage.e.breite, in: 330...760) }
                 LabeledContent("Höhe der Notiz") { Slider(value: $ablage.e.hoehe, in: 300...1100) }
             }
-            Section { Toggle("Reiter erst zeigen, wenn die Maus am Rand ist", isOn: $ablage.e.unsichtbar) } footer: { Text("Fällige Notizen leuchten trotzdem.") }
+            Section { Toggle("Reiter erst zeigen, wenn die Maus am Rand ist", isOn: $ablage.e.unsichtbar) } footer: { fuss(Text("Fällige Notizen leuchten trotzdem.")) }
         }
     }
     private var iphone: some View {
         form("iPhone-Abgleich", "Deine Notizen auf dem iPhone, ohne dort etwas zu installieren.") {
-            Section { Toggle("Mit dem iPhone abgleichen", isOn: Binding(get: { ablage.e.abgleich }, set: { ablage.e.abgleich = $0; abgleich.einAus() })) } footer: { Text("Beide Geräte brauchen denselben Apple Account, und Notizen und Erinnerungen müssen in iCloud eingeschaltet sein. Randnotiz öffnet dafür Apple Notizen im Hintergrund.") }
+            Section { Toggle("Mit dem iPhone abgleichen", isOn: Binding(get: { ablage.e.abgleich }, set: { ablage.e.abgleich = $0; abgleich.einAus() })) } footer: { fuss(Text("Beide Geräte brauchen denselben Apple Account, und Notizen und Erinnerungen müssen in iCloud eingeschaltet sein. Randnotiz öffnet dafür Apple Notizen im Hintergrund.")) }
             Section {
                 LabeledContent { Button("Öffnen") { app("com.apple.Notes") } } label: { Text("Text ⇄ Apple Notizen"); Text(abgleich.standNotizen) }
                 LabeledContent { Button("Öffnen") { app("com.apple.reminders") } } label: { Text("Aufgaben ⇄ Apple Erinnerungen"); Text(abgleich.standAufgaben) }
@@ -168,7 +169,7 @@ struct FensterAnsicht: View {
     private func app(_ id: String) { if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { NSWorkspace.shared.openApplication(at: u, configuration: .init()) } }
     private var diktat: some View {
         form("Diktat", "Sprechen statt tippen.") {
-            Section { Picker("Sprache", selection: $ablage.e.sprache) { Text("Deutsch").tag("de-DE"); Text("Englisch").tag("en-US"); Text("Französisch").tag("fr-FR"); Text("Spanisch").tag("es-ES"); Text("Türkisch").tag("tr-TR") } } footer: { Text("Die Umwandlung läuft nur auf deinem Mac. Es wird nichts aufgenommen und nichts verschickt. Beim ersten Mal muss macOS das Sprachpaket laden: Systemeinstellungen › Tastatur › Diktat.") }
+            Section { Picker("Sprache", selection: $ablage.e.sprache) { Text("Deutsch").tag("de-DE"); Text("Englisch").tag("en-US"); Text("Französisch").tag("fr-FR"); Text("Spanisch").tag("es-ES"); Text("Türkisch").tag("tr-TR") } } footer: { fuss(Text("Die Umwandlung läuft nur auf deinem Mac. Es wird nichts aufgenommen und nichts verschickt. Beim ersten Mal muss macOS das Sprachpaket laden: Systemeinstellungen › Tastatur › Diktat.")) }
             Section { LabeledContent("Aus jeder App", value: "\(Tasten.text(ablage.e.kDiktat)) halten und sprechen") }
         }
     }
@@ -176,7 +177,7 @@ struct FensterAnsicht: View {
         form("Kurzbefehle", "Gelten in jeder App. Zum Ändern anklicken und neu drücken.") {
             Section {
                 tk("Notiz öffnen", $ablage.e.kNeu); tk("Diktieren (halten)", $ablage.e.kDiktat); tk("Alles ein- und ausblenden", $ablage.e.kWeg); tk("Notizen suchen", $ablage.e.kSuche); tk("Zwischenablage in die Notiz legen", $ablage.e.kAblage)
-            } footer: { Text("Mit ⌫ schaltest du einen Kurzbefehl ab.") }
+            } footer: { fuss(Text("Mit ⌫ schaltest du einen Kurzbefehl ab.")) }
             Section("In der Notiz") {
                 LabeledContent("Fett, kursiv", value: "⌘B, ⌘I"); LabeledContent("Aufgabe an und aus", value: "⌘L"); LabeledContent("Aufgabe tippen", value: "[]"); LabeledContent("Aufzählung tippen", value: "- und Leertaste"); LabeledContent("Schließen", value: "esc")
             }
@@ -187,12 +188,12 @@ struct FensterAnsicht: View {
         form("Datenschutz", "Deine Notizen bleiben auf deinem Mac.") {
             Section {
                 Toggle("Ausblenden, wenn der Bildschirm gespiegelt wird", isOn: $ablage.e.beamerSchutz)
-            } header: { Text("Beamer und Apple TV") } footer: { Text(rand.beamer ? "Gerade wird gespiegelt, die Notizen sind ausgeblendet. \(Tasten.text(ablage.e.kWeg)) zeigt sie trotzdem." : "So sieht die Klasse deine Notizen nicht. \(Tasten.text(ablage.e.kWeg)) zeigt sie trotzdem.") }
-            Section { Toggle("In Bildschirmfreigaben und Aufnahmen ausblenden", isOn: $ablage.e.verstecktBeiAufnahme) } footer: { Text("Neuere Versionen von macOS lassen manche Programme trotzdem mitschneiden. Verlass dich bei vertraulichen Notizen nicht allein darauf, sondern blende sie mit \(Tasten.text(ablage.e.kWeg)) aus.") }
+            } header: { Text("Beamer und Apple TV") } footer: { fuss(Text(rand.beamer ? "Gerade wird gespiegelt, die Notizen sind ausgeblendet. \(Tasten.text(ablage.e.kWeg)) zeigt sie trotzdem." : "So sieht die Klasse deine Notizen nicht. \(Tasten.text(ablage.e.kWeg)) zeigt sie trotzdem.")) }
+            Section { Toggle("In Bildschirmfreigaben und Aufnahmen ausblenden", isOn: $ablage.e.verstecktBeiAufnahme) } footer: { fuss(Text("Neuere Versionen von macOS lassen manche Programme trotzdem mitschneiden. Verlass dich bei vertraulichen Notizen nicht allein darauf, sondern blende sie mit \(Tasten.text(ablage.e.kWeg)) aus.")) }
             Section {
                 LabeledContent("Verschlüsselt gespeichert", value: "Schlüssel im Schlüsselbund"); LabeledContent("Konto, Server, Auswertung", value: "Keine")
                 Button("Alle Notizen als Markdown sichern …") { exportiere(ablage.notizen.filter { $0.geloescht == nil }) }
-            } footer: { Text("Die gesicherten Dateien sind nicht verschlüsselt. Ein Umzug auf einen anderen Mac geht am sichersten darüber.") }
+            } footer: { fuss(Text("Die gesicherten Dateien sind nicht verschlüsselt. Ein Umzug auf einen anderen Mac geht am sichersten darüber.")) }
         }
     }
     private func exportiere(_ l: [Notiz]) {

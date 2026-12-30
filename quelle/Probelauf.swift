@@ -39,6 +39,13 @@ import AppKit
             await klick(NSPoint(x: k.midX, y: k.midY)); await taste(53); await warte(0.5); pruef("esc schließt", r.offen == nil)
             await gleite(frei); await warte(0.5)
             a.aendere(a.aktive[0].id) { $0.timerEnde = Date().addingTimeInterval(272) }; await warte(0.4); await foto(o, "10-timer")
+            await klick(reiter(3)); pruef("Plus legt an", a.aktive.count == 4 && r.offen == a.aktive[3].id, a.aktive.count); if a.aktive.count == 4 { a.loeschenEndgueltig(a.aktive[3].id) }; await warte(0.3); await gleite(frei); await warte(0.8)
+            // Zeile mit der Maus verschieben
+            r.oeffnen(a.aktive[1].id, tasten: true); await warte(0.6)
+            if let e = r.editor { let q = { (o: Int) in let z = e.kasten(NSRange(location: o, length: 2)); return r.karte.convertPoint(toScreen: e.convert(NSPoint(x: z.midX, y: z.midY), to: nil)) }; let v = q(0), n = NSPoint(x: v.x, y: v.y - 50); let erste = a.aktive[1].zeilen[0].inhalt
+                await gleite(v); maus(v, .leftMouseDown); await warte(0.05); for i in 1...10 { maus(NSPoint(x: v.x, y: v.y + (n.y - v.y) * CGFloat(i) / 10), .leftMouseDragged); await warte(0.02) }; maus(n, .leftMouseUp); await warte(0.3)
+                pruef("Zeile gezogen", a.aktive[1].zeilen[0].inhalt != erste && a.aktive[1].zeilen.contains { $0.inhalt == erste }, a.aktive[1].text) }
+            r.schliessen(sofort: true); await gleite(frei)
             // Reiter nach links ziehen
             let start = reiter(0); await gleite(start); maus(start, .leftMouseDown); await warte(0.1)
             for i in 1...20 { maus(NSPoint(x: start.x - (start.x - 12) * CGFloat(i) / 20, y: start.y), .leftMouseDragged); await warte(0.02) }
@@ -46,7 +53,7 @@ import AppKit
             await gleite(frei); await warte(0.6)
             a.e.thema = 1; await warte(0.3); await gleite(reiter(1)); await warte(1.1); pruef("öffnet links", r.offen == a.aktive[1].id); await foto(o, "11-links-hell")
             r.schliessen(sofort: true); a.e.seite = .unten; maus(frei); await warte(0.6); await gleite(reiter(1)); await warte(0.15); await foto(o, "12-unten"); await gleite(frei); await warte(0.5)
-            a.e.seite = .oben; await warte(0.4); await gleite(reiter(0)); await warte(0.15); await foto(o, "13-oben"); await gleite(reiter(1, gross: true)); await warte(0.7); pruef("öffnet oben", r.offen == a.aktive[1].id); r.schliessen(sofort: true); await gleite(frei)
+            a.e.seite = .oben; await warte(0.4); await gleite(reiter(0)); await warte(0.15); await foto(o, "13-oben"); await gleite(reiter(1, gross: true)); await warte(0.7); pruef("öffnet oben", r.offen == a.aktive[1].id, "\(r.offen ?? "zu") namen=\(r.namen) zeigt=\(String(describing: r.zeigt)) maus=\(NSEvent.mouseLocation) knopf=\(NSEvent.pressedMouseButtons) zone=\(r.geo.grossZone)"); r.schliessen(sofort: true); await gleite(frei)
             a.e.seite = .rechts; a.e.thema = 2; await warte(0.4)
             await taste(4, [.maskControl, .maskAlternate]); await warte(0.4); pruef("Kurzbefehl blendet aus", r.versteckt && !r.reiter.isVisible); r.allesUmschalten(); await warte(0.3); pruef("wieder da", r.reiter.isVisible)
             NSPasteboard.general.clearContents(); NSPasteboard.general.setString("Aus der Zwischenablage", forType: .string); r.letzte = a.aktive[0].id; r.ausZwischenablage(); await warte(0.4); pruef("Zwischenablage", a.aktive[0].text.hasSuffix("Aus der Zwischenablage"), a.aktive[0].text); r.schliessen(sofort: true)

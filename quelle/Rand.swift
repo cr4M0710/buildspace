@@ -99,7 +99,7 @@ final class Wirt<V: View>: NSHostingView<V> {
     static let saum: CGFloat = 64               // Platz für Schatten und Leuchten
     private var betreten = false, trotzdem = false
     private var seitWann = Date(), kandidat: Int?, raus: Date?
-    private var takt: Timer?, uhr: Timer?, abos = Set<AnyCancellable>(), zugStart: NSPoint?, zugWache: Any?
+    private var takt: Timer?, uhr: Timer?, abos = Set<AnyCancellable>(), zugStart: NSPoint?, zugNr = 0
     private var schliessLauf = 0
     var bewegt: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
@@ -114,6 +114,7 @@ final class Wirt<V: View>: NSHostingView<V> {
         NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] _ in self?.maus() }
         NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged]) { [weak self] e in self?.maus(); return e }
         NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in self?.klickDaneben() }
+        ziehWache()
         uhr = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.sekunde() } }
         uhr?.tolerance = 0.2
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.anordnen() } }
@@ -288,13 +289,17 @@ final class Wirt<V: View>: NSHostingView<V> {
     }
 
     // MARK: Reiter an eine andere Seite ziehen
-    /// Ab hier hört ein eigener Beobachter zu, weil die gegriffene Pille beim Ziehen verschwindet.
-    func ziehStart(_ i: Int) {
-        guard zugWache == nil else { return }
-        zugStart = NSEvent.mouseLocation
-        zugWache = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] e in
-            if e.type == .leftMouseUp { self?.ziehEnde(i) } else { self?.zieh() }
-            return e
+    /// Klicken und Ziehen laufen über einen eigenen Beobachter, weil die gegriffene Pille beim Ziehen verschwindet.
+    private func ziehWache() {
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) { [weak self] e in
+            guard let self else { return e }
+            if e.type == .leftMouseDown {
+                guard e.window === self.reiter, !e.modifierFlags.contains(.control), let i = self.geo.index(NSEvent.mouseLocation, gross: self.namen) ?? self.geo.index(NSEvent.mouseLocation, gross: false) else { return e }
+                self.zugStart = NSEvent.mouseLocation; self.zugNr = i; return nil
+            }
+            guard self.zugStart != nil else { return e }
+            if e.type == .leftMouseUp { self.ziehEnde(self.zugNr) } else { self.zieh() }
+            return nil
         }
     }
     private func zieh() {
@@ -306,7 +311,7 @@ final class Wirt<V: View>: NSHostingView<V> {
         reiter.setFrame(geo.fenster, display: true)
     }
     private func ziehEnde(_ i: Int) {
-        if let w = zugWache { NSEvent.removeMonitor(w); zugWache = nil }
+        zugStart = nil
         if !ziehtReiter { klick(i); return }
         ziehtReiter = false
         let s = NSScreen.screens.first { $0.visibleFrame == geo.sicht } ?? schirm
@@ -363,7 +368,7 @@ struct ReiterAnsicht: View {
                 let r = g.klein(g.anzahl, dick: 14)
                 Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(rand.zeigt == g.anzahl ? Color.white : Color.white.opacity(0.75)).shadow(color: .black.opacity(0.7), radius: 2)
                     .frame(width: r.width, height: r.height).contentShape(Rectangle()).offset(x: r.minX, y: r.minY)
-                    .onTapGesture { rand.neueNotiz() }.accessibilityLabel("Neue Notiz").accessibilityAddTraits(.isButton)
+                    .accessibilityAction { rand.neueNotiz() }.accessibilityLabel("Neue Notiz").accessibilityAddTraits(.isButton)
             }
         }
         .frame(width: g.groesse.width, height: g.groesse.height, alignment: .topLeading)
@@ -372,9 +377,6 @@ struct ReiterAnsicht: View {
     private func uebergang(_ g: Geo) -> AnyTransition {
         let d: CGFloat = 26, o: CGSize = switch g.seite { case .rechts: CGSize(width: d, height: 0); case .links: CGSize(width: -d, height: 0); case .oben: CGSize(width: 0, height: -d); case .unten: CGSize(width: 0, height: d) }
         return .offset(o).combined(with: .opacity)
-    }
-    private func zug(_ i: Int) -> some Gesture {
-        DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged { _ in rand.ziehStart(i) }
     }
     @ViewBuilder private func streifen(_ g: Geo, _ i: Int, _ n: Notiz) -> some View {
         let offen = rand.offen == n.id, faellig = rand.faellig.contains(n.id)
@@ -387,7 +389,7 @@ struct ReiterAnsicht: View {
             .modifier(Leuchten(an: faellig, farbe: Color(n.farbe), radius: 14))
             .frame(width: r.width, height: r.height)
             .contentShape(Rectangle().inset(by: -8)).offset(x: r.minX, y: r.minY)
-            .gesture(zug(i)).accessibilityLabel(n.name + (faellig ? ", fällig" : "")).accessibilityAddTraits(.isButton)
+            .accessibilityAction { rand.klick(i) }.accessibilityLabel(n.name + (faellig ? ", fällig" : "")).accessibilityAddTraits(.isButton)
             .animation(rand.bewegt ? .spring(response: 0.25, dampingFraction: 0.8) : nil, value: r)
         if let t = n.timerEnde, !rand.namen, rand.offen == nil {
             let k = g.klein(i)
@@ -406,7 +408,7 @@ struct ReiterAnsicht: View {
             if rand.faellig.contains(n.id) { Image(systemName: "bell.fill").font(.system(size: 9)).foregroundStyle(c) }
             else if n.offeneAufgaben > 0 { Text("\(n.offeneAufgaben)").font(.system(size: 11, weight: .medium)).monospacedDigit().foregroundStyle(.secondary) }
         }
-        .gesture(zug(i)).accessibilityLabel(n.name).accessibilityAddTraits(.isButton)
+        .accessibilityAction { rand.klick(i) }.accessibilityLabel(n.name).accessibilityAddTraits(.isButton)
         .contextMenu {
             Button("Archivieren") { ablage.aendere(n.id) { $0.archiviert = true } }
             Button("In den Papierkorb") { ablage.aendere(n.id) { $0.geloescht = Date() } }
@@ -416,7 +418,7 @@ struct ReiterAnsicht: View {
         huelle(g, g.gross(g.anzahl), hier: rand.zeigt == g.anzahl, .gray) {
             Image(systemName: "plus").font(.system(size: 10, weight: .bold)).frame(width: 8); Text("Neue Notiz").lineLimit(1); Spacer(minLength: 0)
         }
-        .gesture(zug(g.anzahl)).accessibilityLabel("Neue Notiz").accessibilityAddTraits(.isButton)
+        .accessibilityAction { rand.klick(g.anzahl) }.accessibilityLabel("Neue Notiz").accessibilityAddTraits(.isButton)
     }
     private func huelle<C: View>(_ g: Geo, _ r: CGRect, hier: Bool, _ c: Color, @ViewBuilder _ inhalt: () -> C) -> some View {
         let innen: CGFloat = 9, form = UnevenRoundedRectangle(topLeadingRadius: g.seite == .links ? 0 : innen, bottomLeadingRadius: g.seite == .links ? 0 : innen, bottomTrailingRadius: g.seite == .rechts ? 0 : innen, topTrailingRadius: g.seite == .rechts ? 0 : innen)
