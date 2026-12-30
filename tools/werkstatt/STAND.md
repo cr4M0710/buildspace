@@ -15,7 +15,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] winkelwerkstatt
 - [x] potenz-werkstatt
 - [x] pythagoras-werkstatt
-- [ ] parabel-werkstatt
+- [x] parabel-werkstatt
 - [ ] zahlen-werkstatt
 
 ## 2 Weitere Mathe-Tools und Lernpfade
