@@ -133,6 +133,10 @@ Bausteinabenteuer und Grundlage für weitere Ausbaustufen (Marcs Wunsch). Eigene
 - **Neue Inhalte**: Zerlegbares in `FORM` + `Dinge.neu`, Bauhaufen mit `new Bau({ id, l, haufen, box })`, Figuren in `HELDEN`/`LEUTE`/`KOPF`. Reihenfolge von `Dinge` nicht ändern, nur anhängen (Speicherstände).
 - **Bild**: eigene Nachbearbeitung und eigene Grafikstufen (`STUFEN`), deshalb ohne `flott.js`/`szene.js`. Prüfen über `window.NOPPEN`.
 
+### Kart Krawall mit Jolt Physics (`kart-krawall-jolt.html`, Testfassung)
+
+Kopie von `kart-krawall.html` zum Vergleichen, bewusst **ohne** Eintrag in `posts-data.js` und ohne Mehrspieler; das Original bleibt unverändert. Umschalter „Fahrphysik“ im Hauptmenü und in der Pause (`Settings.jolt`), eigener Speicher `kk-jolt`. Objekt `PHY`: Reifenmodell (`stepKart`) rechnet Gas, Bremse, Seitenhalt und Drift, Jolt (`assets/jolt/`, 1.1.2, MIT) Federung, Kippen, Sprünge, Stöße und lose Teile. Lädt Jolt nicht, fährt die bisherige Physik.
+
 ## Tempo (`flott.js`, `sw.js`)
 
 - **3D-Seiten (Three.js)** laden direkt nach `three.min.js` `<script src="flott.js"></script>`: misst die Bildrate und senkt bei Ruckeln stufenweise Effekte und Auflösung (nie unter 1 Bildpunkt je CSS-Pixel). Bei Three.js als Modul `BuildspaceFlott.anpassen(renderer)` aufrufen. Prüfen: `BuildspaceFlott.stand()`. Nicht in Spielen, die ihre Auflösung selbst fein regeln (`nachtwache.html`, `sprudelsturm.html`, `spielesalon.html`, `noppenbach.html`).
