@@ -1621,19 +1621,6 @@ const posts = [
     excerptEn: "Four whole-class games for review and fun: explain the word without the taboo words (maths, work studies, everyday or your own cards), two truths and a lie – also with ready-made subject statements –, charades with drawing, explaining and miming, and a word-guessing game with balloons instead of the gallows."
    },
    {
-    title: "Tafelwerk",
-    excerpt: "Mathe-Helfer für Beamer und iPad: digitale Tafel mit scharfem Karo, Linien, Punkten oder Koordinatensystem, Apple-Pencil-Druckstärke, einrastender Gerade und mehreren Seiten, Einheiten-Umrechner mit Umrechnungszahlen und Zehnerpotenzen sowie Messwerte-Diagramm mit Ausgleichsgerade, Steigungsdreieck und Geradengleichung.",
-    date: "2026-12-16",
-    category: "schule",
-    subcategory: "mathematik",
-    url: "tafelwerk.html",
-    emoji: "📐",
-    tags: ["tool", "funktionen", "geometrie", "zahlen", "einzelarbeit", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
-    related: ["parabel-werkstatt.html", "geoheft.html", "statistik-detektiv.html"],
-    titleEn: "Board Works",
-    excerptEn: "Maths helpers for projector and iPad: a digital board with crisp squared paper, lines, dots or a coordinate grid, Apple Pencil pressure, snapping straight lines and multiple pages, a unit converter with conversion factors and powers of ten, and a measurement chart with line of best fit, slope triangle and equation."
-   },
-   {
     title: "Rettet die Sternenglocke",
     excerpt: "Weihnachts-Escape-Room für zwei Teams am Smartboard (ca. 30 Min.): zehn Räume mit Buchstabensalat, Plätzchen-Waage, Glocken-Melodie, Programmieren (Schleife und wenn–dann), Hufspuren-Gitter, Logikrätsel, Wimmelbild und Geheimbrief – jedes Team löst seine eigene Rätsel-Hälfte, im Finale führen beide Wege zum selben Code.",
     date: "2026-12-17",
