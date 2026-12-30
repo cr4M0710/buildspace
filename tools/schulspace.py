@@ -65,6 +65,8 @@ def convert(name, patch):
     def bild(m):
         with open(os.path.join(REPO, m.group(0)), 'rb') as f:
             return 'data:image/webp;base64,' + base64.b64encode(f.read()).decode()
+    m = re.search(r"const P_='(assets/[a-z-]+/)';", s)   # Bildordner als Konstante (Zahlen-Werkstatt)
+    if m: s = re.sub(r"P_\+'([a-z]+\.webp)'", lambda x: "'" + m.group(1) + x.group(1) + "'", s)
     s = re.sub(r'assets/(?:flaechen-koerper|brueche|prozent|dezimal|stellenwert|strahl|geometrie|dreieck|winkel|potenz|pythagoras|parabel|zahlen)/[a-z]+\.webp', bild, s)
     # 7) dateispezifische Anpassungen
     if patch:
