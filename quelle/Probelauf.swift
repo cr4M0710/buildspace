@@ -17,7 +17,7 @@ import AppKit
     static func los(_ o: String) {
         Task { @MainActor in
             let r = Rand.s!, a = Ablage.s!, frei = NSPoint(x: 400, y: 400)
-            func reiter(_ i: Int, gross: Bool = false) -> NSPoint { mitte(r.geo.global(gross ? r.geo.gross(i) : r.geo.klein(i))) }
+            @MainActor func reiter(_ i: Int, gross: Bool = false) -> NSPoint { mitte(r.geo.global(gross ? r.geo.gross(i) : r.geo.klein(i))) }
             await warte(1); maus(frei); await warte(0.5)
             pruef("Reiter sichtbar", r.reiter.isVisible && r.geo.anzahl == 3); await foto(o, "1-reiter")
             await gleite(reiter(1)); pruef("Namen erscheinen", r.namen); await warte(0.12); await foto(o, "2-namen")
