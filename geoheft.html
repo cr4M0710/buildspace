@@ -2788,7 +2788,11 @@ Object.assign(Lib,{q:'',sort:lsRead('geoheft.libsort')||'name',
 /* ---------- Spieler: Konstruktionen vorführen und Seiten abspielen ----------
    Schritte [{t:'Text', a:[Akt …]}]. Akt: {k:'z', it, geo?} zeichnet ein Element (geo: Geodreieck vorher anlegen), {k:'geo',x,y,a} legt nur an, {k:'geoweg'}.
    WICHTIG: page().items bleibt beim Abspielen unverändert, gezeigt wird PL.items. So kann nichts verloren gehen, auch wenn die Seite mittendrin geschlossen wird. */
-const PL={on:false,ver:0,items:[],basis:[],steps:[],i:-1,laeuft:false,auto:false,tempo:1,tok:0,teil:null,zk:false,modus:'',
+const PL={on:false,ver:0,items:[],basis:[],steps:[],i:-1,laeuft:false,auto:false,stufe:clamp(+(lsRead('geoheft.tempo')??1),0,2),tok:0,teil:null,zk:false,modus:'',
+  /* Tempo: beim Vorführen bewusst langsam, damit die Klasse mitzeichnen kann; beim Abspielen einer Seite mit vielen Strichen zügiger */
+  get tempo(){return (this.modus==='wieder'?[.4,.8,2]:[.17,.28,.6])[this.stufe]},
+  /* Pause in ms bei „Normal“, damit man sieht, wie Zirkel und Geodreieck liegen */
+  warte(ms,tok){return this.modus==='wieder'?Promise.resolve(tok===this.tok):this.anim(ms*.28,()=>{},tok)},
   bis(i){let o=this.basis;for(let n=0;n<=i;n++)for(const a of this.steps[n].a)if(a.it)o=[...o,a.it];return o},
   start(sp,modus,o={}){if(!sp.steps.length)return;commitText();clearSel();closePanels();flipAbbruch();S.ang=[];
     Object.assign(this,{on:true,sp,modus,steps:sp.steps,basis:o.basis||[],i:-1,auto:modus==='wieder',teil:null,zk:false,alt:{geo:{...S.geo},comp:{...S.comp},z:S.z,ox:S.ox,oy:S.oy}});this.items=this.basis;this.ver++;
@@ -2798,27 +2802,28 @@ const PL={on:false,ver:0,items:[],basis:[],steps:[],i:-1,laeuft:false,auto:false
   anim(dur,fn,tok){if(REDUZ())dur=0;return new Promise(ok=>{const t0=performance.now(),d=dur/this.tempo;const f=t=>{if(tok!==this.tok)return ok(false);const u=d?Math.min(1,Math.max(0,(t-t0)/d)):1;fn(u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,u);req();u<1?requestAnimationFrame(f):ok(true)};requestAnimationFrame(f)})},
   async geo(z,tok){const g=S.geo;if(!g.on){g.on=true;const p=page();g.x=z.x+60;g.y=Math.min(p.h-6,z.y+70);g.a=0}
     const x=g.x,y=g.y,a=g.a,da=angDiff(z.a,a);return this.anim(750,u=>{g.x=x+(z.x-x)*u;g.y=y+(z.y-y)*u;g.a=a+da*u;g.snap=u===1?'pt':null},tok)},
-  async akt(a,tok){if(a.geo||a.k==='geo'){if(!await this.geo(a.geo||a,tok))return}else if(a.k==='geoweg'){S.geo.on=false;req();return}
+  async akt(a,tok){if(a.geo||a.k==='geo'){if(!await this.geo(a.geo||a,tok)||!await this.warte(700,tok))return}else if(a.k==='geoweg'){S.geo.on=false;req();return}
     const it=a.it;if(!it)return this.anim(500,()=>{},tok);const c=S.comp,setz=(items,stift)=>{this.teil={items,stift}};
     if(it.t==='l'){const L=dist([it.x1,it.y1],[it.x2,it.y2]);await this.anim(clamp(L*9,300,1100),u=>{const q=[it.x1+(it.x2-it.x1)*u,it.y1+(it.y2-it.y1)*u];setz([{...it,x2:q[0],y2:q[1]}],q)},tok)}
     else if(it.t==='a'&&it.r>2.5&&this.zirkel!==false){this.zk=true;S.geo.on=false;const neu=!c.has,s={x:c.cx,y:c.cy,r:c.r,a:c.ang};c.has=true;if(neu)Object.assign(s,{x:it.cx,y:it.cy,r:it.r*.55,a:it.a0-.5});const da=angDiff(it.a0,s.a);
-      if(!await this.anim(neu||dist([s.x,s.y],[it.cx,it.cy])>1?800:350,u=>{c.cx=s.x+(it.cx-s.x)*u;c.cy=s.y+(it.cy-s.y)*u;c.r=s.r+(it.r-s.r)*u;c.ang=s.a+da*u},tok))return;
-      await this.anim(clamp((it.a1-it.a0)*650,450,2600),u=>{const e=it.a0+(it.a1-it.a0)*u;c.ang=e;if(u>.001)setz([{...it,a1:e}])},tok)}
+      if(!await this.anim(neu||dist([s.x,s.y],[it.cx,it.cy])>1?800:350,u=>{c.cx=s.x+(it.cx-s.x)*u;c.cy=s.y+(it.cy-s.y)*u;c.r=s.r+(it.r-s.r)*u;c.ang=s.a+da*u},tok)||!await this.warte(600,tok))return;
+      await this.anim(clamp((it.a1-it.a0)*650,450,2100),u=>{const e=it.a0+(it.a1-it.a0)*u;c.ang=e;if(u>.001)setz([{...it,a1:e}])},tok)}
     else if(it.t==='a')await this.anim(clamp((it.a1-it.a0)*400,250,1800),u=>{if(u>.001){const e=it.a0+(it.a1-it.a0)*u;setz([{...it,a1:e}],[it.cx+it.r*Math.cos(e),it.cy+it.r*Math.sin(e)])}},tok);
     else if(it.t==='s'&&!it.f){const n=it.p.length/3;await this.anim(clamp(n*7,90,1500),(_,u)=>{const m=Math.max(1,Math.round(n*u))*3;setz([{...it,p:it.p.slice(0,m)}],[it.p[m-3],it.p[m-2]])},tok)}
     else await this.anim(a.kurz?90:320,u=>{this.teil={items:[it],al:u}},tok)},
   async schritt(i){const tok=++this.tok;this.i=i;this.laeuft=true;this.items=this.bis(i-1);this.teil=null;this.ver++;this.leiste();req();
+    if(!await this.warte(clamp(this.steps[i].t.length*28,900,2600),tok))return;
     for(const a of this.steps[i].a){await this.akt(a,tok);if(tok!==this.tok)return;this.teil=null;if(a.it){this.items=[...this.items,a.it];this.ver++}}
     this.laeuft=false;req();this.leiste();if(!this.auto)return;
     if(i+1>=this.steps.length){this.auto=false;this.leiste();return}
-    await new Promise(r=>setTimeout(r,(this.modus==='wieder'?160:1500)/this.tempo));if(tok===this.tok&&this.auto)this.schritt(i+1)},
+    await new Promise(r=>setTimeout(r,(this.modus==='wieder'?130:900)/this.tempo));if(tok===this.tok&&this.auto)this.schritt(i+1)},
   sofort(i){this.tok++;this.i=i;this.laeuft=false;this.teil=null;this.zk=false;S.geo.on=false;this.items=this.bis(i);this.ver++;req();this.leiste()},
   weiter(){if(this.laeuft)return this.sofort(this.i);if(this.i+1<this.steps.length)this.schritt(this.i+1);else this.ende(this.modus==='bau')},
   zurueck(){this.auto=false;if(this.i>0)this.sofort(this.i-1);else this.sofort(0)},
   autoAn(){this.auto=!this.auto;if(this.auto){if(this.i+1>=this.steps.length&&!this.laeuft){this.zk=false;S.geo.on=false;S.comp.has=false;this.schritt(0)}else if(!this.laeuft)this.schritt(this.i+1)}this.leiste()},
   leiste(){const n=this.steps.length,e=this.i>=n-1&&!this.laeuft,s=this.steps[Math.max(0,this.i)];$('#plNr').textContent=this.modus==='wieder'?'Abspielen':'Schritt '+(this.i+1)+' von '+n;$('#plTxt').innerHTML=this.modus==='wieder'?(e?'Fertig. Deine Seite ist unverändert.':'Die Seite entsteht noch einmal in der Reihenfolge, in der du gezeichnet hast.'):s.t;
     $('#plBalken').style.width=Math.max(4,(this.i+1)/n*100)+'%';$('#plZur').disabled=this.i<=0&&!this.laeuft;$('#plWei').innerHTML=e?this.modus==='bau'?svg('check')+'Ins Heft übernehmen':svg('check')+'Fertig':(this.laeuft?'Überspringen':'Weiter')+svg('next');
-    $('#plAuto').innerHTML=svg(this.auto?'pause':'play');$('#plAuto').setAttribute('aria-label',this.auto?'Anhalten':'Von selbst weiter');$('#plAuto').classList.toggle('on',this.auto);$('#plTempo').textContent=String(this.tempo).replace('.',',')+'×';$('#plSelbst').hidden=!(e&&this.modus==='bau'&&this.sp.auf)},
+    $('#plAuto').innerHTML=svg(this.auto?'pause':'play');$('#plAuto').setAttribute('aria-label',this.auto?'Anhalten':'Von selbst weiter');$('#plAuto').classList.toggle('on',this.auto);$('#plTempo').textContent='Tempo: '+['Langsam','Normal','Schnell'][this.stufe];$('#plSelbst').hidden=!(e&&this.modus==='bau'&&this.sp.auf)},
   ende(nimm){if(!this.on)return;this.tok++;const neu=nimm?this.bis(this.i).slice(this.basis.length):[],alt=this.alt;this.on=false;this.auto=this.laeuft=false;this.teil=null;this.zk=false;Object.assign(S.geo,alt.geo);Object.assign(S.comp,alt.comp,{has:false});
     document.body.classList.remove('spielt');$('#top').inert=false;$('#plBar').hidden=true;if(this.modus==='wieder'||this.modus==='zeig'){S.z=alt.z;S.ox=alt.ox;S.oy=alt.oy;updZoom()}pcKey='';this.ver++;
     if(neu.length)setItems([...page().items,...neu]);updUI();req();Auf.karte()},
@@ -2827,7 +2832,7 @@ const PL={on:false,ver:0,items:[],basis:[],steps:[],i:-1,laeuft:false,auto:false
     const [x,y]=t.stift,k=1/z;ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.rotate(-.75);ctx.shadowColor='rgba(15,30,60,.3)';ctx.shadowBlur=8;ctx.shadowOffsetY=4;const v=(p,c)=>{ctx.fillStyle=c;ctx.beginPath();p.forEach((q,i)=>i?ctx.lineTo(...q):ctx.moveTo(...q));ctx.closePath();ctx.fill()};
     v([[16,-6],[86,-6],[86,6],[16,6]],'#2F74C0');ctx.shadowColor='transparent';v([[16,-2],[86,-2],[86,2],[16,2]],'#5B9BE0');v([[0,0],[16,-6],[16,6]],'#F3D7AE');v([[0,0],[5.5,-2.1],[5.5,2.1]],'#1C1C1E');v([[86,-6],[91,-6],[91,6],[86,6]],'#C9CDD4');v([[91,-6],[99,-6],[99,6],[91,6]],'#E88A8A');ctx.restore()},
   wire(){$('#plZur').innerHTML=svg('prev');$('#plZu').innerHTML=svg('close');$('#plZur').onclick=()=>this.zurueck();$('#plWei').onclick=()=>this.weiter();$('#plAuto').onclick=()=>this.autoAn();$('#plZu').onclick=()=>this.ende(false);
-    $('#plTempo').onclick=()=>{this.tempo={1:2,2:.5,.5:1}[this.tempo];this.leiste()};$('#plSelbst').onclick=()=>{const a=this.sp.auf;this.ende(true);Auf.neu(a)};
+    $('#plTempo').onclick=()=>{this.stufe=(this.stufe+1)%3;lsWrite('geoheft.tempo',this.stufe);this.leiste()};$('#plSelbst').onclick=()=>{const a=this.sp.auf;this.ende(true);Auf.neu(a)};
     window.addEventListener('keydown',e=>{if(!this.on)return;e.stopImmediatePropagation();if(e.key==='Escape')this.ende(false);else if(e.key==='ArrowRight'||e.key==='Enter'&&!e.target.closest('button')||e.key==='PageDown'){e.preventDefault();this.weiter()}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();this.zurueck()}else if(e.key===' '&&!e.target.closest('button')){e.preventDefault();this.autoAn()}},true)}};
 const REDUZ=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* vorhandene Seite in Schritte zerlegen: Handschrift bündeln, eingefügte Gruppen zusammen */
