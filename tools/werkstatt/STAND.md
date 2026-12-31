@@ -26,7 +26,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] gleichungs-waage (3D-Waage, sechs Themen, Spiel; Quelle der Waage: Objekt `W3`)
 - [x] geoheft (Dokumente mit „Neu“ und Pfad, Konstruieren: Vorführen, Aufgaben, Abspielen; Aufbau aus `BAU` und `AUFG`; 43 Vorführungen in 7 Bereichen, Tempo in `PL.tempo`; Textsatz `Satz`, Formeln `FKAT`, Größen `GKET`, Beschreibung `Besch`, Registerkarten `Tabs`, Timer `Uhr`, Ziehen `Zieh`, Sticker `St`/`STK`)
 - [x] rechenblick (Üben mit 9 Themen in drei Stufen und 16 Sachaufgaben; mathjs liegt lokal in `assets/mathjs/`)
-- [ ] rsa-lernpfad, mathewettbewerb-lernpfad, trigonometrie-lernpfad
+- Lernpfade bleiben, wie sie sind (Marc, 31.12.2026): rsa-lernpfad, mathewettbewerb-lernpfad, trigonometrie-lernpfad, sol-zusammenleben-schule
 - [ ] ue-dezimalzahlen-6, ue-geometrie-5, ue-geometrie-7, ue-potenzen-10, kerncurriculum-mathematik
 
 ## 3 Mathe-Spiele
@@ -40,7 +40,7 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 
 ## 5 Weitere Fächer, Gesellschaftslehre, Fächerübergreifend, Sonstiges
 - [ ] akte-wahrheit-1938, mission-erde, lichtlabor, tueren-challenge, vokabel-arena, adventsquiz, sternenglocke-escape, wichtelweg
-- [ ] sol-zusammenleben-schule, ue-zusammenleben-schule-5, kerncurriculum-gesellschaftslehre
+- [ ] ue-zusammenleben-schule-5, kerncurriculum-gesellschaftslehre
 - [ ] sitzplan-studio, klassen-cockpit, mindmap-werkstatt, los-werk, lernwerk, mitmach-werk, klassenbuch-werk, druck-werk, stundenblick, placemat, spielerunde, rubbelwerk, blattwerk, html-werkstatt, praesentations-bewertung, foerderplan-bausteine, vertretungsmappe, raetsel-des-tages, kurse-projekte, ki-guide-lehrkraefte
 - [ ] millionenquiz, blockwerk, spielesalon, turnier-arena, kritzelei
 
