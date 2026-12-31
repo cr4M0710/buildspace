@@ -3,6 +3,8 @@ Auftrag von Marc: alle bestehenden Tools nacheinander, jedes einzeln mit Prüfun
 Je Tool: überarbeiten (`bauen.py`, `stil.css`), alle Ansichten bei 390/820/1180 px hell und dunkel ansehen, Aufgaben nachrechnen, Druck ansehen, `check-site.js`, pushen, Schulspace (`tools/schulspace-ids.json`).
 Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorgfalt, Lesbarkeit und Emojis (außer Handball).
 
+**Pause (Marc, 31.12.2026):** Alle noch offenen Tools bleiben vorerst, wie sie sind. Erst weitermachen, wenn Marc es ausdrücklich sagt.
+
 ## 1 Werkstätten Mathematik
 - [x] flaechenwerkstatt
 - [x] bruch-werkstatt
