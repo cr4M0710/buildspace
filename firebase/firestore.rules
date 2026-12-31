@@ -510,6 +510,45 @@ service cloud.firestore {
     }
 
     // =================================================================
+    // Geoheft: Hefter an die Klasse austeilen
+    //   geoheft_klasse/{code}            Kopf: uid, name, n, seiten, einfach, at, bis
+    //   geoheft_klasse/{code}/teile/{i}  Inhalt in Stücken
+    // Lesen: ohne Anmeldung, aber nur mit bekanntem Code und bis „bis“.
+    // Auflisten, Anlegen und Löschen: nur das eigene Google-Konto.
+    // =================================================================
+    function gh_kopf(code) {
+      return get(/databases/$(database)/documents/geoheft_klasse/$(code)).data;
+    }
+    match /geoheft_klasse/{code} {
+      allow get: if resource != null
+        && (resource.data.bis > request.time
+            || (echtesKonto() && resource.data.uid == request.auth.uid));
+      allow list: if echtesKonto() && resource.data.uid == request.auth.uid;
+      allow create: if echtesKonto()
+        && code.matches('^[A-HJKMNP-Z2-9]{8}$')
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'n', 'seiten', 'einfach', 'at', 'bis'])
+        && request.resource.data.keys().hasAll(['uid', 'name', 'n', 'seiten', 'einfach', 'at', 'bis'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60
+        && request.resource.data.n is int && request.resource.data.n >= 1 && request.resource.data.n <= 40
+        && request.resource.data.seiten is int && request.resource.data.seiten >= 1 && request.resource.data.seiten <= 5000
+        && request.resource.data.einfach is bool
+        && request.resource.data.at == request.time
+        && request.resource.data.bis is timestamp
+        && request.resource.data.bis > request.time
+        && request.resource.data.bis < request.time + duration.value(125, 'd');
+      allow delete: if echtesKonto() && resource.data.uid == request.auth.uid;
+      match /teile/{i} {
+        allow get: if gh_kopf(code).bis > request.time;
+        allow create: if echtesKonto() && gh_kopf(code).uid == request.auth.uid
+          && i.matches('^[0-9]{1,2}$') && int(i) < gh_kopf(code).n
+          && request.resource.data.keys().hasOnly(['d'])
+          && request.resource.data.d is string && request.resource.data.d.size() <= 750000;
+        allow delete: if echtesKonto() && gh_kopf(code).uid == request.auth.uid;
+      }
+    }
+
+    // =================================================================
     // Kabine (kabine/index.html) – Training, Spiele, Termine
     // - Mannschafts-ID im Link (20 Zeichen) = Lesezugang
     // - Zu-/Absagen, Aufgaben, Abwesenheiten, Pinnwand mit anonymer
