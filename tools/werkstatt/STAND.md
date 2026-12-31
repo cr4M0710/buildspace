@@ -24,7 +24,8 @@ Handball-Apps und Spiele mit eigener Welt behalten ihren Auftritt; dort nur Sorg
 - [x] funktionsleiter (Allein-Modus neu, Klassenauswertung nach Themen)
 - [x] zufalls-labor (3D-Labor mit Jolt, 7 Versuche, Schätz-Duell; alter Zwei-Geräte-Modus entfernt, lief auf buildspace nie)
 - [x] gleichungs-waage (3D-Waage, sechs Themen, Spiel; Quelle der Waage: Objekt `W3`)
-- [ ] geoheft, rechenblick
+- [x] geoheft (Dokumente mit „Neu“ und Pfad, Konstruieren: Vorführen, Aufgaben, Abspielen; Aufbau aus `BAU` und `AUFG`)
+- [ ] rechenblick
 - [ ] rsa-lernpfad, mathewettbewerb-lernpfad, trigonometrie-lernpfad
 - [ ] ue-dezimalzahlen-6, ue-geometrie-5, ue-geometrie-7, ue-potenzen-10, kerncurriculum-mathematik
 
