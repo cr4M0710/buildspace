@@ -2135,6 +2135,32 @@ const PROGRAMS = [
     download: { href: "downloads/padwerk-mac.zip", name: "Padwerk-Mac.zip", size: "0,9 MB", type: "ZIP" },
     manual: { href: "downloads/padwerk-anleitung.pdf", name: "Padwerk-Anleitung.pdf", size: "0,4 MB", type: "PDF" },
     share: "programme/padwerk.html"
+  },
+  {
+    id: "randnotiz",
+    title: "Randnotiz",
+    version: "1.1",
+    platform: "macOS 14 oder neuer",
+    platformEn: "macOS 14 or later",
+    icon: "assets/programme/randnotiz-icon.png",
+    shot: "assets/programme/randnotiz-vorschau.jpg",
+    text: "Notizen und Aufgaben als farbige Reiter am Bildschirmrand. Maus an den Rand, und die Notiz fährt über jede App aus. Maus weg, und sie ist wieder verschwunden. Mit Checklisten, Diktat, Suche und Vorlagen für Stunde, Elterngespräch und Konferenz. Schreibst du „morgen 7:15“ in eine Aufgabe, leuchtet der Reiter zur passenden Zeit. Ein Timer zeigt die Restzeit am Rand, und „24*3,50=“ rechnet sich selbst aus. Wird der Bildschirm auf den Beamer gespiegelt, blendet Randnotiz die Notizen aus. Auf Wunsch gleicht die App mit Apple Notizen und Erinnerungen auf dem iPhone ab.",
+    textEn: "Notes and tasks as coloured tabs at the edge of your screen. Move the mouse to the edge and the note slides out over any app. Move away and it is gone again. Includes checklists, dictation, search and templates for lessons, parent meetings and staff meetings. Write a time into a task and its tab glows when it is due. A timer shows the remaining time at the edge, and “24*3,50=” works itself out. When the screen is mirrored to a projector, Randnotiz hides your notes. It can also sync with Apple Notes and Reminders on your iPhone. The app itself is in German.",
+    steps: [
+      "ZIP herunterladen und mit Doppelklick entpacken.",
+      "<b>Randnotiz</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
+      "Maus an den rechten Bildschirmrand bewegen und auf einen Namen zeigen."
+    ],
+    stepsEn: [
+      "Download the ZIP and double-click to unpack it.",
+      "Drag <b>Randnotiz</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
+      "Move the mouse to the right edge of the screen and point at a name."
+    ],
+    note: "Die Notizen liegen verschlüsselt auf deinem Mac, ohne Konto. Der iPhone-Abgleich ist anfangs aus und läuft über deine iCloud. Bei erweitertem Bildschirm bleiben die Notizen sichtbar, ⌃⌥H blendet sie aus.",
+    noteEn: "Your notes are stored encrypted on your Mac, with no account. iPhone sync is off at first and uses your own iCloud. On an extended display your notes stay visible; ⌃⌥H hides them.",
+    download: { href: "downloads/randnotiz-mac.zip", name: "Randnotiz-Mac.zip", size: "1,5 MB", type: "ZIP" },
+    manual: { href: "downloads/randnotiz-anleitung.pdf", name: "Randnotiz-Anleitung.pdf", size: "0,5 MB", type: "PDF" },
+    share: "programme/randnotiz.html"
   }
 ];
 
