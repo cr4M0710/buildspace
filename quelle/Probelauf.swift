@@ -14,7 +14,30 @@ import AppKit
     static func foto(_ o: String, _ n: String) async { let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "\(o)/\(n).png"]; try? p.run(); p.waitUntilExit() }
     static func mitte(_ r: NSRect) -> NSPoint { NSPoint(x: r.midX, y: r.midY) }
 
+    /// Zeichnet ein Fenster in dreifacher Auflösung mit durchsichtigem Grund.
+    static func bild(_ w: NSWindow, _ o: String, _ n: String) {
+        guard let v = w.contentView, let r = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(v.bounds.width) * 3, pixelsHigh: Int(v.bounds.height) * 3, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return }
+        r.size = v.bounds.size; v.cacheDisplay(in: v.bounds, to: r)
+        try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(o)/\(n).png"))
+    }
+    /// Beispielnotizen für Webseite und Anleitung.
+    static func bilder(_ o: String) async {
+        let r = Rand.s!, a = Ablage.s!, id = a.aktive.map(\.id)
+        func text(_ i: Int, _ name: String, _ t: String) { a.aendere(id[i]) { n in n.name = name; n.text = t; n.ids = []; n.stile = []; n.termine = []; n.setze(n.zeilen.map { z in var z = z; if z.istAufgabe, let (p, d) = Zeitfinder.finde(z.inhalt) { z.termin = Termin(o: p.location, l: p.length, wann: d) }; return z }) } }
+        text(0, "Schnell", "Beamer in Raum 204 flackert\n\nKlassenkasse: 24*3,50= 84")
+        text(1, "To-dos", "\(FERTIG)Arbeit 7C korrigieren\n\(OFFEN)Material kopieren morgen 7:15\n\(OFFEN)Elternbrief Fr 14 Uhr\n\(OFFEN)Halle reservieren\n\nFürs nächste Mal:\n\(PUNKT)Zirkel mitbringen\n\(PUNKT)Plakate aufhängen")
+        text(2, "Klassenfahrt", "\(FERTIG)Bus angefragt\n\(OFFEN)Zimmerliste\n\(OFFEN)Packliste austeilen")
+        for (thema, k) in [(2, "dunkel"), (1, "hell")] {
+            a.e.thema = thema; await warte(0.4)
+            r.namen = true; r.zeigt = 1; try? await Task.sleep(nanoseconds: 200_000_000); r.namen = true; r.zeigt = 1; await warte(0.02); bild(r.reiter, o, "bild-namen-\(k)")
+            for i in 0..<3 { r.oeffnen(id[i], tasten: false); await warte(0.7); bild(r.karte, o, "bild-karte\(i)-\(k)"); if i == 1 { bild(r.reiter, o, "bild-reiter-\(k)") } }
+            r.schliessen(sofort: true); await warte(0.3)
+            Fenster.s.wahl = id[1]; Fenster.s.zeigen(.suche); await warte(0.8); bild(Fenster.s.win!, o, "bild-suche-\(k)"); Fenster.s.win?.close(); await warte(0.3)
+        }
+    }
+
     static func los(_ o: String) {
+        if CommandLine.arguments.contains("--bilder") { Task { @MainActor in maus(NSPoint(x: 300, y: 300)); await warte(1); await bilder(o); exit(0) }; return }
         Task { @MainActor in
             let r = Rand.s!, a = Ablage.s!, frei = NSPoint(x: 400, y: 400)
             @MainActor func reiter(_ i: Int, gross: Bool = false) -> NSPoint { mitte(r.geo.global(gross ? r.geo.gross(i) : r.geo.klein(i))) }
