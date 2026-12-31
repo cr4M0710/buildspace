@@ -2161,6 +2161,32 @@ const PROGRAMS = [
     download: { href: "downloads/randnotiz-mac.zip", name: "Randnotiz-Mac.zip", size: "1,5 MB", type: "ZIP" },
     manual: { href: "downloads/randnotiz-anleitung.pdf", name: "Randnotiz-Anleitung.pdf", size: "0,5 MB", type: "PDF" },
     share: "programme/randnotiz.html"
+  },
+  {
+    id: "lichtsprung",
+    title: "Lichtsprung",
+    version: "1.0",
+    platform: "macOS 14 oder neuer · iPhone ohne App",
+    platformEn: "macOS 14 or later · no iPhone app needed",
+    icon: "assets/programme/lichtsprung-icon.png",
+    shot: "assets/programme/lichtsprung-vorschau.jpg",
+    text: "Wirf Fotos vom iPhone auf den Mac. Halte das iPhone neben den Bildschirm und zieh ein Foto über den Rand: Es fliegt mit einem Lichteffekt hinüber und liegt als Datei auf dem Schreibtisch. Zur Wahl stehen Regenbogen, Portal mit Rakete, Vulkan und ein Handballtor mit Torwart. Auch Videos, PDFs und ganze Stapel gehen. Auf dem iPhone brauchst du keine App, ein QR-Code verbindet beide Geräte im selben WLAN. Auf Wunsch liegt das Foto gleich in der Zwischenablage.",
+    textEn: "Throw photos from your iPhone onto your Mac. Hold the iPhone next to the screen and drag a photo over the edge: it flies across with a light effect and lands as a file on your desktop. Choose between a rainbow, a portal with a rocket, a volcano and a handball goal with a keeper. Videos, PDFs and whole stacks work too. There is no app to install on the iPhone; a QR code connects both devices on the same Wi-Fi. If you like, the photo also goes straight to the clipboard. The app itself is in German.",
+    steps: [
+      "ZIP herunterladen und mit Doppelklick entpacken.",
+      "<b>Lichtsprung</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
+      "QR-Code mit der iPhone-Kamera scannen, Fotos auswählen und zum Rand ziehen."
+    ],
+    stepsEn: [
+      "Download the ZIP and double-click to unpack it.",
+      "Drag <b>Lichtsprung</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
+      "Scan the QR code with the iPhone camera, choose photos and drag them to the edge."
+    ],
+    note: "Die Dateien gehen direkt vom iPhone zum Mac, nicht über das Internet. Die Übertragung ist mit einem Code geschützt, aber nicht verschlüsselt: Im Schul-WLAN bitte keine Fotos von Schülerinnen und Schülern senden.",
+    noteEn: "Files go straight from the iPhone to the Mac, not over the internet. The transfer is protected by a code but not encrypted, so please don't send photos of students over a school network.",
+    download: { href: "downloads/lichtsprung-mac.zip", name: "Lichtsprung-Mac.zip", size: "1,2 MB", type: "ZIP" },
+    manual: { href: "downloads/lichtsprung-anleitung.pdf", name: "Lichtsprung-Anleitung.pdf", size: "0,2 MB", type: "PDF" },
+    share: "programme/lichtsprung.html"
   }
 ];
 
