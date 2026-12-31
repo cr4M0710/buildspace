@@ -2870,6 +2870,25 @@ var qrcode = function() {
         }
         break;
       }
+      case 'nachtrag': { // Vergessenen Token nachtragen (value: false nimmt den letzten Nachtrag gleich wieder zurück)
+        if (coop || !s.tokens) err('In diesem Spiel gibt es keine Tokens.');
+        if (g.phase === 'over' || g.phase === 'seed') err('Das geht gerade nicht.');
+        const p = g.players.find(x => x.id === action.pid); if (!p) err('Ungültiger Spieler.');
+        const r = g.phase === 'reveal' && p.id === active.id ? g.result : null;
+        // Mitspieler-Geräte nur für den eigenen, gerade aufgedeckten Song; später trägt der Gastgeber nach
+        if (by !== '*' && !(by === p.id && p.id === active.id && kannNachtragen(g))) err('Das kann nur der Gastgeber nachtragen.');
+        if (action.value === false) {
+          if (!g.nach || g.nach.step !== g.step || g.nach.pid !== p.id) err('Das lässt sich nicht mehr zurücknehmen.');
+          p.tokens--; p.stats.named--; if (g.nach.runde && r) { r.tokenGained = false; delete r.named; }
+          g.nach = null; g.log.push(p.name + ': Nachtrag zurückgenommen (−1 Token)'); break;
+        }
+        if (p.tokens >= s.maxTokens) err(p.name + ' hat schon ' + s.maxTokens + ' Tokens.');
+        const runde = kannNachtragen(g) && !!r;
+        p.tokens++; p.stats.named++; if (runde) { r.named = true; r.tokenGained = true; }
+        g.nach = { pid: p.id, step: g.step + 1, runde };
+        g.log.push(p.name + ' kannte Titel & Interpret, nachgetragen (+1 Token)');
+        break;
+      }
       case 'place': {
         if (g.phase !== 'listen' && g.phase !== 'placed') err('Einordnen geht gerade nicht.');
         if (!mayAct(g, by, active.id)) err('Nicht dein Zug.');
@@ -2961,6 +2980,11 @@ var qrcode = function() {
     if (g.log.length > 250) g.log = g.log.slice(-250);
     return g;
   }
+  // „Song erkannt“ vergessen? Solange die Karte offen liegt, lässt sich der Token direkt nachtragen
+  function kannNachtragen(g) {
+    const r = g.result, a = g.players[g.turn];
+    return g.phase === 'reveal' && !!r && g.settings.tokens && !isTeam(g.settings) && !r.namedAsk && r.named === undefined && !r.bought && !r.timeout && a.tokens < g.settings.maxTokens;
+  }
   function loseToken(g, p) {
     p.tokens--; g.result.lostToken = true;
     if (p.tokens <= 0) { g.lost = true; g.phase = 'over'; g.log.push(g.settings.mode === 'solo' ? 'Keine Leben mehr' : 'Keine Tokens mehr, verloren'); }
@@ -2987,7 +3011,7 @@ var qrcode = function() {
     if (v.antworten) Object.keys(v.antworten).forEach(k => { v.antworten[k] = true; });   // nur wer, nicht was
     return v;
   }
-  const api = { newGame, reduce, naechster, offen, fits, correctIndex, publicView, rng, shuffle, DEFAULTS };
+  const api = { newGame, reduce, naechster, offen, kannNachtragen, fits, correctIndex, publicView, rng, shuffle, DEFAULTS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.HWEngine = api;
 })(this);
 ;
@@ -4695,7 +4719,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         lnk('#/decks', 'cards', 'Decks', n1(decks.length, 'Deck', 'Decks') + ' · zusammenstellen, gestalten, drucken') +
         lnk('#/join', 'phone', 'Raum beitreten', 'Mit dem eigenen Handy mitspielen') +
         lnk('#/scan', 'scan', 'Karte scannen', 'Gedruckte Karte verdeckt abspielen') + '</nav>' +
-        '<details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'Spielregeln<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Alle starten mit einer offenen Karte in ihrer Zeitleiste.</li><li>Wer dran ist, hört einen Song und legt ihn dorthin, wo er zeitlich hingehört: davor, dazwischen oder danach.</li><li>Beim Aufdecken zählt nur die Reihenfolge, nicht das genaue Jahr. Liegt die Karte richtig, bleibt sie liegen.</li><li>Mit Tokens kannst du einen Song überspringen (1), eine Karte kaufen (3) oder Einspruch erheben, wenn jemand falsch liegt (1). Einen neuen Token gibt es, wenn du Titel und Interpret nennen kannst: vor dem Aufdecken „Song erkannt“ antippen.</li><li>Wer zuerst 10 Karten hat, gewinnt. Alle, die in dieser Runde noch nicht dran waren, dürfen aber noch nachziehen. Bei Gleichstand gibt es ein Stechen.</li></ol></details><details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'So geht Bingo<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Unter „Neues Spiel“ Bingo wählen und die Kategorien aussuchen.</li><li>Wer dran ist, dreht das Rad. Es bestimmt, was alle zum Song erraten: Jahr, Jahrzehnt, Titel, Interpret und mehr.</li><li>Alle antworten, bevor die Zeit um ist. Am Handy tippt jeder für sich, an einem Gerät reihum oder auf Zettel.</li><li>Wer richtig liegt, setzt auf seiner Bingokarte ein freies Feld in der Farbe der Kategorie. Die Karten gibt es auf dem Bildschirm oder unter „Decks“ zum Ausdrucken.</li><li>Wer ein geschätztes Jahr genau trifft, darf bei jemand anderem ein Feld löschen.</li><li>Die erste volle Reihe gewinnt. Schaffen es mehrere gleichzeitig, zählen die meisten Felder, danach gibt es ein Stechen.</li></ol></details>';
+        '<details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'Spielregeln<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Alle starten mit einer offenen Karte in ihrer Zeitleiste.</li><li>Wer dran ist, hört einen Song und legt ihn dorthin, wo er zeitlich hingehört: davor, dazwischen oder danach.</li><li>Beim Aufdecken zählt nur die Reihenfolge, nicht das genaue Jahr. Liegt die Karte richtig, bleibt sie liegen.</li><li>Mit Tokens kannst du einen Song überspringen (1), eine Karte kaufen (3) oder Einspruch erheben, wenn jemand falsch liegt (1). Einen neuen Token gibt es, wenn du Titel und Interpret nennen kannst: vor dem Aufdecken „Song erkannt“ antippen. Vergessen? Dann lässt er sich nach dem Aufdecken oder später im Spielmenü nachtragen.</li><li>Wer zuerst 10 Karten hat, gewinnt. Alle, die in dieser Runde noch nicht dran waren, dürfen aber noch nachziehen. Bei Gleichstand gibt es ein Stechen.</li></ol></details><details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'So geht Bingo<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Unter „Neues Spiel“ Bingo wählen und die Kategorien aussuchen.</li><li>Wer dran ist, dreht das Rad. Es bestimmt, was alle zum Song erraten: Jahr, Jahrzehnt, Titel, Interpret und mehr.</li><li>Alle antworten, bevor die Zeit um ist. Am Handy tippt jeder für sich, an einem Gerät reihum oder auf Zettel.</li><li>Wer richtig liegt, setzt auf seiner Bingokarte ein freies Feld in der Farbe der Kategorie. Die Karten gibt es auf dem Bildschirm oder unter „Decks“ zum Ausdrucken.</li><li>Wer ein geschätztes Jahr genau trifft, darf bei jemand anderem ein Feld löschen.</li><li>Die erste volle Reihe gewinnt. Schaffen es mehrere gleichzeitig, zählen die meisten Felder, danach gibt es ein Stechen.</li></ol></details>';
     }
   };
   ACT.neu = () => go('#/play'); ACT.weiter = () => go('#/game');
@@ -5105,7 +5129,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         '<p class="small mut">' + zahl + ' Tokens, 5 je Farbe · ' + n1(bogen, 'Bogen', 'Bögen') + ' A4</p>' +
         '<button class="btn pri big" data-act="makeTokens">PDF erstellen</button><div id="pdf-out"></div>' +
         '</div><div class="panel"><h3>So werden sie gut</h3><ul class="small mut steps"><li>Mit <b>100 % / Originalgröße</b> auf festes Papier (200–300 g/m²) drucken.</li><li>Für dickere Tokens einseitig drucken, auf Pappe kleben und dann ausschneiden. Ein Kreisstanzer in der passenden Größe spart Zeit.</li><li>Die Rückseiten haben etwas Farbe über den Rand hinaus, damit beim Schneiden nichts Weißes stehen bleibt.</li></ul>' +
-        '<h3>So spielt ihr damit</h3><ul class="small mut steps"><li>Jeder startet mit 2 Tokens und hat höchstens 5.</li><li>Titel und Interpret gewusst: 1 Token dazu.</li><li>Song überspringen oder Einspruch erheben: 1 Token.</li><li>Karte kaufen: 3 Tokens.</li></ul></div></div>' +
+        '<h3>So spielt ihr damit</h3><ul class="small mut steps"><li>Jeder startet mit 2 Tokens und hat höchstens 5.</li><li>Titel und Interpret gewusst: 1 Token dazu, auch nachträglich.</li><li>Song überspringen oder Einspruch erheben: 1 Token.</li><li>Karte kaufen: 3 Tokens.</li></ul></div></div>' +
         '<div class="panel"><h3>Vorschau Bogen 1</h3><div class="grid2" id="pr-pv"></div></div>';
     },
     mount() {
@@ -5840,7 +5864,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       const darf = mine || net.role !== 'guest';
       if (ui.hold) b.push('<button class="btn pri big" data-act="zumErgebnis">Zum Ergebnis</button>');
       else if (g.result && g.result.namedAsk && tokens) b.push('<div class="frage">Hat ' + wer + ' Titel und Interpret richtig genannt?</div><button class="btn halb big" data-act="namedNo">Nein</button><button class="btn halb big pri" data-act="namedYes">Ja, +1 Token</button>');
-      else if (darf) b.push('<button class="btn pri big" data-act="' + (team && !scanMode ? 'nextDraw' : 'next') + '">' + (scanSelbst(g, g.players[E.naechster(g)]) ? ic('scan') + (g.players.length > 1 ? 'Weiter: ' + esc(g.players[E.naechster(g)].name) + ' scannt' : 'Nächste Karte scannen') : team ? 'Nächster Song' : g.players.length > 1 ? 'Weiter mit ' + esc(g.players[E.naechster(g)].name) : 'Weiter') + '</button>');
+      else if (darf) b.push((E.kannNachtragen(g) ? '<button class="btn ghost" data-act="nachtrag" data-p="' + act.id + '">Song erkannt? Token nachtragen' + tokHTML(1, 0) + '</button>' : '') + '<button class="btn pri big" data-act="' + (team && !scanMode ? 'nextDraw' : 'next') + '">' + (scanSelbst(g, g.players[E.naechster(g)]) ? ic('scan') + (g.players.length > 1 ? 'Weiter: ' + esc(g.players[E.naechster(g)].name) + ' scannt' : 'Nächste Karte scannen') : team ? 'Nächster Song' : g.players.length > 1 ? 'Weiter mit ' + esc(g.players[E.naechster(g)].name) : 'Weiter') + '</button>');
     }
     return b.length ? '<div class="bar"><div class="in">' + b.join('') + '</div></div>' : '';
   }
@@ -6201,6 +6225,21 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.named = () => { dispatch({ type: 'named', value: !net.game.named }); };
   ACT.namedYes = () => zuFrueh() || dispatch({ type: 'confirmNamed', value: true });
   ACT.namedNo = () => zuFrueh() || dispatch({ type: 'confirmNamed', value: false });
+  // Vergessenen Token nachtragen: direkt nach dem Aufdecken oder später über das Spielmenü
+  ACT.nachtrag = (el) => {
+    if (zuFrueh()) return; const m = !!el.closest('.modal'), zurueck = el.dataset.v === '0';
+    dispatch({ type: 'nachtrag', pid: el.dataset.p, value: !zurueck });
+    if (!m) return; const y = $('.modal .box').scrollTop; ACT.gameMenu(); const box = $('.modal .box'); box.style.animation = box.parentNode.style.animation = 'none'; box.scrollTop = y;
+    const n = $('.modal [data-act="nachtrag"][data-p="' + el.dataset.p + '"]'); if (n) n.focus({ preventScroll: true });
+  };
+  function nachtragHTML(g) {
+    if (net.role === 'guest' || g.settings.mode !== 'classic' || !g.settings.tokens || g.phase === 'over' || g.phase === 'seed') return '';
+    return '<h3>Token nachtragen</h3><p class="small mut">Titel und Interpret gewusst, aber „Song erkannt“ vergessen? Hier gibt es den Token auch später noch.</p><div class="col" style="gap:8px;margin-bottom:24px">' + g.players.map(p => {
+      const neu = g.nach && g.nach.step === g.step && g.nach.pid === p.id, voll = p.tokens >= g.settings.maxTokens;
+      return '<div class="prow"><span class="dot" style="' + dotS(p.color) + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><span style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(p.name) + '</b>' + tokHTML(p.tokens, g.settings.maxTokens) + '</span>' +
+        (neu ? '<button class="btn sm ghost" data-act="nachtrag" data-v="0" data-p="' + p.id + '">Zurücknehmen</button>' : '<button class="btn sm" data-act="nachtrag" data-p="' + p.id + '" aria-label="1 Token für ' + esc(p.name) + ' nachtragen"' + (voll ? ' disabled data-knopf-warum="Mehr als ' + g.settings.maxTokens + ' Tokens gehen nicht."' : '') + '>+1 Token</button>') + '</div>';
+    }).join('') + '</div>';
+  }
   ACT.viewPlayer = (el) => { ui.view = el.dataset.p; renderGame(); };
   ACT.challenge = () => {
     const g = net.game; const act = g.players[g.turn];
@@ -6216,7 +6255,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   ACT.rejoin = async () => { clearTimeout(net.nv); await verbinde(net.code, store.get('hw.myname', 'Gast')); renderGame(); };
   ACT.gameMenu = () => {
     const g = net.game;
-    modal('<h2>Spiel</h2>' + (g ? '<div class="col" style="gap:16px;margin-bottom:20px">' + g.players.map(p => '<div><div class="prow"><span class="dot" style="' + dotS(p.color) + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><b>' + esc(p.name) + '</b><span class="mut small">' + (g.settings.mode === 'bingo' ? n1(B.anzahl(p), 'Feld', 'Felder') : n1(p.timeline.length, 'Karte', 'Karten')) + '</span></div>' + (g.settings.mode === 'bingo' ? '' : '<div class="karten">' + p.timeline.map(c => songZeile(c)).join('') + '</div>') + '</div>').join('') + '</div>' : '') +
+    modal('<h2>Spiel</h2>' + (g ? nachtragHTML(g) + '<div class="col" style="gap:16px;margin-bottom:20px">' + g.players.map(p => '<div><div class="prow"><span class="dot" style="' + dotS(p.color) + '">' + esc(p.name.slice(0, 1).toUpperCase()) + '</span><b>' + esc(p.name) + '</b><span class="mut small">' + (g.settings.mode === 'bingo' ? n1(B.anzahl(p), 'Feld', 'Felder') : n1(p.timeline.length, 'Karte', 'Karten')) + '</span></div>' + (g.settings.mode === 'bingo' ? '' : '<div class="karten">' + p.timeline.map(c => songZeile(c)).join('') + '</div>') + '</div>').join('') + '</div>' : '') +
       (net.role === 'host' ? '<p class="mut">Raumcode <b style="color:var(--txt);letter-spacing:.12em">' + net.code + '</b></p>' : '') +
       (net.role !== 'guest' && pbMode() !== 'open' ? clipFeld() : '') + '<div class="col"><button class="btn pri" ' + CLOSE + '>Weiterspielen</button>' +
       (net.role !== 'guest' && curCard() ? '<a class="btn ghost" href="' + esc(R.cardLink(curCard())) + '" target="_blank" rel="noopener">Song in Spotify öffnen (verrät den Titel)</a>' : '') + (net.role !== 'guest' ? '<a class="btn ghost" href="#/">Pause, später weiterspielen</a><button class="btn danger" data-act="endGame">Spiel beenden</button>' : '<button class="btn danger" data-act="leaveRoom">Raum verlassen</button>') + '</div>');
