@@ -616,6 +616,7 @@ body.spielt #tabs{opacity:.35;pointer-events:none}
 :root[data-theme="dark"] .panel.glass{background:var(--grouped)}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .panel.glass{background:var(--grouped)}}
 .zgeist .dots,.zgeist .lsei,.zgeist .hak{display:none}.zgeist .lit{align-items:center}.lsei{white-space:nowrap}.zgeist .lseite.cur canvas,.zgeist .th canvas{outline:0}
 .zgeist>*{transition:transform .18s var(--ease),opacity .18s}.zgeist.klein>:first-child{transform:scale(.5) rotate(-3deg);opacity:.86}
+.tab{position:relative}.tab.zvor::before,.tab.znach::after{top:5px;bottom:5px;width:4px}.tab.zvor::before{left:-4px}.tab.znach::after{right:-4px}.tab.zieh{opacity:.35}.zgeist .tab{background:var(--cell);color:var(--label);border-radius:11px}.zgeist .tabx{display:none!important}.zgeist .tab{transform:translateY(24px) scale(1.05)!important}
 </style>
 <script src="knopf.js"></script>
 </head>
@@ -2917,7 +2918,7 @@ const Zieh={akt:null,
     el.addEventListener('dragstart',e=>e.preventDefault());el.addEventListener('contextmenu',e=>{if(this.akt||el.dataset.halt)e.preventDefault()});
     /* einmal begonnenes Ziehen darf die Seite nicht mehr rollen */
     el.addEventListener('touchmove',e=>{if(this.akt&&e.cancelable)e.preventDefault()},{passive:false});
-    el.addEventListener('pointerdown',e=>{if(e.button||this.akt||e.target.closest('.dots,input,.stkx')||o.darf&&!o.darf())return;const maus=e.pointerType==='mouse',x0=e.clientX,y0=e.clientY,id=e.pointerId;let t=0,letzt=[x0,y0];
+    el.addEventListener('pointerdown',e=>{if(e.button||this.akt||e.target.closest('.dots,input,.stkx,.tabx')||o.darf&&!o.darf())return;const maus=e.pointerType==='mouse',x0=e.clientX,y0=e.clientY,id=e.pointerId;let t=0,letzt=[x0,y0];
       const weg=()=>{clearTimeout(t);delete el.dataset.halt;removeEventListener('pointermove',mv);removeEventListener('pointerup',weg);removeEventListener('pointercancel',weg)},
         mv=m=>{if(m.pointerId!==id)return;letzt=[m.clientX,m.clientY];const d=Math.hypot(m.clientX-x0,m.clientY-y0);if(maus?d>6:d>9){weg();if(maus)this.los(el,o,id,letzt,[x0,y0])}};
       if(!maus){el.dataset.halt='1';t=setTimeout(()=>{weg();this.los(el,o,id,letzt,[x0,y0])},300)}
@@ -3601,23 +3602,22 @@ const Tabs={offen:[],blick:{},sig:'',
   render(c){const N=$('#tabs'),vor=N.hidden,zeig=this.sichtbar();N.hidden=!zeig;document.body.classList.toggle('mittabs',zeig);
     N.style.top=$('#top').offsetHeight+'px';
     $('#tabL').innerHTML=this.offen.map(i=>{const b=book(i),an=i===c;return `<div class="tab${an?' an':''}" data-id="${esc(i)}"><button type="button" class="tabn"${an?' aria-current="true"':''} title="${esc(b.name)}" data-knopf="kein"><i style="background:${esc(b.color)}"></i><span>${esc(b.name)}</span></button><button type="button" class="tabx" aria-label="„${esc(b.name)}“ schließen" title="Registerkarte schließen" data-knopf="kein">${svg('close')}</button></div>`}).join('');
+    if(this.offen.length>1)$$('#tabL .tab').forEach(t=>this.ziehen(t));
     const a=$('#tabL .an'),L=$('#tabL');if(a){if(a.offsetLeft<L.scrollLeft)L.scrollLeft=a.offsetLeft-12;else if(a.offsetLeft+a.offsetWidth>L.scrollLeft+L.clientWidth)L.scrollLeft=a.offsetLeft+a.offsetWidth-L.clientWidth+12}
     if(vor===zeig&&W){const ganz=Math.abs(S.z-fitZ)<.01;resize();if(ganz)fit(S.whole)}},
+  /* Reihenfolge ändern: Maus zieht sofort, Finger und Stift nach kurzem Halten */
+  ziehen(t){const id=t.dataset.id;Zieh.an(t,{rolle:()=>$('#tabL'),ziel:(x,y)=>{const N=$('#tabs').getBoundingClientRect();if(y<N.top-40||y>N.bottom+60)return null;
+    const T=$$('#tabL .tab').filter(q=>q!==t),R=T.map(q=>q.getBoundingClientRect());if(!T.length)return null;let k=R.findIndex(q=>x<q.left+q.width/2);const nach=k<0;if(nach)k=T.length-1;
+    return {el:T[k],art:nach?'nach':'vor',tu:()=>{const o=this.offen.filter(i=>i!==id),j=o.indexOf(T[k].dataset.id);o.splice(j+(nach?1:0),0,id);this.offen=o;this.sig='';this.sync()}}}})},
   merke(){this.blick[curBk()]={pid:page().id,z:S.z,ox:S.ox,oy:S.oy,W,H}},
   geh(id){if(id===curBk()||!this.da(id))return;flipFertig();commitText();closePanels();this.merke();const b=this.blick[id],ix=bookIdx(id);if(!ix.length){Lib.openBook(id);return}
     const i=b?ix.find(j=>S.doc.pages[j].id===b.pid):null;goPage(i??ix[0]);if(b&&b.z&&i!=null&&b.W===W&&b.H===H){S.z=b.z;S.ox=b.ox;S.oy=b.oy;updZoom();pcKey='';req()}},
   zu(id){const k=this.offen.indexOf(id);if(k<0)return;if(this.offen.length<2){Lib.open();return}
     if(id===curBk())this.geh(this.offen[k+1]||this.offen[k-1]);this.offen=this.offen.filter(x=>x!==id);delete this.blick[id];this.sync()},
   wire(){this.laden();$('#tabNeu').innerHTML=svg('add');$('#tabNeu').onclick=()=>Lib.open();
-    const L=$('#tabL');L.onclick=e=>{if(this.gezogen){this.gezogen=false;return}const t=e.target.closest('.tab');if(!t)return;if(e.target.closest('.tabx'))this.zu(t.dataset.id);else if(t.dataset.id===curBk()){t.scrollIntoView({block:'nearest',inline:'nearest'})}else this.geh(t.dataset.id)};
+    const L=$('#tabL');L.onclick=e=>{const t=e.target.closest('.tab');if(!t)return;if(e.target.closest('.tabx'))this.zu(t.dataset.id);else if(t.dataset.id===curBk()){t.scrollIntoView({block:'nearest',inline:'nearest'})}else this.geh(t.dataset.id)};
     L.addEventListener('auxclick',e=>{const t=e.target.closest('.tab');if(t&&e.button===1){e.preventDefault();this.zu(t.dataset.id)}});
     L.addEventListener('wheel',e=>{if(!e.deltaX&&e.deltaY){L.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
-    /* Reihenfolge mit der Maus ziehen */
-    L.addEventListener('dragstart',e=>e.preventDefault());
-    L.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button||e.target.closest('.tabx'))return;const t=e.target.closest('.tab');if(!t)return;const x0=e.clientX;let an=false;
-      const mv=v=>{if(!an&&Math.abs(v.clientX-x0)<8)return;an=true;t.classList.add('zieh');const o=$$('#tabL .tab').filter(q=>q!==t),vor=o.find(q=>{const r=q.getBoundingClientRect();return v.clientX<r.left+r.width/2});if(vor)L.insertBefore(t,vor);else L.append(t)},
-        up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);t.classList.remove('zieh');if(an){this.gezogen=true;setTimeout(()=>this.gezogen=false,60);this.offen=$$('#tabL .tab').map(q=>q.dataset.id);this.sichern()}};
-      addEventListener('pointermove',mv);addEventListener('pointerup',up)});
     addEventListener('resize',()=>{this.sig='';if(S.doc)this.sync()})}};
 /* Hefter aus „Dokumente“ öffnen sich als eigene Registerkarte, an der Stelle, an der man zuletzt war */
 {const alt=Lib.openBook;Lib.openBook=function(id){if(bookIdx(id).length&&id!==curBk()){Tabs.geh(id);$('#lib').hidden=true;$('#dlg').hidden=true;updUI();req()}else alt.call(this,id)}}
