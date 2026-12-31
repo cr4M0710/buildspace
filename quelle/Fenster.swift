@@ -6,7 +6,7 @@ import CoreImage.CIFilterBuiltins
 @MainActor final class Fenster {
     static let s = Fenster(); var win: NSWindow?
     func zeigen() {
-        if win == nil { let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 520), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false); w.title = "Lichtsprung"; w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.isReleasedWhenClosed = false; let h = NSHostingView(rootView: Ansicht(z: Zentrale.s)); h.sizingOptions = []; w.contentView = h; w.setContentSize(NSSize(width: 760, height: 540)); w.center(); win = w }
+        if win == nil { let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 520), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false); w.title = "Lichtsprung"; w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.isReleasedWhenClosed = false; let h = NSHostingView(rootView: Ansicht(z: Zentrale.s)); h.sizingOptions = []; h.safeAreaRegions = []; w.contentView = h; w.setContentSize(NSSize(width: 760, height: 540)); w.center(); win = w }
         NSApp.activate(ignoringOtherApps: true); win?.makeKeyAndOrderFront(nil)
     }
 }
