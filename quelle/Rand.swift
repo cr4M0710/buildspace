@@ -136,7 +136,7 @@ final class Wirt<V: View>: NSHostingView<V> {
         let a = ablage.aktive, f = NSFont.systemFont(ofSize: 13, weight: .semibold)
         let b = (a.map(\.name) + ["Neue Notiz"]).map { ($0 as NSString).size(withAttributes: [.font: f]).width }.max() ?? 80
         // visibleFrame: Reiter stehen neben dem Dock und unter der Menüleiste, nie darunter.
-        geo = Geo(seite: ablage.e.seite, sicht: schirm.visibleFrame, anzahl: a.count, pos: ablage.e.pos, pille: min(max(b + 64, 124), 230).rounded())
+        geo = Geo(seite: ablage.e.seite, sicht: schirm.visibleFrame, anzahl: a.count, pos: ablage.e.pos, pille: min(max(b + 78, 132), 240).rounded())
         beamer = ablage.e.beamerSchutz && NSScreen.screens.contains { CGDisplayIsInMirrorSet(Self.nummer($0)) != 0 }
         if !beamer { trotzdem = false }
         for p in [reiter, karte] {
