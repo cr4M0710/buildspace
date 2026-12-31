@@ -1,0 +1,24 @@
+name: Lichtsprung bauen
+on:
+  push:
+    branches: [lichtsprung-bau]
+permissions:
+  contents: write
+jobs:
+  bauen:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./bauen.sh "$RUNNER_TEMP/aus"
+      - name: Probelauf
+        run: |
+          mkdir -p fotos; set -o pipefail; perl -e 'alarm 180; exec @ARGV' "$RUNNER_TEMP/aus/Lichtsprung.app/Contents/MacOS/Lichtsprung" --probelauf "$PWD/fotos" 2>&1 | tee fotos/protokoll.txt
+      - name: Ablegen
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/aus" && ditto -c -k --keepParent Lichtsprung.app Lichtsprung.zip && cp Lichtsprung.zip "$GITHUB_WORKSPACE/"; cd "$GITHUB_WORKSPACE"
+          for f in fotos/*.png; do sips -Z 1400 "$f" >/dev/null; done
+          git config user.name "lichtsprung-bau"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A . && git commit -qm "Lichtsprung: gebaut [still]" && git push -q
