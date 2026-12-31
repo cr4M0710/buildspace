@@ -33,11 +33,12 @@ import WebKit
             (async()=>{const r=await fetch('/vorschau/portal.jpg'),b=await r.blob();const t=new DataTransfer();for(const n of ['Foto A.jpg','Foto B.jpg'])t.items.add(new File([b],n,{type:'image/jpeg'}));const i=document.getElementById('fotos');i.files=t.files;i.dispatchEvent(new Event('change'))})();0
             """
             _ = try? await v.evaluateJavaScript(js); await warte(1.5)
+            _ = try? await v.evaluateJavaScript("B.still=false;0"); _ = try? await z.buehne.web.evaluateJavaScript("B.still=false;0")   // die Bau-Maschine hat „Bewegung reduzieren“ an
             for (i, e) in EFFEKTE.enumerated() {
                 z.effekt = e.0; await warte(0.4)
                 _ = try? await v.evaluateJavaScript("window.F=(t,x,y)=>(t==='mousedown'?document.querySelector('.b'):window).dispatchEvent(new MouseEvent(t,{clientX:x,clientY:y,bubbles:true}));window.R=document.querySelector('.b').getBoundingClientRect();F('mousedown',R.x+50,R.y+50);0")
                 for s in 1...14 { _ = try? await v.evaluateJavaScript("F('mousemove',\(70 - s * 3)+R.x,R.y+50+\(s * 6));0"); await warte(0.03) }
-                await warte(0.9); pruef("\(e.1): Bühne sichtbar", z.buehne.sichtbar); await foto(o, "2-\(i)-\(e.0)-a"); _ = try? await v.evaluateJavaScript("F('mouseup',30,200);0"); await warte([0.2, 0.35, 0.95, 0.6][i]); await foto(o, "2-\(i)-\(e.0)-b"); await warte(4.5)
+                await warte(0.9); pruef("\(e.1): Bühne sichtbar", z.buehne.sichtbar); await foto(o, "2-\(i)-\(e.0)-a"); _ = try? await v.evaluateJavaScript("F('mouseup',30,200);0"); await warte([0.1, 0.35, 0.9, 0.5][i]); await foto(o, "2-\(i)-\(e.0)-b"); await warte(4.5)
                 pruef("\(e.1): angekommen", fm.fileExists(atPath: ziel.appendingPathComponent(i == 0 ? "Foto A.jpg" : "Foto A \(i + 1).jpg").path), (try? fm.contentsOfDirectory(atPath: ziel.path)) ?? []); pruef("\(e.1): Bühne wieder weg", !z.buehne.sichtbar)
             }
             if let r = try? await z.buehne.web.evaluateJavaScript("[!!B.licht.gl,innerWidth,innerHeight,devicePixelRatio].join()") { print("Bühne:", r) }

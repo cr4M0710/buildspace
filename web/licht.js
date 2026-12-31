@@ -26,7 +26,7 @@ void main(){
     float x=(l-A)/B+.5;
     float w=smoothstep(0.,.35,x)*(1.-smoothstep(.6,1.,x));
     vec3 s=.5+.5*cos(6.2832*((1.-x)*.86+vec3(.06,.70,.38)-.10));
-    s=mix(s,vec3(1.),.34);
+    s.g*=.90; s=mix(s,vec3(1.),.34);
     float ra=w*p*mix(.40,.56,h)*(1.-smoothstep(.2,1.,b));
     float ne=(1.-smoothstep(R,A,l))*p*.34*aus;
     ra=max(ra,0.); vec3 rc=s*ra+vec3(.96,.97,1.)*ne*(1.-ra); float raA=ra+ne*(1.-ra);

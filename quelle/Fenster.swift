@@ -6,7 +6,7 @@ import CoreImage.CIFilterBuiltins
 @MainActor final class Fenster {
     static let s = Fenster(); var win: NSWindow?
     func zeigen() {
-        if win == nil { let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 520), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false); w.title = "Lichtsprung"; w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.isReleasedWhenClosed = false; w.contentView = NSHostingView(rootView: Ansicht(z: Zentrale.s)); w.center(); win = w }
+        if win == nil { let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 520), styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false); w.title = "Lichtsprung"; w.titlebarAppearsTransparent = true; w.titleVisibility = .hidden; w.isReleasedWhenClosed = false; let h = NSHostingView(rootView: Ansicht(z: Zentrale.s)); h.sizingOptions = []; w.contentView = h; w.setContentSize(NSSize(width: 760, height: 540)); w.center(); win = w }
         NSApp.activate(ignoringOtherApps: true); win?.makeKeyAndOrderFront(nil)
     }
 }
@@ -17,6 +17,7 @@ func qrBild(_ t: String) -> NSImage {
 }
 struct Ansicht: View {
     @ObservedObject var z: Zentrale
+    let ruhig = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     let ton = Color(red: 0.23, green: 0.29, blue: 0.88)
     var body: some View {
         HStack(spacing: 0) {
@@ -49,9 +50,10 @@ struct Ansicht: View {
                 HStack { Text("Ablegen in"); Spacer(); Label(z.ordner.lastPathComponent == "Desktop" ? "Schreibtisch" : FileManager.default.displayName(atPath: z.ordner.path), systemImage: "folder").foregroundStyle(.secondary).lineLimit(1); Button("Ändern …") { waehle() } }
                 Toggle("Danach gleich einsetzen können (in die Zwischenablage legen)", isOn: $z.kopieren)
                 Toggle("Beim Anmelden starten", isOn: Binding(get: { z.autostart }, set: { z.setzeAutostart($0) }))
+                if ruhig { Label("Auf diesem Mac ist „Bewegung reduzieren“ an. Darum läuft immer der ruhige Regenbogen.", systemImage: "info.circle").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
                 Spacer(minLength: 0)
             }.font(.system(size: 13)).padding(EdgeInsets(top: 40, leading: 24, bottom: 20, trailing: 24))
-        }.frame(width: 760, height: 520).ignoresSafeArea()
+        }.frame(maxWidth: .infinity, maxHeight: .infinity).ignoresSafeArea()
     }
     func waehle() { let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false; p.canCreateDirectories = true; p.prompt = "Hier ablegen"; p.directoryURL = z.ordner; if p.runModal() == .OK, let u = p.url { z.ordner = u } }
 }
