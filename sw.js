@@ -7,7 +7,7 @@
    Schriften kommen immer zuerst aus dem Cache. Offline läuft alles weiter.
    Die Tool-Seiten werden in Ruhe vorab geladen, wenn die Startseite fertig
    ist (Nachricht "vorladen" aus app.js), damit nichts beim Spielen bremst. */
-const CACHE = 'buildspace-v64';
+const CACHE = 'buildspace-v65';
 /* Bibliotheken von Fremd-Servern (three.js, PeerJS, QR, Schriften) landen in
    einem eigenen Cache, der Versions-Wechsel überlebt — sie sind fest
    versioniert und ändern sich nicht. */
@@ -186,6 +186,8 @@ async function precachePosts() {
       if ((neu || pruefen) && res && res.ok) {
         const html = await res.text();
         const re = /<(?:script|link)[^>]+(?:src|href)=["'](https:\/\/[^"']+)["']/gi;
+        /* Bibliotheken aus assets/ (z. B. mathjs) gleich mitnehmen, damit das Tool offline rechnet */
+        for (const l of html.matchAll(/<script[^>]+src=["'](assets\/[^"']+\.js)["']/gi)) if (!(await cache.match(schluessel(l[1])))) await holen(l[1]);
         let t;
         while ((t = re.exec(html))) {
           try { if (CDN_HOSTS.includes(new URL(t[1]).hostname)) libs.add(t[1]); } catch (e) {}
