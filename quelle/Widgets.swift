@@ -53,7 +53,7 @@ extension View { func zahl(_ g: CGFloat, _ w: Font.Weight = .semibold) -> some V
 struct Ring: View {
     let wert: Double, farbe: Color, dicke: CGFloat
     var body: some View {
-        ZStack { Circle().stroke(farbe.opacity(0.2), lineWidth: dicke); Circle().trim(from: 0, to: max(0.004, min(1, wert))).stroke(farbe, style: StrokeStyle(lineWidth: dicke, lineCap: .round)).rotationEffect(.degrees(-90)) }
+        ZStack { Circle().stroke(farbe.opacity(0.2), lineWidth: dicke); Circle().trim(from: 0, to: min(1, max(0, wert))).stroke(farbe, style: StrokeStyle(lineWidth: dicke, lineCap: .round)).rotationEffect(.degrees(-90)).opacity(wert > 0.002 ? 1 : 0) }
             .padding(dicke / 2).animation(.spring(duration: 0.6), value: wert)
     }
 }
@@ -212,7 +212,7 @@ struct WetterW: View {
             }
         } else { Kachel(l: l, d: d) { Image(systemName: w.fehler ? "wifi.slash" : "cloud.sun").font(.system(size: T * 0.36)).foregroundStyle(.secondary).symbolEffect(.pulse, isActive: !w.fehler) } }
     }
-    private func bild(_ n: String, _ g: CGFloat) -> some View { Group { if d.stil == 1 { Image(systemName: n).wetterfarbe() } else { Image(systemName: n).symbolRenderingMode(.multicolor) } }.font(.system(size: g * 0.86)) }
+    private func bild(_ n: String, _ g: CGFloat) -> some View { Group { if d.stil == 1 { Wetterzeichen(n: n) } else { Image(systemName: n).symbolRenderingMode(.multicolor) } }.font(.system(size: g * 0.86)) }
 }
 struct Cover: View {
     let g: CGFloat, e: CGFloat; @ObservedObject var m = Musik.s

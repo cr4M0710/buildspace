@@ -49,7 +49,7 @@ struct Ding: Codable, Identifiable, Equatable {
 
     /// Breite in Kacheleinheiten.
     var breite: CGFloat {
-        switch art { case .trenner: 0.22; case .raumwahl: 0.26; default: art.istSymbol ? 1 : [1, 1, 2.2, 3.75][min(max(groesse, 1), 3)] }
+        switch art { case .trenner: 0.22; case .raumwahl: 0.26; default: art.istSymbol ? 1 : (art == .musik && groesse == 3 ? 4.5 : [1, 1, 2.2, 3.75][min(max(groesse, 1), 3)]) }
     }
     var anzeige: String { name ?? (pfad.map { FileManager.default.displayName(atPath: $0) } ?? art.titel) }
 }
