@@ -45,7 +45,7 @@ enum AppleDock {
     static func waechter(_ pid: pid_t, _ sicherung: URL) -> Never {
         signal(SIGINT, SIG_IGN)
         if kill(pid, 0) == 0 {
-            let q = kqueue(); var e = kevent(ident: UInt(pid), filter: Int16(EVFILT_PROC), flags: UInt16(EV_ADD | EV_ONESHOT), fflags: UInt32(bitPattern: NOTE_EXIT), data: 0, udata: nil)
+            let q = kqueue(); var e = kevent(ident: UInt(pid), filter: Int16(EVFILT_PROC), flags: UInt16(EV_ADD | EV_ONESHOT), fflags: UInt32(NOTE_EXIT), data: 0, udata: nil)
             var r = kevent(ident: 0, filter: 0, flags: 0, fflags: 0, data: 0, udata: nil)
             if kevent(q, &e, 1, nil, 0, nil) >= 0 { _ = kevent(q, nil, 0, &r, 1, nil) }
         }
