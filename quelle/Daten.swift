@@ -213,13 +213,13 @@ func himmel(_ c: Int, tag: Bool) -> (text: String, symbol: String) {
     }
     private func tu(_ b: String) { guard let q = quelle else { return }; Task { _ = await skript("tell application id \"\(q.rawValue)\" to \(b)"); try? await Task.sleep(nanoseconds: 250_000_000); await fragen() } }
     func spiel() {
-        if quelle == nil { let q: Quelle = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Quelle.spotify.rawValue) != nil ? .spotify : .music; if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: q.rawValue) { NSWorkspace.shared.openApplication(at: u, configuration: .init()) }; return }
+        if quelle == nil { let q: Quelle = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Quelle.spotify.rawValue) != nil ? .spotify : .music; if let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: q.rawValue) { NSWorkspace.shared.openApplication(at: u, configuration: NSWorkspace.OpenConfiguration()) }; return }
         stelle = position(); stelleUm = Date(); laeuft.toggle(); tu("playpause")      // Anzeige sofort, App folgt
     }
     func weiter() { tu("next track") }
     func zurueck() { tu("previous track") }
     func springe(_ s: Double) { stelle = s; stelleUm = Date(); tu("set player position to \(Int(s))") }
-    func oeffnen() { if let q = quelle, let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: q.rawValue) { NSWorkspace.shared.openApplication(at: u, configuration: .init()) } }
+    func oeffnen() { if let q = quelle, let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: q.rawValue) { NSWorkspace.shared.openApplication(at: u, configuration: NSWorkspace.OpenConfiguration()) } }
 }
 
 // MARK: Kalender und Erinnerungen

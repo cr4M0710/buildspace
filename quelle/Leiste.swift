@@ -302,13 +302,13 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         default: if blase?.element === e { blaseZu() } else { zeigeBlase(e) }
         }
     }
-    static func oeffne(_ z: String) { if z.contains("://"), let u = URL(string: z), ["http", "https", "shortcuts", "mailto"].contains(u.scheme?.lowercased() ?? "") { NSWorkspace.shared.open(u) } else { let u = URL(fileURLWithPath: z); if z.hasSuffix(".app") { NSWorkspace.shared.openApplication(at: u, configuration: .init()) } else { NSWorkspace.shared.open(u) } } }
+    static func oeffne(_ z: String) { if z.contains("://"), let u = URL(string: z), ["http", "https", "shortcuts", "mailto"].contains(u.scheme?.lowercased() ?? "") { NSWorkspace.shared.open(u) } else { let u = URL(fileURLWithPath: z); if z.hasSuffix(".app") { NSWorkspace.shared.openApplication(at: u, configuration: NSWorkspace.OpenConfiguration()) } else { NSWorkspace.shared.open(u) } } }
     private func appKlick(_ e: Element) {
         guard let p = e.ding.pfad else { return }
         guard p.hasSuffix(".app") else { Self.oeffne(p); return }
         if !FileManager.default.fileExists(atPath: p) { schildText("App nicht gefunden", true); return }
         if let a = laeuft(p) { if a.isActive, a.bundleIdentifier != "com.apple.finder" { a.hide(); return } } else { e.huepft = CACurrentMediaTime(); wecken() }
-        NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: p), configuration: .init())      // öffnet auch minimierte Fenster wieder
+        NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: p), configuration: NSWorkspace.OpenConfiguration())      // öffnet auch minimierte Fenster wieder
     }
     func zeigeBlase(_ e: Element) { blaseZu(); setzeUnter(nil); schildDa.ziel = 0; blase = Blase(e, self); wecken(); Zentrale.s.sammeln() }
     func blaseZu() { guard let b = blase else { return }; blase = nil; b.zu(); Zentrale.s.sammeln(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { MainActor.assumeIsolated { Zentrale.s.maus() } } }
@@ -383,7 +383,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
             switch z.ding.art {
             case .papierkorb: NSWorkspace.shared.recycle(d) { _, _ in DispatchQueue.main.async { MainActor.assumeIsolated { Papierkorb.voll = true; self.symboleNeu(.papierkorb) } } }
             case .ordner: Ordner.bewege(d, nach: z.ding.pfad ?? ""); symboleNeu(.ordner)
-            default: if let q = z.ding.pfad { NSWorkspace.shared.open(d, withApplicationAt: URL(fileURLWithPath: q), configuration: .init()) } }
+            default: if let q = z.ding.pfad { NSWorkspace.shared.open(d, withApplicationAt: URL(fileURLWithPath: q), configuration: NSWorkspace.OpenConfiguration()) } }
             haptik(); return true
         }
         guard let a = abwurf, let n = elemente.firstIndex(where: { $0 === a }) else { return false }
