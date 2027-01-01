@@ -117,7 +117,7 @@ final class FeldPanel: NSPanel { override var canBecomeKey: Bool { true }; overr
     private func kasten(_ k: Kachel) -> NSRect { let g = G * k.s.x; return NSRect(x: k.x.x - scroll.x * W - g / 2, y: k.y.x - g / 2, width: g, height: g) }
     @objc private func bild(_ link: CADisplayLink) {
         let t0 = CACurrentMediaTime(); defer { if messen { arbeit.append(CACurrentMediaTime() - t0) } }; if messen { bildzeiten.append(t0) }
-        let jetzt = link.targetTimestamp, dt = CGFloat(letzte == 0 ? link.duration : min(jetzt - letzte, 0.05)); letzte = jetzt; let schnell = ruhig; var ruht = true
+        let jetzt = link.targetTimestamp, dt = CGFloat(letzte == 0 ? 1.0 / 120 : min(jetzt - letzte, 0.05)); letzte = jetzt; let schnell = ruhig; var ruht = true
         func f(_ x: inout Feder, _ d: CGFloat, _ b: CGFloat) { if x.ruht, x.x == x.ziel { return }; if schnell { x.sofort() } else { x.schritt(dt, dauer: d, federn: b) }; if !x.ruht { ruht = false } }
         f(&auf, auf.ziel > 0.5 ? 0.34 : 0.22, 0); f(&ordnerDa, 0.36, offen != nil ? 0.1 : 0); if !wischt { f(&scroll, 0.42, 0) } else { ruht = false }
         CATransaction.begin(); CATransaction.setDisableActions(true)

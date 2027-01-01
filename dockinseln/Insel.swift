@@ -150,7 +150,7 @@ struct Schild: View { let t: String; var weg = false
     // MARK: Ein Bild
     @objc private func bild(_ link: CADisplayLink) {
         let t0 = CACurrentMediaTime(); defer { if messen { arbeit.append(CACurrentMediaTime() - t0) } }; if messen { bildzeiten.append(t0) }
-        let jetzt = link.targetTimestamp, dt = CGFloat(letzte == 0 ? link.duration : min(jetzt - letzte, 0.05)); letzte = jetzt
+        let jetzt = link.targetTimestamp, dt = CGFloat(letzte == 0 ? 1.0 / 120 : min(jetzt - letzte, 0.05)); letzte = jetzt
         let schnell = ruhig; var ruht = true
         func f(_ x: inout Feder, _ d: CGFloat, _ b: CGFloat = 0.12) { if schnell { x.sofort() } else { x.schritt(dt, dauer: d, federn: b) }; if !x.ruht { ruht = false } }
         f(&lupe, lupe.ziel > lupe.x ? 0.24 : 0.34, 0); f(&schildDa, 0.2, 0); f(&klapp, 0.38, 0); f(&weg, 0.36, 0)
@@ -304,11 +304,11 @@ final class Buehne: NSView { weak var l: InselSicht?
             for j in 0..<n { let b = Double(j) / Double(n), v = 1 / Double(n); for (d, a) in [(0.0, 0.0), (0.32, 0.0), (0.5, 0.26 * Double(st)), (0.68, 0.0)] { o.append(NSNumber(value: b + d * v)); c.append(CGColor(srgbRed: 1, green: 0.95, blue: 0.8, alpha: min(0.6, a))) } }; c.append(c[0]); o.append(1)
             g.colors = c; g.locations = o; let a = CABasicAnimation(keyPath: "transform.rotation.z"); a.fromValue = 0; a.toValue = -2 * Double.pi; a.duration = 38; a.repeatCount = .infinity; a.isRemovedOnCompletion = false; g.add(a, forKey: "dreh"); ebene.addSublayer(g); strahl = g }
         if i.schnee { let e = CAEmitterLayer(); e.emitterShape = .line; e.renderMode = .unordered
-            e.emitterCells = [(0.07, 9.0), (0.11, 15.0)].map { g, v in let c = CAEmitterCell(); c.contents = Self.punkt(0.35); c.birthRate = 5 * st; c.lifetime = 14; c.velocity = CGFloat(v) * m; c.velocityRange = 5; c.emissionLongitude = -.pi / 2; c.emissionRange = 0.5; c.scale = CGFloat(g) * m; c.scaleRange = CGFloat(g) * 0.5; c.alphaRange = 0.35; c.xAcceleration = 0.5; c.color = CGColor(gray: 1, alpha: 0.95); return c }
+            e.emitterCells = [(0.08, 17.0), (0.125, 27.0)].map { g, v in let c = CAEmitterCell(); c.contents = Self.punkt(0.35); c.birthRate = 6 * st; c.lifetime = 16; c.velocity = CGFloat(v) * m; c.velocityRange = 5; c.emissionLongitude = -.pi / 2; c.emissionRange = 0.5; c.scale = CGFloat(g) * m; c.scaleRange = CGFloat(g) * 0.5; c.alphaRange = 0.35; c.xAcceleration = 0.5; c.color = CGColor(gray: 1, alpha: 0.95); return c }
             e.beginTime = CACurrentMediaTime() - 10; ebene.addSublayer(e); schnee = e }
-        if i.feuerwerk { let e = CAEmitterLayer(); e.emitterShape = .line; e.renderMode = .additive
-            let r = CAEmitterCell(); r.birthRate = 0.9 * st; r.lifetime = 0.9; r.velocity = 44 * m; r.velocityRange = 26 * m; r.emissionLongitude = .pi / 2; r.emissionRange = 0.5; r.contents = Self.punkt(0.3); r.scale = 0.05 * m; r.color = CGColor(srgbRed: 0.75, green: 0.6, blue: 0.6, alpha: 1); r.redRange = 0.5; r.greenRange = 0.8; r.blueRange = 0.8
-            let b = CAEmitterCell(); b.birthRate = 900; b.beginTime = 0.84; b.duration = 0.05; b.lifetime = 0.95; b.lifetimeRange = 0.3; b.velocity = 30 * m; b.velocityRange = 10 * m; b.emissionRange = 2 * .pi; b.yAcceleration = -14; b.scale = 0.075 * m; b.scaleSpeed = -0.05 * m; b.alphaSpeed = -0.9; b.contents = Self.punkt(0.3); b.color = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+        if i.feuerwerk { let e = CAEmitterLayer(); e.emitterShape = .line; e.renderMode = .unordered
+            let r = CAEmitterCell(); r.birthRate = 1.5 * st; r.lifetime = 0.9; r.velocity = 44 * m; r.velocityRange = 26 * m; r.emissionLongitude = .pi / 2; r.emissionRange = 0.5; r.contents = Self.punkt(0.3); r.scale = 0.05 * m; r.color = CGColor(srgbRed: 0.9, green: 0.65, blue: 0.6, alpha: 1); r.redRange = 0.3; r.greenRange = 0.7; r.blueRange = 0.8
+            let b = CAEmitterCell(); b.birthRate = 1000; b.beginTime = 0.84; b.duration = 0.05; b.lifetime = 0.95; b.lifetimeRange = 0.3; b.velocity = 38 * m; b.velocityRange = 10 * m; b.emissionRange = 2 * .pi; b.yAcceleration = -14; b.scale = 0.14 * m; b.scaleSpeed = -0.07 * m; b.alphaSpeed = -0.7; b.contents = Self.punkt(0.3); b.color = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
             r.emitterCells = [b]; e.emitterCells = [r]; ebene.addSublayer(e); feuer = e }
     }
     func lege(_ r: CGRect, quer: Bool) {
