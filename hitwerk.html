@@ -4825,7 +4825,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         '<label class="chk"><input type="checkbox" data-deck-chk="frontIcons"' + (d.frontIcons !== false ? ' checked' : '') + '> Symbole auf der Vorderseite</label></div>' +
         '<div class="field"><div class="lb">Symbole (' + d.icons.length + ' gewählt, bis zu 4 werden verteilt)</div><div class="iconpick">' + Object.keys(ICONS).map(k => '<button data-act="toggleIcon" data-k="' + k + '" aria-pressed="' + d.icons.includes(k) + '" class="' + (d.icons.includes(k) ? 'on' : '') + '">' + iconSVG(k) + ICONS[k].n + '</button>').join('') + '</div></div>' +
         '</div></details>' +
-        '<div class="panel"><h3>Karten</h3>' + (d.cards.length > 7 ? histo(d) : '') +
+        '<div class="panel"><h3>Karten</h3>' + (d.cards.length > 7 ? histo(d.cards, 'edDek', x => ed.dek === x) : '') +
         (flagged ? '<div class="row b" style="margin:8px 0"><span class="small warn">Bei ' + n1(flagged, 'Karte', 'Karten') + ' hat Hitwerk das Jahr korrigiert. Kurz prüfen:</span><span class="row"><button class="btn sm' + (ed.f === 'jahr' ? ' on' : '') + '" data-act="edF" data-v="jahr">Nur diese zeigen</button><button class="btn sm ghost" data-act="yearAllOk">Alle bestätigen</button></span></div>' : '') +
         '<input type="search" placeholder="Titel, Interpret oder Jahr suchen" aria-label="Karten durchsuchen" id="card-q" value="' + esc(ed.q) + '" style="margin:10px 0">' +
         '<div class="list" id="card-list">' + cardRows(d) + '</div>' +
@@ -4846,11 +4846,12 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   };
   const dek = (y) => Math.floor(y / 10) * 10;
   const dekName = (x) => x >= 2000 ? x + 'er' : (x % 100) + 'er';
-  function histo(d) {
-    const ys = d.cards.map(c => +c.year).filter(y => y > 1800); if (!ys.length) return '';
+  // Verteilung der Karten auf die Jahrzehnte, Balken filtern beim Antippen (act = Aktion, an = ist gewählt?)
+  function histo(cards, act, an) {
+    const ys = cards.map(c => +c.year).filter(y => y > 1800); if (!ys.length) return '';
     const a = dek(Math.min(...ys)), b = dek(Math.max(...ys)); const n = {}; ys.forEach(y => { n[dek(y)] = (n[dek(y)] || 0) + 1; }); const mx = Math.max(...Object.values(n));
     let h = '<div class="histo" role="group" aria-label="Karten je Jahrzehnt, antippen zum Filtern">';
-    for (let x = a; x <= b; x += 10) h += '<button data-act="edDek" data-v="' + x + '" class="' + (ed.dek === x ? 'on' : '') + '" aria-label="' + x + 'er: ' + (n[x] || 0) + ' Karten"' + (n[x] ? '' : ' disabled') + '><span class="n">' + (n[x] || '') + '</span><i style="height:' + Math.round((n[x] || 0) / mx * 60) + 'px"></i><span>' + String(x % 100).padStart(2, '0') + 'er</span></button>';
+    for (let x = a; x <= b; x += 10) h += '<button data-act="' + act + '" data-v="' + x + '" class="' + (an(x) ? 'on' : '') + '" aria-pressed="' + an(x) + '" aria-label="' + x + 'er: ' + (n[x] || 0) + ' Karten"' + (n[x] ? '' : ' disabled') + '><span class="n">' + (n[x] || '') + '</span><i style="height:' + Math.round((n[x] || 0) / mx * 60) + 'px"></i><span>' + String(x % 100).padStart(2, '0') + 'er</span></button>';
     return h + '</div>';
   }
   ACT.edDek = (el) => { const v = +el.dataset.v; ed.dek = ed.dek === v ? null : v; rerender(); };
@@ -5329,6 +5330,13 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     setup.decks.map(deckById).filter(Boolean).forEach(d => d.cards.forEach(c => { if (c.year && (ohneFilter || !setup.decades.length || setup.decades.includes(dek(c.year)))) out.push([c, d]); }));
     return out;
   }
+  // Alle gewählten Decks zusammen: wie viele Songs aus welchem Jahrzehnt
+  function verteilungHTML() {
+    const k = poolCards(true).map(([c]) => c), n = setup.decks.length, f = setup.decades;
+    return '<div class="row b" style="margin-top:16px;min-height:44px;flex-wrap:nowrap"><div><b>Verteilung</b><div class="small mut">' + n1(k.length, 'Song', 'Songs') + (n > 1 ? ' aus ' + n + ' Decks' : '') + ' · ' + spanne(k) + '</div></div>' +
+      (f.length ? '<button class="btn sm ghost" style="flex:none" data-act="decade" data-v="0">Alle Jahre</button>' : '') + '</div>' + histo(k, 'decade', x => f.includes(x)) +
+      '<p class="small mut" style="margin:0">' + (f.length ? 'Im Spiel: ' + f.slice().sort().map(dekName).join(', ') + ' mit ' + n1(poolCards().length, 'Song', 'Songs') : 'Tippe auf Jahrzehnte, um nur diese zu spielen.') + '</p>';
+  }
   VIEWS.play = {
     html(preDeck) {
       if (preDeck && deckById(preDeck) && ui.pre !== preDeck) { setup.decks = [preDeck]; ui.pre = preDeck; }
@@ -5353,7 +5361,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         '<div class="panel"><div class="row b"><h3 style="margin:0">Welche Songs?</h3><a href="#/decks" class="small">Decks bearbeiten</a></div>' +
         '<div class="shelf">' + decks.map(d => { const on = setup.decks.includes(d.id); return '<button class="cover wahl' + (on ? ' on' : '') + '" data-act="pickDeck" data-id="' + esc(d.id) + '" aria-pressed="' + on + '">' + coverSVG(d) + '<span class="pick">' + ic('check') + '</span><b class="small">' + esc(d.name) + '</b><span class="mut small">' + n1(d.cards.length, 'Karte', 'Karten') + '</span></button>'; }).join('') +
         libs.map(l => '<button class="cover wahl" data-act="libAdd" data-k="' + l.key + '" aria-label="' + esc(l.name) + ' hinzufügen">' + coverSVG(Object.assign(newDeck(l.name, l.genre), { cards: l.cards })) + '<span class="pick" style="color:#fff">' + ic('plus') + '</span><b class="small">' + esc(l.name) + '</b><span class="mut small">' + l.cards.length + ' Karten</span></button>').join('') + '</div>' +
-        (alle.length > 1 && !scan ? '<div class="chips" style="margin-top:8px"><button class="chip' + (setup.decades.length ? '' : ' on') + '" data-act="decade" data-v="0">Alle Jahre</button>' + alle.map(x => '<button class="chip' + (setup.decades.includes(x) ? ' on' : '') + '" data-act="decade" data-v="' + x + '">' + dekName(x) + '</button>').join('') + '</div>' : '') + '</div>' +
+        (alle.length > 1 && !scan ? verteilungHTML() : '') + '</div>' +
         '<div class="panel"><h3>Woher kommt die Musik?</h3><div class="col" style="gap:8px">' +
         opt('playback', 'preview', 'Hörproben', '30 Sekunden pro Song, direkt hier. Kein Konto nötig.') +
         opt('playback', 'connect', 'Spotify, verdeckt', 'Ganze Songs über deine Spotify-App, ohne dass der Titel in Hitwerk erscheint. Braucht Premium.') +
