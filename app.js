@@ -2187,6 +2187,32 @@ const PROGRAMS = [
     download: { href: "downloads/lichtsprung-mac.zip", name: "Lichtsprung-Mac.zip", size: "1,2 MB", type: "ZIP" },
     manual: { href: "downloads/lichtsprung-anleitung.pdf", name: "Lichtsprung-Anleitung.pdf", size: "0,2 MB", type: "PDF" },
     share: "programme/lichtsprung.html"
+  },
+  {
+    id: "dockwerk",
+    title: "Dockwerk",
+    version: "1.0.1",
+    platform: "macOS 14 oder neuer",
+    platformEn: "macOS 14 or later",
+    icon: "assets/programme/dockwerk-icon.png",
+    shot: "assets/programme/dockwerk-vorschau.jpg",
+    text: "Ein eigenes Dock mit kleinen Widgets. Neben deinen Apps liegen Uhr, Wetter, Termine, Erinnerungen, Musik, Fokus-Timer, Klänge und die Werte deines Macs. Ein Klick öffnet bei den meisten eine Karte mit mehr. Für die Schule zeigt Dockwerk, wie lange die Stunde noch dauert. Verschiedene Leisten für Alltag, Schule und Fokus wechselst du mit zwei Fingern oder automatisch nach Uhrzeit. Farben, Größe und Lupe stellst du selbst ein. Dockwerk ersetzt Apples Dock oder läuft daneben, und beim Beenden kommt Apples Dock wieder zurück.",
+    textEn: "Your own Dock with small widgets. Next to your apps you get a clock, weather, events, reminders, music, a focus timer, sounds and your Mac's stats. Clicking most of them opens a card with more. For school, Dockwerk shows how much of the lesson is left. Switch between different bars for everyday life, school and focus with two fingers, or automatically by time of day. Colours, size and magnification are up to you. Dockwerk replaces Apple's Dock or runs next to it, and Apple's Dock comes back when you quit. The app itself is in German.",
+    steps: [
+      "ZIP herunterladen und mit Doppelklick entpacken.",
+      "<b>Dockwerk</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
+      "Wählen, ob Dockwerk Apples Dock ersetzt. Dann unter Einstellungen › <b>Inhalte</b> deinen Ort und deine Stundenzeiten eintragen."
+    ],
+    stepsEn: [
+      "Download the ZIP and double-click to unpack it.",
+      "Drag <b>Dockwerk</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
+      "Choose whether Dockwerk replaces Apple's Dock. Then set your town and lesson times under Einstellungen › <b>Inhalte</b>."
+    ],
+    note: "Dockwerk sammelt nichts. Ins Internet gehen nur die Wetterabfrage und Ortssuche bei Open-Meteo und das Laden des Albumbilds von Spotify. Termine und Erinnerungen bleiben auf deinem Mac.",
+    noteEn: "Dockwerk collects nothing. It only goes online for weather and town search at Open-Meteo and to load album covers from Spotify. Events and reminders stay on your Mac.",
+    download: { href: "downloads/dockwerk-mac.zip", name: "Dockwerk-Mac.zip", size: "2,6 MB", type: "ZIP" },
+    manual: { href: "downloads/dockwerk-anleitung.pdf", name: "Dockwerk-Anleitung.pdf", size: "1,2 MB", type: "PDF" },
+    share: "programme/dockwerk.html"
   }
 ];
 
