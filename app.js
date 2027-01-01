@@ -2213,6 +2213,58 @@ const PROGRAMS = [
     download: { href: "downloads/dockwerk-mac.zip", name: "Dockwerk-Mac.zip", size: "2,8 MB", type: "ZIP" },
     manual: { href: "downloads/dockwerk-anleitung.pdf", name: "Dockwerk-Anleitung.pdf", size: "1,2 MB", type: "PDF" },
     share: "programme/dockwerk.html"
+  },
+  {
+    id: "kachelfeld",
+    title: "Kachelfeld",
+    version: "1.0",
+    platform: "macOS 14 oder neuer",
+    platformEn: "macOS 14 or later",
+    icon: "assets/programme/kachelfeld-icon.png",
+    shot: "assets/programme/kachelfeld-vorschau.jpg",
+    text: "Alle deine Apps im Vollbild, so wie früher im Launchpad. Du blätterst durch Seiten, legst Ordner an und findest jede App, sobald du lostippst. Ein Klick auf „Ordnen“ sortiert alles nach Zweck in Ordner, mit Vorschau und Rückgängig. Das Suchfeld rechnet auch und gibt Fragen ans Web oder an Claude weiter. Symbole zeigt Kachelfeld auf Wunsch einheitlich in Rauch, als Punktraster oder in einer Farbe. Öffnen kannst du es mit einer Fingergeste, einem Tastenkürzel, einer Bildschirmecke oder aus dem Dock.",
+    textEn: "All your apps in full screen, the way Launchpad used to show them. Flip through pages, make folders and find any app as soon as you start typing. One click on “Ordnen” sorts everything into folders by purpose, with preview and undo. The search field also does sums and passes questions on to the web or Claude. If you like, icons appear in one matching style: smoke, dot matrix or a single colour. Open it with a trackpad gesture, a keyboard shortcut, a screen corner or from the Dock. The app itself is in German.",
+    steps: [
+      "ZIP herunterladen und mit Doppelklick entpacken.",
+      "<b>Kachelfeld</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
+      "Mit <b>ctrl + alt + K</b> öffnen. Für die Trackpad-Geste Apples eigene App-Geste ausschalten: Systemeinstellungen › Trackpad › <b>Weitere Gesten</b>."
+    ],
+    stepsEn: [
+      "Download the ZIP and double-click to unpack it.",
+      "Drag <b>Kachelfeld</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
+      "Open it with <b>ctrl + alt + K</b>. To use the trackpad gesture, turn off Apple's own apps gesture: System Settings › Trackpad › <b>More Gestures</b>."
+    ],
+    note: "Kachelfeld sammelt nichts und geht selbst nicht ins Internet. Nur „Im Web suchen“ und „Claude fragen“ geben deinen Suchtext an DuckDuckGo oder Claude in deinem Browser weiter.",
+    noteEn: "Kachelfeld collects nothing and does not go online itself. Only “Im Web suchen” and “Claude fragen” pass your search text to DuckDuckGo or Claude in your browser.",
+    download: { href: "downloads/kachelfeld-mac.zip", name: "Kachelfeld-Mac.zip", size: "979 KB", type: "ZIP" },
+    manual: { href: "downloads/kachelfeld-anleitung.pdf", name: "Kachelfeld-Anleitung.pdf", size: "263 KB", type: "PDF" },
+    share: "programme/kachelfeld.html"
+  },
+  {
+    id: "dockinseln",
+    title: "Dockinseln",
+    version: "1.0",
+    platform: "macOS 14 oder neuer",
+    platformEn: "macOS 14 or later",
+    icon: "assets/programme/dockinseln-icon.png",
+    shot: "assets/programme/dockinseln-vorschau.jpg",
+    text: "Beliebig viele kleine Docks, genau da, wo du sie brauchst. Jede Insel bekommt eigene Apps, Ordner, Dateien und Webseiten, liegt waagerecht oder senkrecht und lässt sich frei verschieben und einklappen. Du wählst, auf welchem Bildschirm sie liegt und ob sie über den Fenstern bleibt, auf dem Schreibtisch liegt oder sich am Rand versteckt. Liquid Glass, Farben, Rand, Lupe und Symbole stellst du für jede Insel selbst ein, dazu gibt es Schnee, Strahlen und Feuerwerk. Apples Dock bleibt, wie es ist.",
+    textEn: "As many small docks as you like, exactly where you need them. Each island gets its own apps, folders, files and websites, sits horizontally or vertically, and can be moved freely and collapsed. You choose which screen it is on and whether it stays above windows, rests on the desktop or hides at the edge. Liquid Glass, colours, border, magnification and icons are set per island, plus snow, rays and fireworks. Apple's Dock stays as it is. The app itself is in German.",
+    steps: [
+      "ZIP herunterladen und mit Doppelklick entpacken.",
+      "<b>Dockinseln</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
+      "Drei Inseln sind schon da. Am Griff ziehen verschiebt sie, ein Rechtsklick öffnet die Einstellungen, <b>ctrl + alt + I</b> blendet alle aus und ein."
+    ],
+    stepsEn: [
+      "Download the ZIP and double-click to unpack it.",
+      "Drag <b>Dockinseln</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
+      "Three islands are already there. Drag the handle to move them, right-click for settings, and press <b>ctrl + alt + I</b> to hide or show them all."
+    ],
+    note: "Dockinseln geht nicht ins Internet und sammelt nichts.",
+    noteEn: "Dockinseln does not go online and collects nothing.",
+    download: { href: "downloads/dockinseln-mac.zip", name: "Dockinseln-Mac.zip", size: "940 KB", type: "ZIP" },
+    manual: { href: "downloads/dockinseln-anleitung.pdf", name: "Dockinseln-Anleitung.pdf", size: "896 KB", type: "PDF" },
+    share: "programme/dockinseln.html"
   }
 ];
 
