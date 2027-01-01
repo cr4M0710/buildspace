@@ -42,10 +42,11 @@ import SwiftUI
             Takt.s.an(false); beispiel(); await warte(0.6); await foto(o, "01-alltag")
             pruef("steht still, wenn nichts passiert", l.steht)
             // Lupe und Bildrate
-            let app = l.elemente.filter { $0.ding.art == .app }[2], q = l.panel.convertToScreen(app.r); l.bildzeiten = []; l.messen = true
+            let app = l.elemente.filter { $0.ding.art == .app }[2], q = l.panel.convertToScreen(app.r); l.bildzeiten = []; l.messen = true; let t0 = CACurrentMediaTime()
             await gleite(NSPoint(x: q.midX, y: q.midY)); for _ in 0..<2 { await gleite(NSPoint(x: q.midX + 200, y: q.midY), .mouseMoved, 40); await gleite(NSPoint(x: q.midX, y: q.midY), .mouseMoved, 40) }
             l.messen = false; await warte(0.4); await foto(o, "02-lupe"); pruef("Lupe", app.r.width > l.T * 1.38, app.r.width / l.T)
-            let z = l.bildzeiten.sorted(); print(String(format: "Bilder: %d, Median %.1f ms, 95 %% unter %.1f ms, längstes %.1f ms", z.count, z[z.count / 2] * 1000, z[z.count * 95 / 100] * 1000, z.last! * 1000))
+            let z = zip(l.bildzeiten.dropFirst(), l.bildzeiten).map { $0 - $1 }.sorted(); print("Bilder \(l.bildzeiten.count), erstes nach \(String(format: "%.0f", ((l.bildzeiten.first ?? 0) - t0) * 1000)) ms")
+            if z.count > 20 { print(String(format: "Bildabstand Median %.1f ms, 95 Prozent unter %.1f ms, längster %.1f ms", z[z.count / 2] * 1000, z[z.count * 95 / 100] * 1000, z.last! * 1000)) }
             await gleite(frei); await warte(0.6); pruef("wieder ruhig", l.steht && abs(app.r.width - l.T) < 0.5)
             // Karten
             for (a, n) in [(Art.uhr, "kalender"), (.wetter, "wetter")] { if let p = l.mitte(a) { await klick(p); await warte(0.5); pruef("Karte \(n)", l.blaseOffen); await foto(o, "03-\(n)"); await klick(p); await warte(0.4); pruef("Karte \(n) zu", !l.blaseOffen) } }

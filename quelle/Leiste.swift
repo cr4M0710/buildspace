@@ -154,7 +154,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
 
     // MARK: Ein Bild
     @objc private func bild(_ link: CADisplayLink) {
-        let jetzt = link.targetTimestamp; let dt = CGFloat(letzte == 0 ? link.duration : min(jetzt - letzte, 0.05)); if messen, letzte > 0 { bildzeiten.append(jetzt - letzte) }; letzte = jetzt
+        let jetzt = link.targetTimestamp; let dt = CGFloat(letzte == 0 ? link.duration : min(jetzt - letzte, 0.05)); if messen { bildzeiten.append(CACurrentMediaTime()) }; letzte = jetzt
         let schnell = ruhig; var ruht = true
         func f(_ x: inout Feder, _ d: CGFloat, _ b: CGFloat = 0.12) { if schnell { x.sofort() } else { x.schritt(dt, dauer: d, federn: b) }; if !x.ruht { ruht = false } }
         f(&lupe, lupe.ziel > lupe.x ? 0.24 : 0.34, 0); f(&versatz, versteckt ? 0.34 : 0.42, versteckt ? 0 : 0.18); f(&schildDa, 0.22, 0)
