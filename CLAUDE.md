@@ -39,7 +39,8 @@ Wenn Marc „stell das auf buildspace“, „neues Tool“ o. Ä. schreibt, imme
    <script defer src="tour.js"></script>
    ```
    `tour.js` startet beim ersten Besuch automatisch (einmal pro Gerät), lässt sich überspringen und hängt oben rechts einen „?“-Knopf an. Felder und Optionen (`has`, `click`, `pos`, `btnStyle`, `button`) stehen oben in `tour.js`. Selektoren müssen auf dem Startbildschirm sichtbar sein, sonst erscheint der Schritt mittig.
-5. **Eintrag in `posts-data.js` ergänzen** – ans **Ende** des Arrays anhängen, im selben Format wie die bestehenden Einträge (3 Leerzeichen Einrückung, doppelte Anführungszeichen, Komma nach jedem Objekt).
+5. **App-Symbol erstellen** (immer): Motiv in `tools/grafiken/app-icons/motive.py`, dann `python3 tools/grafiken/app-icons/bauen.py <slug>` (siehe „Zum Home-Bildschirm hinzugefügt“).
+6. **Eintrag in `posts-data.js` ergänzen** – ans **Ende** des Arrays anhängen, im selben Format wie die bestehenden Einträge (3 Leerzeichen Einrückung, doppelte Anführungszeichen, Komma nach jedem Objekt).
 
 ### Felder eines Eintrags
 
@@ -98,7 +99,7 @@ Jede Seite lädt im `<head>` (nicht `defer`) `<script src="knopf.js"></script>` 
 
 ## Zum Home-Bildschirm hinzugefügt
 
-Liegt ein einzelnes Tool als App auf dem Home-Bildschirm, blendet `knopf.js` die Website-Extras aus (Zurück, QR-Aushang, Freigeben, Bewertung, „Passt dazu“). Wer die buildspace-Startseite als App nutzt, behält sie. Neue Website-Extras dort (`bs-app-css`) ergänzen. Eigenes App-Symbol: `<name>.webmanifest` + `apple-touch-icon` (Beispiel `geoheft.webmanifest`, `assets/geoheft/`). **Alle Freizeit-Tools** haben ein eigenes Symbol: `assets/app-icons/<slug>-{32,180,192,512}.png`, Vektor-Original in `assets/app-icons/svg/<slug>.svg` (1024 × 1024, vollflächig ohne runde Ecken, ein großes Motiv mit Licht von oben, Farben des Tools). Bei neuen Freizeit-Tools ebenso ergänzen.
+Liegt ein einzelnes Tool als App auf dem Home-Bildschirm, blendet `knopf.js` die Website-Extras aus (Zurück, QR-Aushang, Freigeben, Bewertung, „Passt dazu“). Wer die buildspace-Startseite als App nutzt, behält sie. Neue Website-Extras dort (`bs-app-css`) ergänzen. **Jedes Tool und jedes Spiel hat ein eigenes, hochwertiges App-Symbol** (Marcs Vorgabe, auch für alle neuen, ohne Nachfrage): Motiv in `tools/grafiken/app-icons/motive.py` ergänzen, `python3 tools/grafiken/app-icons/bauen.py <slug>` zeichnet SVG und PNGs nach `assets/app-icons/`, trägt sie in den `<head>` ein und legt `<slug>.webmanifest` an; danach in 512 und 32 px ansehen. Gestaltungsregeln in `LIESMICH.md` daneben. `check-site.js` meldet fehlende Symbole als Fehler. Ändert sich der Inhalt eines Tools stark, das Symbol mit anpassen. Ausnahmen mit eigenem Symbolordner: Vereins-Apps (HSG-Wappen) und Geoheft.
 
 ## Mehrere Geräte in einer Lobby (`lobby.js`)
 

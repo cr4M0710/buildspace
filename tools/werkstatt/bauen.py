@@ -46,8 +46,10 @@ def seite(slug, titel, beschreibung, css, body, js, tour, extra_head='', extra_s
 <title>{titel}</title>
 <meta name="theme-color" content="#F3F6FB">
 <meta name="description" content="{beschreibung}">
-{meta}<link rel="icon" href="assets/icon-v3-192.png" type="image/png">
-<link rel="apple-touch-icon" href="assets/icon-v3-180.png">
+{meta}<link rel="icon" type="image/png" sizes="32x32" href="assets/app-icons/{slug}-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/app-icons/{slug}-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/app-icons/{slug}-180.png">
+<link rel="manifest" href="{slug}.webmanifest">
 <link rel="stylesheet" href="assets/fonts/inter.css"><link rel="stylesheet" href="assets/fonts/bricolage-grotesque.css">
 <link rel="stylesheet" href="assets/fonts/fredoka.css"><link rel="stylesheet" href="assets/fonts/nunito.css">
 <script>(function(){{var l="modern";try{{l=localStorage.getItem("buildspace:werkstatt-look")||l}}catch(e){{}}document.documentElement.setAttribute("data-look",l==="dunkel"?"dunkel":"modern")}})()</script>

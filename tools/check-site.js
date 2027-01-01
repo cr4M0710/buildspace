@@ -142,6 +142,15 @@ const index = read("index.html");
 })();
 
 /* ---------- Ausgabe ---------- */
+/* ---------- Eigenes App-Symbol je Tool (tools/grafiken/app-icons/LIESMICH.md) ---------- */
+[...new Set(posts.map((p) => p.url).filter((u) => !/^https?:/.test(u)).map((u) => u.split(/[?#]/)[0]))].forEach((file) => {
+  const abs = path.join(root, file); if (!fs.existsSync(abs)) return;
+  const html = fs.readFileSync(abs, "utf8"), tag = (html.match(/<link\b[^>]*rel="apple-touch-icon"[^>]*>/) || [""])[0], href = (tag.match(/href="([^"]+)"/) || [])[1], mf = ((html.match(/<link\b[^>]*rel="manifest"[^>]*>/) || [""])[0].match(/href="([^"]+)"/) || [])[1];
+  const da = (h) => h && fs.existsSync(path.join(path.dirname(abs), h));
+  if (!href || /icon-v3-/.test(href) || !da(href)) err(`${file}: eigenes App-Symbol fehlt (python3 tools/grafiken/app-icons/bauen.py ${file.replace(/\.html$/, "")})`);
+  else if (!da(mf)) err(`${file}: .webmanifest fehlt`);
+});
+
 const unique = new Set(posts.map((p) => p.url));
 console.log(`Geprüft: ${posts.length} Einträge, ${unique.size} verschiedene Seiten.`);
 if (warnings.length) { console.log(`\n${warnings.length} Hinweis(e):`); warnings.forEach((w) => console.log("  ! " + w)); }
