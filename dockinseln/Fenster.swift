@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor final class Fenster: ObservableObject { static let s = Fenster()
     @Published var wahl = ""; @Published var reiter = 0; private(set) var win: NSWindow?
     func zeigen(_ id: String?) { if let id { wahl = id } else if Lager.insel(wahl) == nil { wahl = Lager.s.e.inseln.first?.id ?? "" }
-        if win == nil { win = einstellungsFenster("Dockinseln", NSSize(width: 900, height: 620), Haupt()) }; NSApp.activate(ignoringOtherApps: true); win?.makeKeyAndOrderFront(nil) } }
+        if win == nil { win = einstellungsFenster("Dockinseln", NSSize(width: 940, height: 620), Haupt()) }; NSApp.activate(ignoringOtherApps: true); win?.makeKeyAndOrderFront(nil) } }
 
 struct Haupt: View { @ObservedObject var f = Fenster.s; @ObservedObject var s = Lager.s
     var body: some View { HStack(spacing: 0) {
@@ -14,7 +14,7 @@ struct Haupt: View { @ObservedObject var f = Fenster.s; @ObservedObject var s = 
             ScrollView { VStack(spacing: 4) { ForEach(s.e.inseln) { i in InselZeile(i: i, an: f.wahl == i.id) } } }
             HStack(spacing: 2) { knopf("plus", "Neue Insel") { f.wahl = Lager.neue() }; knopf("plus.square.on.square", "Duplizieren") { if let i = Lager.insel(f.wahl) { f.wahl = Lager.neue(wie: i) } }.disabled(Lager.insel(f.wahl) == nil)
                 knopf("trash", "Löschen") { Lager.loesche(f.wahl); f.wahl = s.e.inseln.first?.id ?? "" }.disabled(Lager.insel(f.wahl) == nil); knopf("arrow.uturn.backward", "Letzte Änderung zurücknehmen") { Lager.zurueck(); if Lager.insel(f.wahl) == nil { f.wahl = s.e.inseln.last?.id ?? "" } }.disabled(!Lager.kannZurueck); Spacer(); knopf("questionmark.circle", "Hilfe und Allgemeines") { f.wahl = "hilfe" } }
-        }.padding(.top, 44).padding(.horizontal, 12).padding(.bottom, 10).frame(width: 232).background(.primary.opacity(0.035))
+        }.padding(.top, 44).padding(.horizontal, 12).padding(.bottom, 10).frame(width: 264).background(.primary.opacity(0.035))
         Divider()
         if let n = s.e.inseln.firstIndex(where: { $0.id == f.wahl }) { Detail(i: Binding(get: { s.e.inseln.indices.contains(n) ? s.e.inseln[n] : Insel() }, set: { if s.e.inseln.indices.contains(n) { s.e.inseln[n] = $0 } })).id(f.wahl) }
         else if f.wahl == "hilfe" { HilfeS() }
