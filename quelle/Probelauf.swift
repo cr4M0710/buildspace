@@ -12,14 +12,22 @@ import SwiftUI
     static func beispiel() {
         let k = Calendar.current, h = k.date(from: DateComponents(year: 2027, month: 1, day: 11, hour: 10, minute: 9, second: 36))!; Takt.s.fest = h; Takt.s.jetzt = h
         let t0 = k.startOfDay(for: h).timeIntervalSince1970, c = [3, 61, 61, 3, 2, 1, 0, 2]
-        Wetter.s.probe = true; Wetter.s.d = WetterDaten(current: .init(temperature_2m: 6.4, apparent_temperature: 3.1, weather_code: 2, is_day: 1, wind_speed_10m: 14, relative_humidity_2m: 71), hourly: .init(time: (0..<48).map { t0 + Double($0) * 3600 }, temperature_2m: (0..<48).map { 3 + 5 * sin((Double($0) - 8) / 24 * 2 * .pi) }, weather_code: (0..<48).map { c[$0 % 8] }, precipitation_probability: (0..<48).map { Double($0 * 7 % 60) }, is_day: (0..<48).map { (8...16).contains($0 % 24) ? 1 : 0 }), daily: .init(time: (0..<7).map { t0 + Double($0) * 86400 }, weather_code: [2, 61, 3, 0, 1, 71, 73], temperature_2m_max: [8, 7, 9, 11, 10, 3, 2], temperature_2m_min: [2, 3, 4, 1, 2, -2, -4], precipitation_probability_max: [10, 80, 30, 0, 5, 70, 80], sunrise: (0..<7).map { t0 + Double($0) * 86400 + 30000 }, sunset: (0..<7).map { t0 + Double($0) * 86400 + 60000 }))
+        var zeit: [Double] = [], grad: [Double] = [], code: [Int] = [], nass: [Double?] = [], hell: [Int] = []
+        for i in 0..<48 { let w: Double = (Double(i) - 8) / 24 * 2 * Double.pi; zeit.append(t0 + Double(i) * 3600); grad.append(3 + 5 * sin(w)); code.append(c[i % 8]); nass.append(Double(i * 7 % 60)); hell.append((8...16).contains(i % 24) ? 1 : 0) }
+        var tage: [Double] = [], auf: [Double] = [], unter: [Double] = []
+        for i in 0..<7 { let t: Double = t0 + Double(i) * 86400; tage.append(t); auf.append(t + 30000); unter.append(t + 60000) }
+        let jetzt = WetterDaten.Jetzt(temperature_2m: 6.4, apparent_temperature: 3.1, weather_code: 2, is_day: 1, wind_speed_10m: 14, relative_humidity_2m: 71)
+        let st = WetterDaten.Stunden(time: zeit, temperature_2m: grad, weather_code: code, precipitation_probability: nass, is_day: hell)
+        let tg = WetterDaten.Tage(time: tage, weather_code: [2, 61, 3, 0, 1, 71, 73], temperature_2m_max: [8, 7, 9, 11, 10, 3, 2], temperature_2m_min: [2, 3, 4, 1, 2, -2, -4], precipitation_probability_max: [10, 80, 30, 0, 5, 70, 80], sunrise: auf, sunset: unter)
+        Wetter.s.probe = true; Wetter.s.d = WetterDaten(current: jetzt, hourly: st, daily: tg)
         Kal.s.probe = true; Kal.s.darfTermine = true; Kal.s.darfAufgaben = true
-        Kal.s.termine = [("Mathe 7C", 10, 25, 45, NSColor.systemBlue), ("Fachkonferenz", 13, 30, 90, .systemOrange), ("Training HSG", 18, 30, 90, .systemGreen)].map { Termin(id: $0.0, titel: $0.0, von: k.date(bySettingHour: $0.1, minute: $0.2, second: 0, of: h)!, bis: k.date(bySettingHour: $0.1, minute: $0.2, second: 0, of: h)!.addingTimeInterval(Double($0.3) * 60), ganztags: false, farbe: $0.4) }
+        func termin(_ n: String, _ st: Int, _ mi: Int, _ d: Double, _ f: NSColor) -> Termin { let v = k.date(bySettingHour: st, minute: mi, second: 0, of: h)!; return Termin(id: n, titel: n, von: v, bis: v.addingTimeInterval(d * 60), ganztags: false, farbe: f) }
+        Kal.s.termine = [termin("Mathe 7C", 10, 25, 45, .systemBlue), termin("Fachkonferenz", 13, 30, 90, .systemOrange), termin("Training", 18, 30, 90, .systemGreen)]
         Kal.s.aufgaben = [Aufgabe(id: "1", titel: "Arbeit 7C korrigieren", wann: h.addingTimeInterval(9000)), Aufgabe(id: "2", titel: "iPads aufladen"), Aufgabe(id: "3", titel: "Hallenzeiten melden")]
         let m = Musik.s; m.quelle = .spotify; m.titel = "Morgenlicht"; m.wer = "Beispielband"; m.dauer = 214; m.stelle = 83; m.stelleUm = h; m.laeuft = true
         m.setze(NSImage(size: NSSize(width: 300, height: 300), flipped: false) { r in NSGradient(colors: [NSColor(hex: 0xF29F4B), NSColor(hex: 0xB43E63), NSColor(hex: 0x2B2A5E)])!.draw(in: r, angle: -60); NSColor(hex: 0xFFE3A8).setFill(); NSBezierPath(ovalIn: NSRect(x: 95, y: 110, width: 110, height: 110)).fill(); return true })
         let s = System.s; s.probe = true; s.cpu = 0.27; s.ram = 0.62; s.frei = 312_000_000_000; s.ganz = 994_000_000_000; s.akku = 0.83; s.hatAkku = true; s.rest = 412; s.rein = 1_840_000; s.raus = 212_000
-        s.vCpu = (0..<40).map { 0.22 + 0.13 * sin(Double($0) * 0.7) + 0.08 * sin(Double($0) * 1.9) }; s.vRam = (0..<40).map { 0.6 + 0.02 * sin(Double($0) * 0.4) }; s.vRein = (0..<40).map { max(0, 1.1e6 + 1e6 * sin(Double($0) * 0.45)) }; s.vRaus = (0..<40).map { max(0, 2e5 + 1.6e5 * cos(Double($0) * 0.6)) }
+        for i in 0..<40 { let x = Double(i); let a: Double = 0.13 * sin(x * 0.7), b: Double = 0.08 * sin(x * 1.9); s.vCpu[i] = 0.22 + a + b; s.vRam[i] = 0.6 + 0.02 * sin(x * 0.4); s.vRein[i] = max(0, 1.1e6 + 1e6 * sin(x * 0.45)); s.vRaus[i] = max(0, 2e5 + 1.6e5 * cos(x * 0.6)) }
         s.prozesse = [("Safari", 12.4, 812), ("Musik", 3.1, 241), ("Mail", 1.2, 388), ("Finder", 0.6, 143), ("Kalender", 0.3, 118)]
     }
     static func los(_ o: String) {
