@@ -30,6 +30,13 @@ import SwiftUI
         for i in 0..<40 { let x = Double(i); let a: Double = 0.13 * sin(x * 0.7), b: Double = 0.08 * sin(x * 1.9); s.vCpu[i] = 0.22 + a + b; s.vRam[i] = 0.6 + 0.02 * sin(x * 0.4); s.vRein[i] = max(0, 1.1e6 + 1e6 * sin(x * 0.45)); s.vRaus[i] = max(0, 2e5 + 1.6e5 * cos(x * 0.6)) }
         s.prozesse = [("Safari", 12.4, 812), ("Musik", 3.1, 241), ("Mail", 1.2, 388), ("Finder", 0.6, 143), ("Kalender", 0.3, 118)]
     }
+    /// Scharfe Einzelbilder ohne Hintergrund für Webseite und Anleitung.
+    static func bilder(_ o: String) {
+        func schreib<V: View>(_ v: V, _ n: String) { if let c = Leiste.rendern(v, 3) { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(o)/\(n).png")) } }
+        let apps = ["/System/Library/CoreServices/Finder.app", "/Applications/Safari.app", "/System/Applications/Mail.app", "/System/Applications/Calendar.app", "/System/Applications/Notes.app"].map { Ding(art: .app, pfad: $0) }
+        for (i, v) in Vorlage.alle.enumerated() { var r = Raum(name: v.name); r.dinge = Array(apps.prefix(i == 0 ? 5 : 3)); v.anwenden(&r); schreib(MiniLeiste(r: r, T: 56).environment(\.colorScheme, .light), "bild-leiste-\(v.name)") }
+        for (d, n) in [(Art.wetter, "wetter"), (.fokus, "fokus"), (.cpu, "system"), (.stunde, "stunde")] { schreib(BlasenInhalt(d: Ding(art: d)).padding(18).background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(hex: 0xF7F8F8))).environment(\.colorScheme, .light), "bild-karte-\(n)") }
+    }
     static func los(_ o: String) {
         // Größter Bildschirm, den die Bau-Maschine hergibt, damit die Fotos scharf sind
         if let l = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode] { print("Auflösungen: " + Set(l.map { "\($0.width)x\($0.height)@\($0.pixelWidth)" }).sorted().joined(separator: " ")); if let b = l.filter({ $0.width >= 1280 && $0.width <= 1728 && $0.isUsableForDesktopGUI() }).max(by: { ($0.pixelWidth, $0.width) < ($1.pixelWidth, $1.width) }) { CGDisplaySetDisplayMode(CGMainDisplayID(), b, nil) } }
@@ -41,6 +48,7 @@ import SwiftUI
             await warte(1); await foto(o, "00-echt"); pruef("Leiste da", l.panel.isVisible && l.elemente.count > 8, l.elemente.count); pruef("passt auf den Bildschirm", l.leisteR.minX > 0 && l.leisteR.maxX < l.panel.frame.width, l.leisteR)
             Takt.s.an(false); beispiel(); await warte(0.6); await foto(o, "01-alltag")
             pruef("steht still, wenn nichts passiert", l.steht)
+            bilder(o)
             // Lupe und Bildrate
             let app = l.elemente.filter { $0.ding.art == .app }[2], q = l.panel.convertToScreen(app.r); l.bildzeiten = []; l.messen = true; let t0 = CACurrentMediaTime()
             await gleite(NSPoint(x: q.midX, y: q.midY)); for _ in 0..<2 { await gleite(NSPoint(x: q.midX + 200, y: q.midY), .mouseMoved, 40); await gleite(NSPoint(x: q.midX, y: q.midY), .mouseMoved, 40) }
