@@ -1,0 +1,27 @@
+name: Dockinseln und Kachelfeld bauen
+on:
+  push:
+    branches: [inselfeld-bau]
+permissions:
+  contents: write
+concurrency: inselfeld
+jobs:
+  bauen:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen und prüfen
+        run: |
+          osascript -e 'tell application "System Events" to tell every desktop to set picture to "/System/Library/Desktop Pictures/Sonoma.heic"' || true
+          for N in Dockinseln Kachelfeld; do F="$PWD/fotos/$N"; rm -rf "$F"; mkdir -p "$F"; A="$RUNNER_TEMP/aus/$N.app/Contents/MacOS/$N"
+          { ./bauen.sh $N "$RUNNER_TEMP/aus" && { perl -e 'alarm 240; exec @ARGV' "$A" --probelauf "$F" -AppleLanguages "(de)" -AppleLocale de_DE; E=$?; echo "Ende: $E"; if [ $E -gt 1 ]; then ls -t ~/Library/Logs/DiagnosticReports/$N* 2>/dev/null | head -1 | xargs -I{} python3 -c "import json,sys; t=open(sys.argv[1]).read().split('\n',1)[1]; d=json.loads(t); print(d.get('exception'),d.get('asi')); [print(f.get('symbol'),f.get('sourceFile'),f.get('sourceLine')) for f in d['threads'][d['faultingThread']]['frames'][:25]]" {}; fi
+            echo "--- Echter Start"; "$A" -AppleLanguages "(de)" & P=$!; sleep 7; screencapture -x "$F/30-start.png"; sleep 8; ps -o %cpu,rss,time -p $P; kill $P; }; } > "$F/protokoll.txt" 2>&1 || true; tail -80 "$F/protokoll.txt"; done
+      - name: Ablegen
+        if: always()
+        run: |
+          for N in Dockinseln Kachelfeld; do rm -f $N.zip; (cd "$RUNNER_TEMP/aus" && test -x $N.app/Contents/MacOS/$N && ditto -c -k --keepParent $N.app "$GITHUB_WORKSPACE/$N.zip") || true; done
+          for f in fotos/*/*.png; do sips -s format jpeg -s formatOptions 82 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"; done
+          git config user.name "inselfeld-bau"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A . && git commit -qm "Dockinseln und Kachelfeld: gebaut [still]" && git push -q
