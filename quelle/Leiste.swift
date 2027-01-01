@@ -259,7 +259,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         let a = ordne(0, 0); var ziel = i
         while ziel + 1 < elemente.count, x > a.ruheX[ziel + 1] + elemente[ziel + 1].ding.breite * T * 0.5 { ziel += 1 }
         while ziel > 0, elemente[ziel - 1].ding.art != .raumwahl, x < a.ruheX[ziel - 1] + elemente[ziel - 1].ding.breite * T * 0.5 { ziel -= 1 }
-        if ziel != i { let v = Dictionary(uniqueKeysWithValues: zip(elemente.map(ObjectIdentifier.init), a.ruheX).map { ($0, $1) }); elemente.remove(at: i); elemente.insert(e, at: ziel); let n = ordne(0, 0).ruheX; for (j, x) in elemente.enumerated() where x !== e { x.dx.x += (v[ObjectIdentifier(x)] ?? n[j]) - n[j] }; haptik() }
+        if ziel != i { let v = Dictionary(uniqueKeysWithValues: zip(elemente.map { ObjectIdentifier($0) }, a.ruheX).map { ($0, $1) }); elemente.remove(at: i); elemente.insert(e, at: ziel); let n = ordne(0, 0).ruheX; for (j, x) in elemente.enumerated() where x !== e { x.dx.x += (v[ObjectIdentifier(x)] ?? n[j]) - n[j] }; haptik() }
     }
     func hoch(_ p: NSPoint) {
         Zeiger.s.gedrueckt = nil; let g = gedrueckt; gedrueckt = nil; g?.e.druck.ziel = 1; wecken()
@@ -325,7 +325,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         if let e { let d = e.ding, fest = !d.id.hasPrefix("lauf:")
             if d.art == .app, let q = d.pfad {
                 let a = laeuft(q)
-                if a == nil { m.addItem(i("Öffnen", "arrow.up.forward.app") { self.appKlick(e) }) } else { m.addItem(i(a!.isHidden ? "Einblenden" : "Ausblenden", a!.isHidden ? "eye" : "eye.slash") { a!.isHidden ? _ = a!.unhide() : _ = a!.hide() }); if a!.bundleIdentifier != "com.apple.finder" { m.addItem(i("Beenden", "xmark.circle") { a!.terminate() }) } }
+                if a == nil { m.addItem(i("Öffnen", "arrow.up.forward.app") { self.appKlick(e) }) } else { m.addItem(i(a!.isHidden ? "Einblenden" : "Ausblenden", a!.isHidden ? "eye" : "eye.slash") { if a!.isHidden { a!.unhide() } else { a!.hide() } }); if a!.bundleIdentifier != "com.apple.finder" { m.addItem(i("Beenden", "xmark.circle") { a!.terminate() }) } }
                 m.addItem(i("Im Finder zeigen", "folder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: q)]) })
                 if fest { m.addItem(i("Symbol ändern …", "paintbrush") { self.symbolWaehlen(d) }); if d.eigenesBild != nil { m.addItem(i("Ursprüngliches Symbol", "arrow.uturn.backward") { s.aendereDing(d.id) { $0.eigenesBild = nil } }) } }
                 else { m.addItem(i("In der Leiste behalten", "pin") { s.dazu(Ding(art: .app, pfad: q), raum: self.raum.id) }) }
