@@ -39,8 +39,8 @@ import Carbon.HIToolbox
 
 @MainActor enum Probelauf { static func los(_ o: String) { Probe.gross(); Task { @MainActor in
     await Probe.warte(1.5); let frei = NSPoint(x: 640, y: 560); Probe.maus(frei); await Probe.warte(1)
-    func s(_ n: Int) -> InselSicht { App.s.sichten.first { $0.id == Lager.s.e.inseln[n].id }! }
-    func g(_ s: InselSicht, _ r: NSRect) -> NSPoint { let q = s.panel.convertToScreen(r); return NSPoint(x: q.midX, y: q.midY) }
+    @MainActor func s(_ n: Int) -> InselSicht { App.s.sichten.first { $0.id == Lager.s.e.inseln[n].id }! }
+    @MainActor func g(_ s: InselSicht, _ r: NSRect) -> NSPoint { let q = s.panel.convertToScreen(r); return NSPoint(x: q.midX, y: q.midY) }
     Probe.pruef("drei Inseln", App.s.sichten.count == 3); Probe.pruef("im Bild", App.s.sichten.allSatisfy { NSScreen.screens[0].frame.contains($0.panel.convertToScreen($0.leiste)) }, App.s.sichten.map { $0.panel.convertToScreen($0.leiste) })
     await Probe.foto(o, "01-start"); Probe.pruef("steht still", App.s.sichten.allSatisfy(\.steht))
     // Lupe waagerecht und senkrecht
