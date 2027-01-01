@@ -4511,7 +4511,41 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     for (const n of ['deezer', 'apple']) { try { const x = await frag(n, card); if (x && x.url !== r.url && await lädt(x.url)) return x; } catch (e) { } }
     return null;
   }
-  root.HWPreview = { find, play, test, sicher, unlock, au, waehle, pause() { lauf++; au.pause(); }, weiter() { return au.play(); } };
+  // Ähnlichkeit zweier Schreibweisen von 0 bis 1 (Tippfehler-Abstand)
+  function gleich(a, b) {
+    if (a === b) return 1; if (!a || !b) return 0;
+    let v = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) { const n = [i]; for (let j = 1; j <= b.length; j++) n[j] = Math.min(v[j] + 1, n[j - 1] + 1, v[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); v = n; }
+    return 1 - v[b.length] / Math.max(a.length, b.length);
+  }
+  const zahlen = (t) => (t.match(/\d+/g) || []).join(' ');
+  /* Passende Schreibweise aus einer Trefferliste. sicher = nur Tippfehler oder Titel und Interpret vertauscht, sonst bloß ein Vorschlag */
+  function aehnlich(list, card) {
+    const t = kern(card.title), a = norm(erster(card.artist)).replace(/^the /, ''); let best = null, bs = 0;
+    list.forEach(x => {
+      if (!x.url || !/^https:\/\//.test(x.url)) return;
+      if (FALSCH.test(x.title + ' ' + x.artist + ' ' + x.album) || (ANDERS.test(x.title) && !ANDERS.test(card.title))) return;
+      const xt = kern(x.title), xa = norm(erster(x.artist)).replace(/^the /, '');
+      [[t, a], [a, t]].forEach(([ti, ar], tausch) => {
+        if (zahlen(ti) !== zahlen(xt)) return;
+        const gt = gleich(ti, xt), ga = gleich(ar, xa), w = gt + ga - tausch * .01;
+        const sicher = tausch ? gt >= .9 && ga >= .9 : gt >= .8 && ga >= .8;
+        if (!(sicher || (!tausch && ((gt >= .6 && ga >= .8) || (gt >= .9 && ga >= .5)))) || w <= bs) return;
+        bs = w; best = { title: x.title, artist: x.artist, sicher };
+      });
+    });
+    return best;
+  }
+  async function vorschlag(card) {
+    const a = erster(card.artist), t = kern(card.title); let liste = [];
+    for (const q of [...new Set([a + ' ' + t, t, a])]) {
+      const j = await jsonp('https://api.deezer.com/search?limit=' + (q === a ? 100 : 25) + '&output=jsonp&callback=hwcb&q=' + encodeURIComponent(q));
+      liste = liste.concat((j.data || []).map(x => ({ url: x.preview, title: x.title || '', artist: (x.artist || {}).name || '', album: (x.album || {}).title || '' })));
+      const w = aehnlich(liste, card); if (w && w.sicher) return w;
+    }
+    return aehnlich(liste, card);
+  }
+  root.HWPreview = { find, play, test, vorschlag, aehnlich, sicher, unlock, au, waehle, pause() { lauf++; au.pause(); }, weiter() { return au.play(); } };
 })(window);
 
 ;
@@ -4718,7 +4752,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         '<nav class="links">' +
         lnk('#/decks', 'cards', 'Decks', n1(decks.length, 'Deck', 'Decks') + ' · zusammenstellen, gestalten, drucken') +
         lnk('#/join', 'phone', 'Raum beitreten', 'Mit dem eigenen Handy mitspielen') +
-        lnk('#/scan', 'scan', 'Karte scannen', 'Gedruckte Karte verdeckt abspielen') + '</nav>' +
+        lnk('#/scan', 'scan', 'Karte scannen', 'Gedruckte Karte verdeckt abspielen') + '</nav>' + (decks.some(d => d.cards.length) ? pruefHTML('*') : '') +
         '<details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'Spielregeln<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Alle starten mit einer offenen Karte in ihrer Zeitleiste.</li><li>Wer dran ist, hört einen Song und legt ihn dorthin, wo er zeitlich hingehört: davor, dazwischen oder danach.</li><li>Beim Aufdecken zählt nur die Reihenfolge, nicht das genaue Jahr. Liegt die Karte richtig, bleibt sie liegen.</li><li>Mit Tokens kannst du einen Song überspringen (1), eine Karte kaufen (3) oder Einspruch erheben, wenn jemand falsch liegt (1). Einen neuen Token gibt es, wenn du Titel und Interpret nennen kannst: vor dem Aufdecken „Song erkannt“ antippen. Vergessen? Dann lässt er sich nach dem Aufdecken oder später im Spielmenü nachtragen.</li><li>Wer zuerst 10 Karten hat, gewinnt. Alle, die in dieser Runde noch nicht dran waren, dürfen aber noch nachziehen. Bei Gleichstand gibt es ein Stechen.</li></ol></details><details style="border-top:1px solid var(--line);padding-top:6px"><summary>' + ic('help') + 'So geht Bingo<span class="chev">' + ic('chev') + '</span></summary><ol class="steps mut"><li>Unter „Neues Spiel“ Bingo wählen und die Kategorien aussuchen.</li><li>Wer dran ist, dreht das Rad. Es bestimmt, was alle zum Song erraten: Jahr, Jahrzehnt, Titel, Interpret und mehr.</li><li>Alle antworten, bevor die Zeit um ist. Am Handy tippt jeder für sich, an einem Gerät reihum oder auf Zettel.</li><li>Wer richtig liegt, setzt auf seiner Bingokarte ein freies Feld in der Farbe der Kategorie. Die Karten gibt es auf dem Bildschirm oder unter „Decks“ zum Ausdrucken.</li><li>Wer ein geschätztes Jahr genau trifft, darf bei jemand anderem ein Feld löschen.</li><li>Die erste volle Reihe gewinnt. Schaffen es mehrere gleichzeitig, zählen die meisten Felder, danach gibt es ein Stechen.</li></ol></details>';
     }
   };
@@ -4733,7 +4767,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         (decks.length ? '<div class="covers">' + decks.map(d => '<a class="cover" href="#/deck/' + esc(d.id) + '">' + coverSVG(d) + '<b>' + esc(d.name) + '</b><span class="mut small">' + n1(d.cards.length, 'Karte', 'Karten') + (d.cards.length ? ' · ' + spanne(d.cards) : '') + '</span></a>').join('') + '</div>' : '<p class="mut">Du hast noch kein Deck. Nimm ein fertiges von unten oder erstelle ein eigenes.</p>') +
         (frei.length ? '<h2 style="margin-top:34px">Fertige Decks</h2><p class="mut small" style="margin-top:-4px">Sofort spielbar und druckbar. Du kannst sie danach beliebig ändern.</p><div class="libs">' + frei.map(l => { const d = Object.assign(newDeck(l.name, l.genre), { cards: l.cards }); return '<div class="lib"><div class="pv">' + coverSVG(d) + '</div><div class="info"><b>' + esc(l.name) + '</b><div class="mut small">' + l.cards.length + ' Karten · ' + spanne(l.cards) + '</div></div><button class="btn sm" data-act="libAdd" data-k="' + l.key + '" aria-label="' + esc(l.name) + ' hinzufügen">Hinzufügen</button></div>'; }).join('') + '</div>' : '') +
         '<a class="tklink" href="#/tokens">' + tokenSVG(PCOLORS[0]) + '<span><b>Tokens drucken</b><span class="mut small">Zum Überspringen, Kaufen und für Einsprüche</span></span>' + ic('right') + '</a>' + bkLink() +
-        '<div class="row" style="margin-top:22px"><button class="btn sm ghost" data-act="importFile">Deck-Datei laden</button><button class="btn sm ghost" data-act="tonCheck" data-id="*" data-ruhe="Alle Hörproben prüfen">' + tpText('*', 'Alle Hörproben prüfen') + '</button></div>';
+        '<div class="row" style="margin-top:22px"><button class="btn sm ghost" data-act="importFile">Deck-Datei laden</button><a class="btn sm ghost" href="#/">Alle Songs prüfen: auf der Startseite</a></div>';
     }
   };
   function libDeck(l) { const d = newDeck(l.name, l.genre); d.id = l.id; d.cards = JSON.parse(JSON.stringify(l.cards)); return d; }
@@ -4777,7 +4811,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
       const missing = d.cards.filter(c => !c.sid).length;
       const seg = (k, opts, wide) => '<div class="seg' + (wide ? ' wide' : '') + '">' + opts.map(([v, n]) => '<button data-act="deckSet" data-k="' + k + '" data-v="' + v + '" class="' + (d[k] === v ? 'on' : '') + '">' + n + '</button>').join('') + '</div>';
       return '<a href="#/decks" class="btn sm ghost" style="margin-bottom:10px">' + ic('left') + 'Decks</a><div class="dhead"><div class="pv">' + coverSVG(d) + '</div><div><h1>' + esc(d.name) + '</h1><div class="mut">' + n1(d.cards.length, 'Karte', 'Karten') + (d.cards.length ? ' · ' + spanne(d.cards) : '') + '</div></div></div>' +
-        '<div class="row" style="margin-bottom:16px"><a class="btn pri" href="#/play/' + d.id + '">' + ic('play') + 'Spielen</a><a class="btn" href="#/print/' + d.id + '">' + ic('print') + 'Drucken</a><button class="btn ghost" data-act="exportDeck" data-id="' + d.id + '">' + ic('share') + 'Teilen</button></div>' +
+        '<div class="row" style="margin-bottom:16px"><a class="btn pri" href="#/play/' + d.id + '">' + ic('play') + 'Spielen</a><a class="btn" href="#/print/' + d.id + '">' + ic('print') + 'Drucken</a><button class="btn ghost" data-act="exportDeck" data-id="' + d.id + '">' + ic('share') + 'Teilen</button></div>' + (d.cards.length ? pruefHTML(d.id) : '') +
         '<div class="panel"><h3>Karten hinzufügen</h3><div class="col"><label class="f">Spotify-Link (Playlist, Album oder Song)<input type="url" id="imp-link" placeholder="https://open.spotify.com/playlist/…" autocomplete="off"></label><div class="row"><button class="btn pri" data-act="importLink" data-id="' + d.id + '">Importieren</button><button class="btn ghost" data-act="textImport" data-id="' + d.id + '">Liste einfügen</button><button class="btn ghost" data-act="addCard" data-id="' + d.id + '">Einzelne Karte</button></div>' +
         (S.loggedIn() ? '' : '<div class="small mut">Für den Import einmal <a href="#/settings">Spotify verbinden</a>. „Liste einfügen“ und „Einzelne Karte“ gehen auch ohne.</div>') +
         '<div id="imp-prog" class="hide"><div class="progress"><i></i></div><div class="small mut" id="imp-txt"></div></div></div></div>' +
@@ -4795,8 +4829,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
         (flagged ? '<div class="row b" style="margin:8px 0"><span class="small warn">Bei ' + n1(flagged, 'Karte', 'Karten') + ' hat Hitwerk das Jahr korrigiert. Kurz prüfen:</span><span class="row"><button class="btn sm' + (ed.f === 'jahr' ? ' on' : '') + '" data-act="edF" data-v="jahr">Nur diese zeigen</button><button class="btn sm ghost" data-act="yearAllOk">Alle bestätigen</button></span></div>' : '') +
         '<input type="search" placeholder="Titel, Interpret oder Jahr suchen" aria-label="Karten durchsuchen" id="card-q" value="' + esc(ed.q) + '" style="margin:10px 0">' +
         '<div class="list" id="card-list">' + cardRows(d) + '</div>' +
-        '<div class="row" style="margin-top:16px">' + (d.cards.length ? '<button class="btn sm ghost" data-act="tonCheck" data-ruhe="Hörproben prüfen" data-id="' + d.id + '">' + tpText(d.id, 'Hörproben prüfen') + '</button><button class="btn sm ghost" data-act="checkYears" data-id="' + d.id + '">Originaljahre prüfen</button>' : '') +
-        (missing ? '<button class="btn sm ghost" data-act="fillLinks" data-id="' + d.id + '">Spotify-Links ergänzen (' + missing + ')</button>' : '') + '<button class="btn sm ghost" data-act="sortDeck" data-id="' + d.id + '">Nach Jahr sortieren</button></div>' +
+        '<div class="row" style="margin-top:16px">' + (missing ? '<button class="btn sm ghost" data-act="fillLinks" data-id="' + d.id + '">Spotify-Links ergänzen (' + missing + ')</button>' : '') + '<button class="btn sm ghost" data-act="sortDeck" data-id="' + d.id + '">Nach Jahr sortieren</button></div>' +
         (missing && d.cards.length ? '<p class="small mut">Karten ohne Spotify-Link sind spielbar. Auf gedruckten Karten öffnet ihr QR-Code dann die Spotify-Suche statt den Song.</p>' : '') + '</div>' +
         '<div class="row" style="margin-top:20px"><button class="btn sm ghost" data-act="dupDeck" data-id="' + d.id + '">Deck duplizieren</button><button class="btn sm danger" data-act="delDeck" data-id="' + d.id + '">Deck löschen</button></div>';
     },
@@ -4830,22 +4863,109 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     return list.map(([c, i]) => { const col = R.cardColor(c, d); const an = hoer.id === c.id; return '<div class="trow"><div class="yr" style="background:' + col + ';color:' + (R.lum(col) > 0.33 ? '#111' : '#fff') + '">' + esc(c.year || '?') + '</div><div class="tt" data-act="editCard" data-i="' + i + '"><b>' + esc(c.title) + '</b><span>' + esc(c.artist) + '</span></div><button class="icb" data-act="hear" data-i="' + i + '" data-c="' + esc(c.id) + '" aria-label="' + (an ? 'Hörprobe stoppen' : c.ton === false ? 'Keine Hörprobe, nochmal versuchen' : 'Reinhören') + '">' + (an ? '<span class="eq"><i></i><i></i><i></i></span>' : ic(c.ton === false ? 'stumm' : 'play')) + '</button><button class="icb" data-act="editCard" data-i="' + i + '" aria-label="Karte bearbeiten">' + ic('edit') + '</button>' +
       (prf(c) ? '<div class="fix"><span class="mut">Spotify sagt ' + esc(c.spYear) + '</span><button class="btn sm" data-act="yearOk" data-i="' + i + '">' + esc(c.year) + ' stimmt</button><button class="btn sm ghost" data-act="yearSp" data-i="' + i + '">' + esc(c.spYear) + ' nehmen</button></div>' : '') + '</div>'; }).join('');
   }
-  // Karten darauf prüfen, ob die Hörprobe wirklich lädt (ein Deck oder alle, auch die fertigen)
-  const tp = { id: null, n: 0, von: 0 };
-  const tpText = (id, ruhe) => tp.id === id ? 'Prüfe Hörproben … ' + tp.n + ' von ' + tp.von : ruhe;
+  // ---- Hörproben prüfen und korrigieren (ein Deck oder alle eigenen) ----
+  // tp.lauf = der eine gültige Durchlauf. Wird er angehalten oder neu gestartet, zählen die alten Helfer nicht mehr mit.
+  const tp = { lauf: null, fix: [], vor: {} };
+  const tpDecks = (id) => id === '*' ? decks : decks.filter(d => d.id === id);
+  const tpKarte = (x) => { const d = deckById(x.d); return d && d.cards.find(c => c.id === x.c); };
+  const tpKey = (x) => x.d + '|' + x.c;
+  const tpOhne = (id) => tpDecks(id).flatMap(d => d.cards.filter(c => c.ton === false).map(c => ({ d: d.id, c: c.id })));
+  const tpFix = (id) => tp.fix.filter(x => { const c = tpKarte(x); return (id === '*' || x.d === id) && c && c.title === x.neu.title && c.artist === x.neu.artist; });
+  function tonHTML(id) {
+    const l = tp.lauf && tp.lauf.id === id ? tp.lauf : null, ohne = tpOhne(id).length, fix = tpFix(id).length;
+    const teile = [fix ? fix + ' korrigiert' : '', ohne ? ohne + ' ohne Hörprobe' : ''].filter(Boolean).join(' · ');
+    const stand = (l ? '<div class="progress"><i style="width:' + Math.round(l.n / Math.max(1, l.von) * 100) + '%"></i></div>' : '') +
+      (l || teile ? '<p class="small mut" role="status" style="margin:8px 0 0">' + (l ? l.n + ' von ' + l.von + ' Songs geprüft' + (teile ? ' · ' : '') : '') + teile + '</p>' : '');
+    const knoepfe = '<button class="btn sm' + (l ? ' ghost' : '') + '" data-act="tonCheck" data-id="' + esc(id) + '">' + (l ? 'Anhalten' : (id === '*' ? 'Alle ' : '') + 'Hörproben prüfen') + '</button>' +
+      (teile && !l ? '<button class="btn sm" data-act="tonListe" data-id="' + esc(id) + '">' + (ohne ? 'Ansehen und korrigieren' : 'Korrekturen ansehen') + '</button>' : '') +
+      '<button class="btn sm ghost" data-act="checkYears" data-id="' + esc(id) + '">' + (id === '*' ? 'Alle ' : '') + 'Originaljahre prüfen</button>';
+    return [stand, knoepfe];
+  }
+  function pruefHTML(id) {
+    return '<div class="panel" style="margin:' + (id === '*' ? '22px 0' : '0 0 14px') + '"><h3>' + (id === '*' ? 'Alle Songs prüfen' : 'Songs prüfen') + '</h3><p class="small mut" style="margin:0 0 4px">Hitwerk sucht zu jedem Song ' + (id === '*' ? 'in deinen Decks ' : '') + 'die Hörprobe und korrigiert Tippfehler in Titel und Interpret.</p><div id="ton-box" data-id="' + esc(id) + '"><div>' + tonHTML(id)[0] + '</div><div class="row" style="margin-top:12px">' + tonHTML(id)[1] + '</div></div></div>';
+  }
+  // Knöpfe nur neu zeichnen, wenn sie sich ändern, sonst ginge ein Tipp während der Prüfung ins Leere
+  function tonZeigen() { const b = $('#ton-box'); if (b) tonHTML(b.dataset.id).forEach((h, i) => { const e = b.children[i]; if (e.__h !== h) { e.__h = h; e.innerHTML = h; } }); }
+  // Neue Schreibweise übernehmen, aber nur, wenn es dazu wirklich Ton gibt
+  async function tonUebernehmen(x, v, gilt) {
+    const neu = { title: S.cleanTitle(v.title) || v.title, artist: v.artist };
+    if (!await V.test(neu) || (gilt && !gilt())) return false;
+    const c = tpKarte(x); if (!c) return false;
+    tp.fix = tp.fix.filter(y => tpKey(y) !== tpKey(x)); tp.fix.push({ d: x.d, c: x.c, alt: { title: c.title, artist: c.artist }, neu });
+    Object.assign(c, neu); delete c.ton; delete tp.vor[tpKey(x)]; saveDecks(); return true;
+  }
   ACT.tonCheck = async (el) => {
-    const id = el.dataset.id, ruhe = el.dataset.ruhe;
-    if (tp.id) { tp.id = null; el.textContent = ruhe; return; }
-    const d = deckById(id), quellen = d ? [d] : decks.concat(LIB.filter(l => !deckById(l.id)));
-    const liste = quellen.flatMap(q => q.cards); Object.assign(tp, { id, n: 0, von: liste.length }); const ohne = []; let aus = false, i = 0;
-    const zeig = () => { const b = $('[data-act=tonCheck]'); if (b && b.dataset.id === id) b.textContent = tpText(id, ruhe); }; zeig();
-    const arbeit = async () => { while (i < liste.length && tp.id === id && !aus) { const c = liste[i++]; try { const r = await V.test(c); if (r) delete c.ton; else { c.ton = false; ohne.push(c); } } catch (e) { aus = true; } tp.n++; zeig(); } };
+    const id = el.dataset.id;
+    if (tp.lauf && tp.lauf.id === id) { tp.lauf = null; saveDecks(); return tonZeigen(); }
+    const liste = tpDecks(id).flatMap(d => d.cards.map(c => ({ d: d.id, c: c.id })));
+    const lauf = tp.lauf = { id, n: 0, von: liste.length }, gilt = () => tp.lauf === lauf;
+    let i = 0, offen = 0, pech = 0, aus = false, neu = 0; tonZeigen();
+    const eine = async (x) => {
+      const c = tpKarte(x); if (!c) return; const stand = yKey(c);
+      const da = await V.test({ title: c.title, artist: c.artist }); if (!gilt()) return;
+      const k = tpKarte(x); if (!k || yKey(k) !== stand) return;                 // inzwischen bearbeitet
+      if (da) { delete k.ton; delete tp.vor[tpKey(x)]; return; }
+      k.ton = false; let v = null; try { v = await V.vorschlag(k); } catch (e) { }
+      if (!gilt() || !v) return; const k2 = tpKarte(x); if (!k2 || yKey(k2) !== stand) return;
+      if (v.sicher && !k2.tonFest) { let ok = false; try { ok = await tonUebernehmen(x, v, () => gilt() && tpKarte(x) && yKey(tpKarte(x)) === stand); } catch (e) { } if (ok) { neu++; return; } if (!gilt()) return; }
+      tp.vor[tpKey(x)] = v;
+    };
+    const arbeit = async () => {
+      while (i < liste.length && gilt() && !aus) {
+        const x = liste[i++];
+        for (let v = 0; v < 2; v++) {
+          try { await eine(x); pech = 0; break; }
+          catch (e) { if (!gilt()) return; if (v) { offen++; if (++pech >= 5) aus = true; } else await new Promise(z => setTimeout(z, 2500)); }
+        }
+        if (!gilt()) return; lauf.n++; tonZeigen(); if (lauf.n % 25 === 0) saveDecks();
+      }
+    };
     await Promise.all([arbeit(), arbeit(), arbeit(), arbeit()]);
-    const ab = tp.id !== id; tp.id = null; saveDecks(); zeig(); if (ab) return;
-    if (d && route().v === 'deck' && curDeck() === d && !$('.modal')) { const q = $('#card-list'); if (q) q.innerHTML = cardRows(d); }
+    if (!gilt()) return;
+    tp.lauf = null; saveDecks(); tonZeigen(); tonKarten();
     if (aus) return toast('Die Hörproben sind gerade nicht erreichbar. Versuch es später nochmal.', true);
-    if (!ohne.length) return toast('Alle ' + liste.length + ' Songs haben eine Hörprobe');
-    modal('<h2>' + ohne.length + ' von ' + liste.length + ' Songs ohne Hörprobe</h2><p class="mut">Beim Spielen mit Hörproben lässt Hitwerk diese Karten aus. Mit Spotify und im Druck bleiben sie dabei.</p><ul class="steps">' + ohne.map(c => '<li>' + esc(c.artist) + ' – ' + esc(c.title) + '</li>').join('') + '</ul><button class="btn pri" style="margin-top:12px" ' + CLOSE + '>Alles klar</button>');
+    const ohne = tpOhne(id).length;
+    if (!ohne && !neu) return toast(offen ? n1(offen, 'Song ließ', 'Songs ließen') + ' sich nicht prüfen. Versuch es später nochmal.' : 'Alle ' + liste.length + ' Songs haben eine Hörprobe', !!offen);
+    const v = route(); if ($('.modal') || !(v.v === 'home' || (v.v === 'deck' && v.args[0] === id))) return toast('Hörproben geprüft: ' + neu + ' korrigiert, ' + ohne + ' ohne Hörprobe');
+    tonListe(id);
+  };
+  function tonKarten() { const d = route().v === 'deck' && curDeck(), l = $('#card-list'); if (d && l) l.innerHTML = cardRows(d); }
+  ACT.tonListe = (el) => tonListe(el.dataset.id);
+  function tonListe(id) {
+    const ohne = tpOhne(id), fix = tpFix(id), song = (c) => '<div class="tt" style="cursor:default"><b>' + esc(c.title) + '</b><span>' + esc(c.artist) + '</span></div>';
+    const da = (x) => 'data-d="' + esc(x.d) + '" data-c="' + esc(x.c) + '"';
+    const alt = $('.modal .box'), y = alt ? alt.scrollTop : 0;
+    const m = modal('<h2>Hörproben</h2>' +
+      (ohne.length ? '<h3>' + n1(ohne.length, 'Song', 'Songs') + ' ohne Hörprobe</h3><p class="small mut">Beim Spielen mit Hörproben lässt Hitwerk diese Karten aus. Mit Spotify und im Druck bleiben sie dabei.</p><div class="list">' + ohne.map(x => {
+        const c = tpKarte(x), v = tp.vor[tpKey(x)];
+        return '<div class="trow tonz" ' + da(x) + '>' + song(c) + '<button class="btn sm ghost" data-act="tonEdit" ' + da(x) + ' aria-label="' + esc(c.title) + ' bearbeiten">Bearbeiten</button>' +
+          (v ? '<div class="fix" style="padding-left:0"><span class="mut" style="flex:1;min-width:0">Gemeint? <b style="color:var(--txt)">' + esc(S.cleanTitle(v.title) || v.title) + '</b>, ' + esc(v.artist) + '</span><button class="btn sm" data-act="tonNimm" ' + da(x) + '>Übernehmen</button></div>' : '') + '</div>';
+      }).join('') + '</div>' : '<p class="mut">Jeder geprüfte Song hat eine Hörprobe.</p>') +
+      (fix.length ? '<h3 style="margin-top:24px">' + fix.length + ' korrigiert</h3><div class="list">' + fix.map(x => '<div class="trow">' + song(x.neu) + '<button class="btn sm ghost" data-act="tonZurueck" ' + da(x) + '>Rückgängig</button><div class="fix mut" style="padding-left:0">Vorher: ' + esc(x.alt.title) + ', ' + esc(x.alt.artist) + '</div></div>').join('') + '</div>' : '') +
+      '<button class="btn pri" style="margin-top:20px;width:100%" ' + CLOSE + '>Fertig</button>');
+    m.dataset.ton = id; if (alt) { const b = $('.box', m); m.style.animation = b.style.animation = 'none'; b.scrollTop = y; }
+  }
+  function tonNeu() { const m = $('.modal'); if (m && m.dataset.ton) tonListe(m.dataset.ton); tonZeigen(); tonKarten(); }
+  ACT.tonNimm = async (el) => {
+    const x = { d: el.dataset.d, c: el.dataset.c }, v = tp.vor[tpKey(x)]; if (!v || el.disabled) return; el.disabled = true; el.textContent = 'Prüfe …';
+    try { if (!await tonUebernehmen(x, v)) { delete tp.vor[tpKey(x)]; toast('Auch dazu gibt es keine Hörprobe.', true); } } finally { tonNeu(); }
+  };
+  ACT.tonZurueck = (el) => {
+    const x = tp.fix.find(y => y.d === el.dataset.d && y.c === el.dataset.c), c = x && tpKarte(x); if (!c) return;
+    Object.assign(c, x.alt, { ton: false, tonFest: true }); tp.fix = tp.fix.filter(y => y !== x); tp.vor[tpKey(x)] = x.neu; saveDecks(); tonNeu();   // tonFest: nicht noch einmal von selbst ändern
+  };
+  ACT.tonEdit = (el) => {
+    const x = { d: el.dataset.d, c: el.dataset.c }, c = tpKarte(x), z = el.closest('.tonz'); if (!c || !z) return;
+    z.innerHTML = '<div class="col" style="flex:1 0 100%;gap:10px"><label class="f">Interpret<input type="text" class="te-a" value="' + esc(c.artist) + '"></label><label class="f">Titel<input type="text" class="te-t" value="' + esc(c.title) + '"></label><div class="row"><button class="btn sm pri" data-act="tonSpeichern" data-d="' + esc(x.d) + '" data-c="' + esc(x.c) + '">Speichern und prüfen</button><button class="btn sm ghost" data-act="tonAbbruch">Abbrechen</button></div></div>';
+    $('.te-a', z).focus();
+  };
+  ACT.tonAbbruch = () => tonNeu();
+  ACT.tonSpeichern = async (el) => {
+    const x = { d: el.dataset.d, c: el.dataset.c }, z = el.closest('.tonz'), neu = { title: $('.te-t', z).value.trim(), artist: $('.te-a', z).value.trim() };
+    if (!neu.title || !neu.artist) return toast('Bitte Interpret und Titel angeben.', true);
+    const c = tpKarte(x); if (!c || el.disabled) return; el.disabled = true; el.textContent = 'Prüfe …';
+    Object.assign(c, neu, { tonFest: true }); delete tp.vor[tpKey(x)]; saveDecks();
+    try { const r = await V.test(neu), k = tpKarte(x); if (k && r) { delete k.ton; saveDecks(); } toast(r ? 'Hörprobe gefunden' : 'Gespeichert. Eine Hörprobe gibt es dazu aber nicht.', !r); } finally { tonNeu(); }
   };
   const curDeck = () => deckById(route().args[0]);
   ACT.yearOk = (el) => { const d = curDeck(); d.cards[+el.dataset.i].yearOk = true; saveDecks(); rerender(); };
@@ -4970,7 +5090,7 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
     modal('<h2>Spotify verbinden</h2><p>' + esc(msg) + '</p>' + (S.clientId() ? '<button class="btn pri" data-act="spLogin">Mit Spotify anmelden</button>' : '<p class="mut small">Dafür braucht Hitwerk einmalig eine eigene Spotify-Client-ID (kostenlos, 2 Minuten).</p><a class="btn pri" href="#/settings" onclick="this.closest(\'.modal\').remove()">Zur Einrichtung</a>') + ' <button class="btn ghost" onclick="this.closest(\'.modal\').remove()">Abbrechen</button>');
   }
   // Nur Karten, die noch nicht geprüft sind; sind es alle schon, wird das ganze Deck neu geprüft
-  ACT.checkYears = (el) => { const d = deckById(el.dataset.id); const neu = d.cards.filter(c => c.yc !== yKey(c)); checkYears(d, neu.length ? neu.map(c => c.id) : null); };
+  ACT.checkYears = (el) => { const l = tpDecks(el.dataset.id).flatMap(d => d.cards.map(c => ({ d, c }))), neu = l.filter(x => x.c.yc !== yKey(x.c)); jahreStart(neu.length ? neu : l); };
   // ---- Originaljahre im Hintergrund prüfen (Warteschlange, übersteht Neuladen) ----
   // Fortschritt = Gesamt − Rest der Warteschlange (kann nie über 100 % laufen).
   // Nur EIN Tab/Fenster prüft gleichzeitig (Sperre in localStorage), ein Abbruch beendet alte Durchläufe sicher.
@@ -4980,12 +5100,13 @@ Ed Sheeran & Elton John|Merry Christmas|2021`]
   const yDone = () => Math.max(0, Math.min(yj.total, yj.total - yq().length));
   function yqSave(q) { store.set('hw.yearQueue', q); store.set('hw.yearJob', { changed: yj.changed, total: Math.max(yj.total, q.length) }); }
   function yLock() { const l = store.get('hw.yearLock', null); if (l && l.o !== yj.me && Date.now() - l.t < 15000) return false; store.set('hw.yearLock', { o: yj.me, t: Date.now() }); return true; }
-  function checkYears(d, ids) {
+  function checkYears(d, ids) { jahreStart(d.cards.filter(c => !ids || ids.includes(c.id)).map(c => ({ d, c }))); }
+  function jahreStart(liste) {
     const q = yq();
     if (!q.length) { yj.changed = 0; yj.total = 0; }
     const have = new Set(q.map(x => x.d + '|' + x.c));
     let added = 0;
-    d.cards.filter(c => !ids || ids.includes(c.id)).forEach(c => { if (!have.has(d.id + '|' + c.id)) { q.push({ d: d.id, c: c.id }); have.add(d.id + '|' + c.id); added++; } });
+    liste.forEach(({ d, c }) => { if (!have.has(d.id + '|' + c.id)) { q.push({ d: d.id, c: c.id }); have.add(d.id + '|' + c.id); added++; } });
     yj.total = (q.length - added === 0 ? 0 : Math.max(yj.total, q.length - added)) + added; yqSave(q);
     if (!added) return toast('Diese Karten werden schon geprüft.');
     toast('Prüfe ' + n1(added, 'Jahr', 'Jahre') + ' …');
