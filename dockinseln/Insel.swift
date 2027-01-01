@@ -297,29 +297,35 @@ final class Buehne: NSView { weak var l: InselSicht?
 
 // MARK: Effekte. Laufen auf der Grafikkarte, das Programm selbst rechnet dabei nichts.
 @MainActor final class Effekte {
-    let ebene = CALayer(); private var schnee: CAEmitterLayer?, feuer: CAEmitterLayer?, strahl: CAGradientLayer?, kennung = "", quer = true
+    let ebene = CALayer(); private var schnee: CALayer?, flocken: [(CALayer, CGFloat)] = [], hoehe: CGFloat = 0, dichte = 1.0, mass: CGFloat = 1, feuer: CAEmitterLayer?, strahl: CAGradientLayer?, kennung = "", quer = true
     var an = true { didSet { ebene.isHidden = !an } }
     private static func punkt(_ r: CGFloat) -> CGImage? { let n = 32, c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!; let g = CGGradient(colorsSpace: nil, colors: [CGColor(gray: 1, alpha: 1), CGColor(gray: 1, alpha: 0.9), CGColor(gray: 1, alpha: 0)] as CFArray, locations: [0, r, 1])!; c.drawRadialGradient(g, startCenter: CGPoint(x: 16, y: 16), startRadius: 0, endCenter: CGPoint(x: 16, y: 16), endRadius: 16, options: []); return c.makeImage() }
     func setze(_ i: Insel) {
         let k = "\(i.schnee)\(i.strahlen)\(i.feuerwerk)\(i.effekt)\(i.senkrecht)\(i.groesse)"; guard k != kennung else { return }; kennung = k; quer = !i.senkrecht
         let st = [Float(0.5), 1, 1.9][min(max(i.effekt, 0), 2)], m = CGFloat(i.groesse / 46)
-        ebene.sublayers?.forEach { $0.removeFromSuperlayer() }; schnee = nil; feuer = nil; strahl = nil
+        ebene.sublayers?.forEach { $0.removeFromSuperlayer() }; schnee = nil; flocken = []; feuer = nil; strahl = nil
         if i.strahlen { let g = CAGradientLayer(); g.type = .conic; g.startPoint = CGPoint(x: 0.5, y: 0.5); g.endPoint = CGPoint(x: 0.5, y: 1); var c: [CGColor] = [], o: [NSNumber] = []; let n = 9
             for j in 0..<n { let b = Double(j) / Double(n), v = 1 / Double(n); for (d, a) in [(0.0, 0.0), (0.32, 0.0), (0.5, 0.26 * Double(st)), (0.68, 0.0)] { o.append(NSNumber(value: b + d * v)); c.append(CGColor(srgbRed: 1, green: 0.95, blue: 0.8, alpha: min(0.6, a))) } }; c.append(c[0]); o.append(1)
             g.colors = c; g.locations = o; let a = CABasicAnimation(keyPath: "transform.rotation.z"); a.fromValue = 0; a.toValue = -2 * Double.pi; a.duration = 38; a.repeatCount = .infinity; a.isRemovedOnCompletion = false; g.add(a, forKey: "dreh"); ebene.addSublayer(g); strahl = g }
-        if i.schnee { let e = CAEmitterLayer(); e.emitterShape = .line; e.renderMode = .unordered
-            e.emitterCells = [(0.085, 22.0), (0.13, 34.0)].map { g, v in let c = CAEmitterCell(); c.contents = Self.punkt(0.35); c.birthRate = 6 * st; c.lifetime = 16; c.velocity = CGFloat(v) * m; c.velocityRange = 5; c.emissionLongitude = -.pi / 2; c.emissionRange = 0.5; c.scale = CGFloat(g) * m; c.scaleRange = CGFloat(g) * 0.5; c.alphaRange = 0.35; c.xAcceleration = 0.5; c.color = CGColor(gray: 1, alpha: 0.95); return c }
-            ebene.addSublayer(e); schnee = e }
+        if i.schnee { let v = CALayer(); ebene.addSublayer(v); schnee = v; dichte = Double(st); mass = m; hoehe = 0 }
         if i.feuerwerk { let e = CAEmitterLayer(); e.emitterShape = .line; e.renderMode = .unordered
-            let r = CAEmitterCell(); r.birthRate = 1.5 * st; r.lifetime = 0.9; r.velocity = 44 * m; r.velocityRange = 26 * m; r.emissionLongitude = .pi / 2; r.emissionRange = 0.5; r.color = CGColor(srgbRed: 0.9, green: 0.65, blue: 0.6, alpha: 1); r.redRange = 0.3; r.greenRange = 0.7; r.blueRange = 0.8
+            let r = CAEmitterCell(); r.birthRate = 2 * st; r.lifetime = 0.9; r.velocity = 14 * m; r.velocityRange = 8 * m; r.emissionLongitude = .pi / 2; r.emissionRange = 0.5; r.color = CGColor(srgbRed: 0.9, green: 0.65, blue: 0.6, alpha: 1); r.redRange = 0.3; r.greenRange = 0.7; r.blueRange = 0.8
             let b = CAEmitterCell(); b.birthRate = 1000; b.beginTime = 0.84; b.duration = 0.05; b.lifetime = 0.95; b.lifetimeRange = 0.3; b.velocity = 38 * m; b.velocityRange = 10 * m; b.emissionRange = 2 * .pi; b.yAcceleration = -14; b.scale = 0.17 * m; b.scaleSpeed = -0.07 * m; b.alphaSpeed = -0.7; b.contents = Self.punkt(0.3); b.color = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
             r.emitterCells = [b]; e.emitterCells = [r]; ebene.addSublayer(e); feuer = e }
     }
+    /// Jede Flocke fällt in einer endlosen Schleife mit eigenem Tempo und Startpunkt.
+    private func flockenNeu(_ s: CALayer, _ r: CGRect) {
+        flocken.forEach { $0.0.removeFromSuperlayer() }; flocken = []; hoehe = quer ? r.height : r.height + 90; let bild = Self.punkt(0.4), n = Int(min(70, max(8, (r.width * hoehe / 620) * dichte))); var z = SystemRandomNumberGenerator()
+        for _ in 0..<n { let g = CGFloat.random(in: 1.8...4.4, using: &z) * mass, f = CALayer(); f.contents = bild; f.frame = CGRect(x: 0, y: 0, width: g, height: g); f.opacity = Float.random(in: 0.55...1, using: &z); f.anchorPoint = .zero
+            let d = Double(hoehe + 10) / (Double(g / mass) * Double.random(in: 4.2...6.5, using: &z)), fall = CABasicAnimation(keyPath: "position.y"); fall.fromValue = r.height + g; fall.toValue = r.height + g - hoehe - 10; fall.duration = d; fall.repeatCount = .infinity; fall.timeOffset = Double.random(in: 0..<d, using: &z); fall.isRemovedOnCompletion = false
+            let weh = CABasicAnimation(keyPath: "transform.translation.x"); weh.fromValue = -3.5 * mass; weh.toValue = 3.5 * mass; weh.duration = Double.random(in: 1.6...3.2, using: &z); weh.autoreverses = true; weh.repeatCount = .infinity; weh.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut); weh.timeOffset = Double.random(in: 0..<3, using: &z); weh.isRemovedOnCompletion = false
+            f.add(fall, forKey: "fall"); f.add(weh, forKey: "weh"); s.addSublayer(f); flocken.append((f, CGFloat.random(in: 0...1, using: &z))) }
+    }
     func lege(_ r: CGRect, quer: Bool) {
         ebene.frame = r
-        if let s = schnee { s.frame = r; s.emitterPosition = CGPoint(x: r.midX, y: r.maxY + 2); s.emitterSize = CGSize(width: r.width, height: 1) }
+        if let s = schnee { s.frame = r; if r.height > hoehe || hoehe > r.height + 220 { flockenNeu(s, r) }; CATransaction.begin(); CATransaction.setDisableActions(true); for (f, x) in flocken { f.frame.origin.x = x * r.width }; CATransaction.commit() }
         if let s = strahl { let g = hypot(r.width, r.height) * 1.1; s.bounds = CGRect(x: 0, y: 0, width: g, height: g); s.position = CGPoint(x: r.midX, y: quer ? r.maxY + 4 : r.midY) }
-        // Senkrecht starten die Raketen verteilt über die ganze Höhe
-        if let f = feuer { f.frame = r; f.emitterShape = quer ? .line : .rectangle; f.emitterPosition = CGPoint(x: r.midX, y: quer ? r.minY : r.midY - r.width * 0.5); f.emitterSize = CGSize(width: r.width * 0.9, height: quer ? 1 : max(1, r.height - r.width * 0.8)) }
+        // Die Funken zünden verteilt über die ganze Insel
+        if let f = feuer { f.frame = r; f.emitterShape = .rectangle; f.emitterPosition = CGPoint(x: r.midX, y: r.midY + (quer ? 0 : -r.width * 0.2)); f.emitterSize = CGSize(width: r.width * (quer ? 0.94 : 0.6), height: max(1, quer ? r.height * 0.5 : r.height * 0.88)) }
     }
 }
