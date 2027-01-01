@@ -4,7 +4,7 @@ import SwiftUI
 import Combine
 
 func schluessel(_ s: NSScreen) -> String { s.localizedName }
-func haptik(_ m: NSHapticFeedbackManager.FeedbackPattern = .alignment) { if Speicher.s.e.haptik { NSHapticFeedbackManager.defaultPerformer.perform(m, performanceTime: .now) } }
+@MainActor func haptik(_ m: NSHapticFeedbackManager.FeedbackPattern = .alignment) { if Speicher.s.e.haptik { NSHapticFeedbackManager.defaultPerformer.perform(m, performanceTime: .now) } }
 var ruhig: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
 @MainActor final class Zentrale: ObservableObject {
