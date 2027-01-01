@@ -1,6 +1,13 @@
 // Dockwerk – Apples Dock lesen, ausblenden und sicher zurückholen.
 import AppKit
 
+/// Erkennt eine App unabhängig vom Pfad: Safari zum Beispiel liegt in „Programme“ nur als Verweis.
+@MainActor enum AppKennung {
+    private static var merk: [String: String] = [:]
+    static func von(_ p: String) -> String { if let k = merk[p] { return k }; let u = URL(fileURLWithPath: p).resolvingSymlinksInPath(), k = (p.hasSuffix(".app") ? Bundle(url: u)?.bundleIdentifier : nil) ?? u.path; merk[p] = k; return k }
+}
+func echterPfad(_ p: String) -> String { URL(fileURLWithPath: p).resolvingSymlinksInPath().path }
+
 enum AppleDock {
     private static let id = "com.apple.dock" as CFString
     static func wert(_ k: String) -> Any? { CFPreferencesCopyAppValue(k as CFString, id) }

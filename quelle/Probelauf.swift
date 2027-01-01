@@ -49,6 +49,9 @@ import SwiftUI
             Takt.s.an(false); beispiel(); await warte(0.6); await foto(o, "01-alltag")
             pruef("steht still, wenn nichts passiert", l.steht)
             bilder(o)
+            // Safari ist nur ein Verweis und darf trotzdem nicht doppelt erscheinen
+            NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/Applications/Safari.app"), configuration: NSWorkspace.OpenConfiguration()); await warte(5); let saf = l.elemente.filter { $0.ding.pfad?.hasSuffix("/Safari.app") == true }
+            pruef("Safari einmal, mit Punkt", saf.count == 1 && saf[0].punkt != nil, saf.map { "\($0.ding.pfad ?? "") \($0.punkt != nil)" }); NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").forEach { $0.forceTerminate() }; await warte(1.5); pruef("Punkt wieder weg", saf.first?.punkt == nil)
             // Lupe und Bildrate
             let app = l.elemente.filter { $0.ding.art == .app }[2], q = l.panel.convertToScreen(app.r); l.bildzeiten = []; l.messen = true; let t0 = CACurrentMediaTime()
             await gleite(NSPoint(x: q.midX, y: q.midY)); for _ in 0..<2 { await gleite(NSPoint(x: q.midX + 200, y: q.midY), .mouseMoved, 40); await gleite(NSPoint(x: q.midX, y: q.midY), .mouseMoved, 40) }

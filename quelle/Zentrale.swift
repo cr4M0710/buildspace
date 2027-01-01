@@ -60,7 +60,7 @@ var ruhig: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
     }
     func zaehlerLesen() {
         guard Speicher.s.e.zaehler else { if !zaehler.isEmpty { zaehler = [:]; leisten.forEach { $0.wecken() } }; return }
-        DispatchQueue.global(qos: .utility).async { let z = AppleDock.zaehler(); DispatchQueue.main.async { MainActor.assumeIsolated { if z != Zentrale.s.zaehler { Zentrale.s.zaehler = z; Zentrale.s.leisten.forEach { $0.wecken() } } } } }
+        DispatchQueue.global(qos: .utility).async { let roh = AppleDock.zaehler(); DispatchQueue.main.async { MainActor.assumeIsolated { let z = Dictionary(roh.map { (AppKennung.von($0.key), $0.value) }, uniquingKeysWith: { a, _ in a }); if z != Zentrale.s.zaehler { Zentrale.s.zaehler = z; Zentrale.s.leisten.forEach { $0.wecken() } } } } }
     }
 
     // Räume

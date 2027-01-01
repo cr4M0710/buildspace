@@ -62,14 +62,14 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
     private func liste() -> [Ding] {
         let r = raum, s = Speicher.s!; var z: [Ding] = []
         if s.e.raumwahl, s.e.raeume.count > 1 { z.append(Ding(id: "raumwahl", art: .raumwahl)) }
-        let fest = Set(r.dinge.filter { $0.art == .app }.compactMap(\.pfad))
+        let fest = Set(r.dinge.filter { $0.art == .app }.compactMap { $0.pfad.map(AppKennung.von) })
         for d in r.dinge {
-            if d.art == .aktive, d.stil == 0 { z += laufende().filter { !fest.contains($0) }.map { Ding(id: "lauf:" + $0, art: .app, pfad: $0) } } else { z.append(d) }
+            if d.art == .aktive, d.stil == 0 { z += laufende().filter { !fest.contains(AppKennung.von($0)) }.map { Ding(id: "lauf:" + $0, art: .app, pfad: $0) } } else { z.append(d) }
         }
         return z
     }
-    func laufende() -> [String] { NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }.sorted { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }.compactMap { $0.bundleURL?.path }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } } }
-    private func laeuft(_ p: String) -> NSRunningApplication? { NSWorkspace.shared.runningApplications.first { $0.bundleURL?.path == p } }
+    func laufende() -> [String] { NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }.sorted { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }.compactMap { $0.bundleURL?.path }.reduce(into: [String]()) { x, p in if !x.contains(where: { AppKennung.von($0) == AppKennung.von(p) }) { x.append(p) } } }
+    private func laeuft(_ p: String) -> NSRunningApplication? { let k = AppKennung.von(p); return NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == k || $0.bundleURL?.path == p } }
 
     func aufbauen() {
         if zieht != nil { return }          // während des Ziehens bleibt die Reihenfolge in der Hand
@@ -146,8 +146,8 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         case .paket: return Self.rendern(PaketBild(symbol: d.symbol ?? "bolt.fill", a: a, b: b), 6)
         case .ordner: let q = d.pfad ?? "", frei = Speicher.s.e.ordnerFrei.contains(q), o = NSHomeDirectory()
             return Self.rendern(OrdnerBild(vorschau: frei ? Ordner.neueste(q, 3).map { NSWorkspace.shared.icon(forFile: $0.path) } : [], symbol: q == o + "/Downloads" ? "arrow.down" : q == o + "/Documents" ? "doc.fill" : q == o + "/Desktop" ? "menubar.dock.rectangle" : q == o + "/Pictures" ? "photo.fill" : "folder.fill", a: a, b: b), 6)
-        case .aktive: let l = laufende(); return Self.rendern(GruppeBild(bilder: l.suffix(4).map { NSWorkspace.shared.icon(forFile: $0) }, mehr: 0), 6)
-        default: let i = NSWorkspace.shared.icon(forFile: d.pfad ?? "/"); i.size = NSSize(width: 256, height: 256); var f = CGRect(x: 0, y: 0, width: 384, height: 384); return i.cgImage(forProposedRect: &f, context: nil, hints: nil)
+        case .aktive: let l = laufende(); return Self.rendern(GruppeBild(bilder: l.suffix(4).map { NSWorkspace.shared.icon(forFile: echterPfad($0)) }, mehr: 0), 6)
+        default: let i = NSWorkspace.shared.icon(forFile: echterPfad(d.pfad ?? "/")); i.size = NSSize(width: 256, height: 256); var f = CGRect(x: 0, y: 0, width: 384, height: 384); return i.cgImage(forProposedRect: &f, context: nil, hints: nil)
         }
     }
     func symboleNeu(_ a: Art) { for e in elemente where e.ding.art == a { e.bildSchluessel = "" }; aufbauen() }
@@ -182,7 +182,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
                 let g = w, opt: CGFloat = e.ding.eigenesBild != nil || art == .ordner || art == .papierkorb ? 1 : art == .app ? 1.13 : 1.07, k = g * opt * (e === zieht ? 1.06 : e.druck.x); e.r = NSRect(x: x, y: y, width: g, height: g)
                 b.frame = NSRect(x: x + (g - k) / 2, y: y + (g - k) / 2, width: k, height: k); b.opacity = Float(da * (e === zieht && draussen ? 0.55 : 1)); b.zPosition = e === zieht ? 10 : 0
                 if let q = e.punkt { let d = max(3, T * 0.072); q.frame = NSRect(x: x + g / 2 - d / 2, y: rand - runter + P * 0.32, width: d, height: d); q.cornerRadius = d / 2; q.opacity = e === zieht ? 0 : Float(da) }
-                let z = e.ding.pfad.flatMap { Zentrale.s.zaehler[$0] } ?? ""
+                let z = e.ding.pfad.flatMap { Zentrale.s.zaehler[AppKennung.von($0)] } ?? ""
                 if z != e.zahlText { e.zahlText = z; e.zahl?.removeFromSuperlayer(); e.zahl = nil; if !z.isEmpty, let c = Self.rendern(ZaehlerBild(text: z), 4) { let q = CALayer(); q.contents = c; q.minificationFilter = .trilinear; q.zPosition = 5; symbole.layer?.addSublayer(q); e.zahl = q } }
                 if let q = e.zahl, let c = q.contents { let i = c as! CGImage, h = g * 0.36; q.frame = NSRect(x: x + g - h * 0.82 - h * (CGFloat(i.width) / CGFloat(i.height) - 1) / 2, y: y + g - h * 0.9, width: h * CGFloat(i.width) / CGFloat(i.height), height: h); q.opacity = Float(da) }
             } else if let s = e.sicht {
