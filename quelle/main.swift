@@ -56,6 +56,7 @@ import Carbon.HIToolbox
     }
 }
 let arg = CommandLine.arguments
+setlinebuf(stdout)
 if arg.count == 4, arg[1] == "--waechter", let p = pid_t(arg[2]) { AppleDock.waechter(p, URL(fileURLWithPath: arg[3])) }
 MainActor.assumeIsolated {
     if arg.contains("--selbsttest") { exit(Selbsttest.los() ? 0 : 1) }
