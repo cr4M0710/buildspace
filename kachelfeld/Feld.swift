@@ -189,7 +189,7 @@ final class FeldPanel: NSPanel { override var canBecomeKey: Bool { true }; overr
     func starte(_ id: String) { if platz(id)?.istOrdner == true { oeffneOrdner(id); return }; kacheln[id]?.druck.ziel = 1.25; Lager.benutzt(id); oeffne(id); zu() }
 
     // MARK: Maus
-    private(set) var zug: Kachel?; private var unten: (k: Kachel?, p: NSPoint)?, griff = NSPoint.zero, zugP = NSPoint.zero, merge: Kachel?, wunsch = "", wunschT: DispatchWorkItem?
+    private(set) var zug: Kachel?; private var unten: (k: Kachel?, p: NSPoint)?, griff = NSPoint.zero, zugP = NSPoint.zero, merge: Kachel?, wunsch = "", wunschP = NSPoint.zero, wunschT: DispatchWorkItem?
     private func treffe(_ p: NSPoint) -> Kachel? { sichtbar().compactMap { kacheln[$0] }.first { $0 !== zug && kasten($0).insetBy(dx: -8, dy: -8).contains(p) } }
     override func hitTest(_ p: NSPoint) -> NSView? { let v = super.hitTest(p); if v === unscharf || v === farbV || v === ordnerV || v === ordnerGlas || v?.isDescendant(of: ordnerV) == true { return self }; if v === pille || v?.isDescendant(of: pille) == true { return suche }
         if v === unter, z.zuletzt.isEmpty, z.antwort == nil, z.leer == nil { return self }; return v }
@@ -212,7 +212,8 @@ final class FeldPanel: NSPanel { override var canBecomeKey: Bool { true }; overr
             if i < l.count, l[i].id != k.id, let q = kacheln[l[i].id] { let m = slot(seite, i), d = hypot(p.x + griff.x * 0.4 + CGFloat(seite) * W - m.x, p.y + griff.y * 0.4 - m.y)
                 if d < G * 0.42, !k.ordner { art = "m\(l[i].id)"; dauer = 0.18; tu = { [weak self] in self?.setzeMerge(q) } } else if d > G * 0.42 { art = "z\(i)"; dauer = 0.24; tu = { [weak self] in self?.versetze(k.id, i) } } }
             else if i >= l.count, l.last?.id != k.id { art = "ende"; tu = { [weak self] in self?.versetze(k.id, l.count) } } } }
-        if art != wunsch { wunsch = art; wunschT?.cancel(); wunschT = nil; if merge != nil, !art.hasPrefix("m") || art != "m" + (merge?.id ?? "") { setzeMerge(nil) }
+        let eilt = hypot(p.x - wunschP.x, p.y - wunschP.y) > 5 && !art.hasPrefix("m") && !art.hasPrefix("seite") && art != "raus" && !art.isEmpty      // wer zügig vorbeizieht, schiebt nichts weg
+        if art != wunsch || eilt { wunsch = art; wunschP = p; wunschT?.cancel(); wunschT = nil; if merge != nil, !art.hasPrefix("m") || art != "m" + (merge?.id ?? "") { setzeMerge(nil) }
             if !art.isEmpty { let w = DispatchWorkItem { MainActor.assumeIsolated { if self.zug === k { tu(); if art.hasPrefix("seite") { self.wunsch = "" } } } }; wunschT = w; DispatchQueue.main.asyncAfter(deadline: .now() + dauer, execute: w) } }
     }
     private func versetze(_ id: String, _ i: Int) { guard let (a, b) = ort(id) else { return }; let x = seiten[a].remove(at: b); seiten[seite].insert(x, at: min(i, seiten[seite].count)); haptik(); aufbauen() }

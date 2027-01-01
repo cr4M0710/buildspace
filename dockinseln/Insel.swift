@@ -188,6 +188,10 @@ struct Schild: View { let t: String; var weg = false
     private func element(_ p: NSPoint) -> Element? { elemente.first { !$0.geht && $0.ding.art != .trenner && $0.r.insetBy(dx: quer ? -T * 0.065 : -T * 0.16, dy: quer ? -T * 0.16 : -T * 0.065).contains(p) } }
     private func imBereich(_ p: NSPoint) -> Bool { !versteckt && (leiste.insetBy(dx: -1, dy: -1).contains(p) || (drin && elemente.contains { $0.ding.art.gross && $0.r.contains(p) })) }
     private var amRand: Bool { let m = mitte(), s = bs.frame, d = T * 0.66 + 30; return quer ? min(m.y - s.minY, s.maxY - m.y) < d + (nachOben ? bs.visibleFrame.minY - s.minY : 30) : min(m.x - s.minX, s.maxX - m.x) < d }
+    /// Zwischen Insel und Bildschirmkante zählt noch als „auf der Insel“.
+    private func nahe(_ s: NSPoint) -> Bool { let r = panel.convertToScreen(leiste).insetBy(dx: -12, dy: -12), f = bs.frame
+        let kante = quer ? NSRect(x: r.minX, y: nachOben ? f.minY - 1 : r.midY, width: r.width, height: nachOben ? r.midY - f.minY + 1 : f.maxY - r.midY + 1) : NSRect(x: nachLinks ? r.midX : f.minX - 1, y: r.minY, width: nachLinks ? f.maxX - r.midX + 1 : r.midX - f.minX + 1, height: r.height)
+        return r.union(kante).contains(s) }
     func maus(_ s: NSPoint) {
         if zieht != nil || bewegt { return }
         let p = panel.convertPoint(fromScreen: s), j = imBereich(p)
@@ -195,7 +199,7 @@ struct Schild: View { let t: String; var weg = false
         if versteckt { let f = bs.frame, r = panel.convertToScreen(NSRect(x: quer ? leiste.minX : 0, y: quer ? 0 : leiste.minY, width: quer ? leiste.width : 1, height: quer ? 1 : leiste.height))
             let am = quer ? (s.x >= r.minX && s.x <= r.maxX && (nachOben ? s.y <= f.minY + 2 : s.y >= f.maxY - 2)) : (s.y >= r.minY && s.y <= r.maxY && (nachLinks ? s.x >= f.maxX - 2 : s.x <= f.minX + 2)); if am { zeigen() }; return }
         if j { raus?.cancel(); raus = nil; mausZiel = u(p); if !drin { drin = true; if lupe.x < 0.02 { mausU = mausZiel } }; setzeUnter(element(p)); wecken() }
-        else { if drin { drin = false; setzeUnter(nil); wecken() }; if i.ebene == 2, raus == nil, amRand { let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { guard let self else { return }; self.raus = nil; if !self.drin, !self.menue, self.i.ebene == 2, self.zieht == nil { self.verstecken() } } }; raus = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: w) } }
+        else { if drin { drin = false; setzeUnter(nil); wecken() }; if i.ebene == 2, nahe(s) { raus?.cancel(); raus = nil } else if i.ebene == 2, raus == nil, amRand { let w = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { guard let self else { return }; self.raus = nil; if !self.drin, !self.menue, self.i.ebene == 2, self.zieht == nil { self.verstecken() } } }; raus = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: w) } }
         let z: CGFloat = j && !menue && !fremd && i.lupe > 1.01 ? 1 : 0; if lupe.ziel != z { lupe.ziel = z; wecken() }
     }
     func verstecken() { guard !versteckt else { return }; versteckt = true; panel.ignoresMouseEvents = true; weg.ziel = 1; lupe.ziel = 0; schildDa.ziel = 0; wecken() }
@@ -308,7 +312,7 @@ final class Buehne: NSView { weak var l: InselSicht?
             e.beginTime = CACurrentMediaTime() - 10; ebene.addSublayer(e); schnee = e }
         if i.feuerwerk { let e = CAEmitterLayer(); e.emitterShape = .line; e.renderMode = .unordered
             let r = CAEmitterCell(); r.birthRate = 1.5 * st; r.lifetime = 0.9; r.velocity = 44 * m; r.velocityRange = 26 * m; r.emissionLongitude = .pi / 2; r.emissionRange = 0.5; r.contents = Self.punkt(0.3); r.scale = 0.05 * m; r.color = CGColor(srgbRed: 0.9, green: 0.65, blue: 0.6, alpha: 1); r.redRange = 0.3; r.greenRange = 0.7; r.blueRange = 0.8
-            let b = CAEmitterCell(); b.birthRate = 1000; b.beginTime = 0.84; b.duration = 0.05; b.lifetime = 0.95; b.lifetimeRange = 0.3; b.velocity = 38 * m; b.velocityRange = 10 * m; b.emissionRange = 2 * .pi; b.yAcceleration = -14; b.scale = 0.14 * m; b.scaleSpeed = -0.07 * m; b.alphaSpeed = -0.7; b.contents = Self.punkt(0.3); b.color = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+            let b = CAEmitterCell(); b.birthRate = 1000; b.beginTime = 0.84; b.duration = 0.05; b.lifetime = 0.95; b.lifetimeRange = 0.3; b.velocity = 38 * m; b.velocityRange = 10 * m; b.emissionRange = 2 * .pi; b.yAcceleration = -14; b.scale = 0.17 * m; b.scaleSpeed = -0.07 * m; b.alphaSpeed = -0.7; b.contents = Self.punkt(0.3); b.color = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
             r.emitterCells = [b]; e.emitterCells = [r]; ebene.addSublayer(e); feuer = e }
     }
     func lege(_ r: CGRect, quer: Bool) {
@@ -316,6 +320,6 @@ final class Buehne: NSView { weak var l: InselSicht?
         if let s = schnee { s.frame = r; s.emitterPosition = CGPoint(x: r.midX, y: r.maxY + 2); s.emitterSize = CGSize(width: r.width, height: 1) }
         if let s = strahl { let g = hypot(r.width, r.height) * 1.1; s.bounds = CGRect(x: 0, y: 0, width: g, height: g); s.position = CGPoint(x: r.midX, y: quer ? r.maxY + 4 : r.midY) }
         // Senkrecht starten die Raketen verteilt über die ganze Höhe
-        if let f = feuer { f.frame = r; f.emitterShape = quer ? .line : .rectangle; f.emitterMode = quer ? .outline : .surface; f.emitterPosition = CGPoint(x: r.midX, y: quer ? r.minY : r.midY - r.width * 0.5); f.emitterSize = CGSize(width: r.width * 0.9, height: quer ? 1 : max(1, r.height - r.width * 0.8)) }
+        if let f = feuer { f.frame = r; f.emitterShape = quer ? .line : .rectangle; f.emitterPosition = CGPoint(x: r.midX, y: quer ? r.minY : r.midY - r.width * 0.5); f.emitterSize = CGSize(width: r.width * 0.9, height: quer ? 1 : max(1, r.height - r.width * 0.8)) }
     }
 }
