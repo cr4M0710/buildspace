@@ -747,7 +747,7 @@ const posts = [
    },
    {
     title: "Spielesalon",
-    excerpt: "Dreizehn klassische Gesellschaftsspiele am 3D-Spieltisch – Wizard, Schach, Dame, Mühle, Mensch ärgere dich nicht, Mau-Mau, Fünferpasch und mehr. Allein gegen Bots in drei Stufen, zu zweit an einem Gerät oder mit Freunden per Code und QR-Code, jeweils mit Spielanleitung.",
+    excerpt: "Vierzehn klassische Gesellschaftsspiele am 3D-Spieltisch – Wizard, Steinrummy (nach Rummikub-Art), Fünferpasch (nach Kniffel-Art), Schach, Dame, Mühle, Mau-Mau und mehr. Allein gegen Bots in drei Stufen, zu zweit an einem Gerät oder mit Freunden per Code und QR-Code, jeweils mit Kurzanleitung und eigenen Regel-Einstellungen.",
     date: "2026-10-12",
     category: "freizeit",
     subcategory: null,
@@ -755,7 +755,7 @@ const posts = [
     emoji: "🎲",
     tags: ["spiel", "gruppenarbeit", "mehrgeraete"],
     titleEn: "Game Salon",
-    excerptEn: "Thirteen classic board, card and dice games on a 3D table – Wizard, chess, checkers, nine men's morris, Ludo, Mau-Mau, a five-dice game and more. Play alone against bots on three levels, together on one device or with friends via code and QR code, each with a rules guide."
+    excerptEn: "Fourteen classic board, card, tile and dice games on a 3D table – Wizard, a number-tile rummy, a five-dice game, chess, checkers, nine men's morris, Mau-Mau and more. Play alone against bots on three levels, together on one device or with friends via code and QR code, each with a quick guide and adjustable rules."
    },
    {
     title: "Morgenkreis-Tafel",
@@ -819,7 +819,7 @@ const posts = [
    },
    {
     title: "Spielesalon",
-    excerpt: "Dreizehn klassische Gesellschaftsspiele am 3D-Spieltisch – Wizard, Schach, Dame, Mühle, Mensch ärgere dich nicht, Mau-Mau, Fünferpasch und mehr. Allein gegen Bots in drei Stufen, zu zweit an einem Gerät oder mit Freunden per Code und QR-Code, jeweils mit Spielanleitung.",
+    excerpt: "Vierzehn klassische Gesellschaftsspiele am 3D-Spieltisch – Wizard, Steinrummy (nach Rummikub-Art), Fünferpasch (nach Kniffel-Art), Schach, Dame, Mühle, Mau-Mau und mehr. Allein gegen Bots in drei Stufen, zu zweit an einem Gerät oder mit Freunden per Code und QR-Code, jeweils mit Kurzanleitung und eigenen Regel-Einstellungen.",
     date: "2026-10-12",
     category: "schule",
     subcategory: "sonstiges",
@@ -827,7 +827,7 @@ const posts = [
     emoji: "🎲",
     tags: ["spiel", "gruppenarbeit", "mehrgeraete", "jg5", "jg6", "jg7", "jg8", "jg9", "jg10"],
     titleEn: "Game Salon",
-    excerptEn: "Thirteen classic board, card and dice games on a 3D table – Wizard, chess, checkers, nine men's morris, Ludo, Mau-Mau, a five-dice game and more. Play alone against bots on three levels, together on one device or with friends via code and QR code, each with a rules guide."
+    excerptEn: "Fourteen classic board, card, tile and dice games on a 3D table – Wizard, a number-tile rummy, a five-dice game, chess, checkers, nine men's morris, Mau-Mau and more. Play alone against bots on three levels, together on one device or with friends via code and QR code, each with a quick guide and adjustable rules."
    },
    {
     title: "Turnier-Arena",
