@@ -203,8 +203,8 @@ struct WetterW: View {
             Kachel(l: l, d: d, grund: d.stil == 0 ? AnyShapeStyle(LinearGradient(colors: himmelsfarben(x.current.weather_code, tag: tag, daemmer: dm), startPoint: .top, endPoint: .bottom)) : nil) {
                 if d.groesse == 1 { VStack(spacing: 0) { bild(h.symbol, T * 0.34); Text("\(Int(x.current.temperature_2m.rounded()))°").zahl(T * 0.32) } }
                 else { HStack(spacing: T * 0.12) {
-                    bild(h.symbol, T * 0.46).frame(width: T * 0.62)
-                    VStack(alignment: .leading, spacing: -T * 0.02) { Text("\(Int(x.current.temperature_2m.rounded()))°").zahl(T * 0.42).contentTransition(.numericText()); Text("\(h.text)").font(.system(size: T * 0.18, weight: .medium)).lineLimit(1).opacity(0.85) }
+                    bild(h.symbol, T * 0.44).frame(width: T * 0.54)
+                    VStack(alignment: .leading, spacing: -T * 0.02) { Text("\(Int(x.current.temperature_2m.rounded()))°").zahl(T * 0.42).contentTransition(.numericText()); Text("\(h.text)").font(.system(size: T * 0.18, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7).opacity(0.85) }
                     Spacer(minLength: 0)
                     if d.groesse == 2 { VStack(alignment: .trailing, spacing: T * 0.04) { Text("↑\(Int(x.daily.temperature_2m_max[0].rounded()))°"); Text("↓\(Int(x.daily.temperature_2m_min[0].rounded()))°").opacity(0.75) }.zahl(T * 0.18, .medium) }
                     else { ForEach(x.naechste(t.jetzt, 4), id: \.self) { i in VStack(spacing: T * 0.02) { Text(Date(timeIntervalSince1970: x.hourly.time[i]).formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)))).font(.system(size: T * 0.15, weight: .medium)).opacity(0.8).fixedSize(); bild(himmel(x.hourly.weather_code[i], tag: x.hourly.is_day[i] == 1).symbol, T * 0.2).frame(height: T * 0.24); Text("\(Int(x.hourly.temperature_2m[i].rounded()))°").zahl(T * 0.18) }.frame(width: T * 0.42) } }
@@ -341,7 +341,7 @@ struct OrdnerBild: View {
         ZStack {
             RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LinearGradient(colors: [b, b.mix(schwarz: 0.25)], startPoint: .top, endPoint: .bottom)).frame(width: 54, height: 46).offset(y: 1)
             ForEach(Array(vorschau.prefix(3).enumerated().reversed()), id: \.offset) { i, n in Image(nsImage: n).resizable().aspectRatio(contentMode: .fit).frame(width: 30, height: 30).shadow(color: .black.opacity(0.25), radius: 1.5, y: 1).rotationEffect(.degrees([0, -11, 11][i])).offset(x: [0, -10, 10][i], y: -11) }
-            if vorschau.isEmpty { ForEach(0..<2) { i in RoundedRectangle(cornerRadius: 4).fill(.white.opacity(i == 0 ? 0.6 : 0.95)).frame(width: 36, height: 28).rotationEffect(.degrees(i == 0 ? -5 : 3)).offset(y: -10) } }
+            if vorschau.isEmpty { ForEach(0..<2) { i in RoundedRectangle(cornerRadius: 4).fill(.white.opacity(i == 0 ? 0.6 : 0.95)).frame(width: 36, height: 28).shadow(color: .black.opacity(0.3), radius: 1, y: 0.5).rotationEffect(.degrees(i == 0 ? -5 : 3)).offset(y: -10) } }
             UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 13, bottomTrailingRadius: 13, topTrailingRadius: 8, style: .continuous).fill(LinearGradient(colors: [a.opacity(0.97), a.mix(schwarz: 0.14)], startPoint: .top, endPoint: .bottom)).overlay { UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 13, bottomTrailingRadius: 13, topTrailingRadius: 8, style: .continuous).strokeBorder(.white.opacity(0.35), lineWidth: 0.7) }.frame(width: 58, height: 32).offset(y: 11)
             Image(systemName: symbol).font(.system(size: 15, weight: .bold)).foregroundStyle(.white.opacity(0.95)).offset(y: 11)
         }.frame(width: 64, height: 64)
@@ -361,6 +361,9 @@ struct PapierkorbBild: View {
         }.frame(width: 64, height: 64)
     }
 }
+/// Wie in Apples Dock zeigt das Kalendersymbol den heutigen Tag.
+struct KalenderBild: View { let t = Date()
+    var body: some View { RoundedRectangle(cornerRadius: 13, style: .continuous).fill(LinearGradient(colors: [.white, Color(hex: 0xF0F1F3)], startPoint: .top, endPoint: .bottom)).overlay { RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(.black.opacity(0.08), lineWidth: 0.5) }.overlay { VStack(spacing: -4) { Text(t.formatted(.dateTime.weekday(.abbreviated))).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(hex: 0xF0382E)); Text(t.formatted(.dateTime.day())).font(.system(size: 31, weight: .regular)).foregroundStyle(Color(hex: 0x1C1D20)) } }.frame(width: 52, height: 52).shadow(color: .black.opacity(0.22), radius: 1.2, y: 0.8).frame(width: 64, height: 64) } }
 struct PaketBild: View { let symbol: String, a: Color, b: Color
     var body: some View { RoundedRectangle(cornerRadius: 14.5, style: .continuous).fill(LinearGradient(colors: [a, b], startPoint: .top, endPoint: .bottom)).overlay { RoundedRectangle(cornerRadius: 14.5, style: .continuous).strokeBorder(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom), lineWidth: 0.8) }.overlay { Image(systemName: symbol).font(.system(size: 26, weight: .semibold)).foregroundStyle(.white).shadow(color: .black.opacity(0.2), radius: 1, y: 1) }.frame(width: 56, height: 56).frame(width: 64, height: 64) } }
 struct GruppeBild: View { let bilder: [NSImage], mehr: Int

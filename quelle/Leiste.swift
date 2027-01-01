@@ -68,13 +68,13 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         }
         return z
     }
-    func laufende() -> [String] { NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }.sorted { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }.compactMap { $0.bundleURL?.path } }
+    func laufende() -> [String] { NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }.sorted { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }.compactMap { $0.bundleURL?.path }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } } }
     private func laeuft(_ p: String) -> NSRunningApplication? { NSWorkspace.shared.runningApplications.first { $0.bundleURL?.path == p } }
 
     func aufbauen() {
         if zieht != nil { return }          // während des Ziehens bleibt die Reihenfolge in der Hand
         let neu = liste(), r = raum, nach = Dictionary(elemente.map { ($0.ding.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let vorX = Dictionary(uniqueKeysWithValues: zip(elemente.map(\.ding.id), ruhe().x).map { ($0, $1) })
+        let vorX = Dictionary(zip(elemente.map(\.ding.id), ruhe().x).map { ($0, $1) }, uniquingKeysWith: { a, _ in a })
         var fertig: [Element] = []
         for d in neu { if let e = nach[d.id] { if e.geht { e.geht = false; e.da.ziel = 1 }; e.ding = d; fertig.append(e) } else { fertig.append(Element(d)) } }
         let ids = Set(neu.map(\.id))
@@ -117,6 +117,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         let d = e.ding
         if d.art.istSymbol {
             let b = bildEbene(e); var k = "\(d.art.rawValue)|\(d.pfad ?? "")|\(d.eigenesBild ?? "")|\(d.symbol ?? "")|\(d.farbe ?? r.farbe)"
+            if d.pfad == Self.kalender { k += Date().formatted(.iso8601.year().month().day()) }
             if d.art == .papierkorb { k += "|\(Papierkorb.voll)" }; if d.art == .aktive { k += laufende().joined() }
             if d.art == .ordner { k += "|\(Speicher.s.e.ordnerFrei.contains(d.pfad ?? ""))|\((try? FileManager.default.attributesOfItem(atPath: d.pfad ?? "")[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)" }
             if k != e.bildSchluessel { e.bildSchluessel = k; b.contents = symbolBild(d, r) }
@@ -133,11 +134,13 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         }
         if e.minus.superlayer == nil { e.minus.contents = Self.minusBild; e.minus.opacity = 0; e.minus.zPosition = 20 }
     }
+    private static let kalender = "/System/Applications/Calendar.app"
     private static let minusBild = rendern(MinusBild(), 4)
     static func rendern<V: View>(_ v: V, _ f: CGFloat) -> CGImage? { let r = ImageRenderer(content: v); r.scale = f; return r.cgImage }
     private func symbolBild(_ d: Ding, _ r: Raum) -> CGImage? {
         let p = PALETTE[min(max(d.farbe ?? (d.art == .ordner ? 0 : r.farbe), 0), PALETTE.count - 1)], a = Color(hex: p.a), b = Color(hex: p.b)
         if let e = d.eigenesBild, let i = NSImage(contentsOfFile: e) { var f = CGRect(x: 0, y: 0, width: 384, height: 384); return i.cgImage(forProposedRect: &f, context: nil, hints: nil) }
+        if d.pfad == Self.kalender { return Self.rendern(KalenderBild(), 6) }
         switch d.art {
         case .papierkorb: return Self.rendern(PapierkorbBild(voll: Papierkorb.voll), 6)
         case .paket: return Self.rendern(PaketBild(symbol: d.symbol ?? "bolt.fill", a: a, b: b), 6)

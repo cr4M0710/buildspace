@@ -31,11 +31,14 @@ import SwiftUI
         s.prozesse = [("Safari", 12.4, 812), ("Musik", 3.1, 241), ("Mail", 1.2, 388), ("Finder", 0.6, 143), ("Kalender", 0.3, 118)]
     }
     static func los(_ o: String) {
+        // Größter Bildschirm, den die Bau-Maschine hergibt, damit die Fotos scharf sind
+        if let l = CGDisplayCopyAllDisplayModes(CGMainDisplayID(), [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode] { print("Auflösungen: " + Set(l.map { "\($0.width)x\($0.height)@\($0.pixelWidth)" }).sorted().joined(separator: " ")); if let b = l.filter({ $0.width >= 1280 && $0.width <= 1728 && $0.isUsableForDesktopGUI() }).max(by: { ($0.pixelWidth, $0.width) < ($1.pixelWidth, $1.width) }) { CGDisplaySetDisplayMode(CGMainDisplayID(), b, nil) } }
         Task { @MainActor in
-            maus(NSPoint(x: 400, y: 600)); await warte(1.2)
+            await warte(1.5); maus(NSPoint(x: 400, y: 600)); await warte(1.2)
             if arg.contains("--mit-dock") { let vor = AppleDock.wert("autohide") as? Bool ?? false; Zentrale.s.ersetzen(true); await warte(2); CFPreferencesAppSynchronize("com.apple.dock" as CFString); pruef("Apple-Dock ausgeblendet", AppleDock.wert("autohide") as? Bool == true && AppleDock.wert("autohide-delay") as? Double == 1000); await foto(o, "0-ersetzt"); print("vorher \(vor) \(Zentrale.s.sicherung().path)"); fflush(stdout); abort() }     // Absturz: der Wächter muss aufräumen
             let s = Speicher.s!, l = Zentrale.s.leisten[0], frei = NSPoint(x: 500, y: 620); s.e.verhalten = 0; s.e.haptik = false
-            await warte(0.8); await foto(o, "00-echt"); pruef("Leiste da", l.panel.isVisible && l.elemente.count > 8, l.elemente.count); pruef("passt auf den Bildschirm", l.leisteR.minX > 0 && l.leisteR.maxX < l.panel.frame.width, l.leisteR)
+            let wenig = ["Finder", "Safari", "Mail", "Calendar", "Notes", "Photos", "Music"]; for r in s.e.raeume { s.aendere(r.id) { r in r.dinge.removeAll { d in d.art == .app && !wenig.contains { d.pfad!.hasSuffix("/" + $0 + ".app") } } } }
+            await warte(1); await foto(o, "00-echt"); pruef("Leiste da", l.panel.isVisible && l.elemente.count > 8, l.elemente.count); pruef("passt auf den Bildschirm", l.leisteR.minX > 0 && l.leisteR.maxX < l.panel.frame.width, l.leisteR)
             Takt.s.an(false); beispiel(); await warte(0.6); await foto(o, "01-alltag")
             pruef("steht still, wenn nichts passiert", l.steht)
             // Lupe und Bildrate
