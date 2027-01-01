@@ -971,8 +971,7 @@
     "lueckenlos.html",
     "sprudelsturm.html",
     "kalthafen.html",
-    "noppenbach.html",
-    "stimmbruch.html"
+    "noppenbach.html"
   ];
   function isMultiplayerPage_() { return MULTIPLAYER_FILES.indexOf(currentPageFile()) !== -1; }
   function joinKey_() { return "buildspace_join_" + currentPageFile(); }

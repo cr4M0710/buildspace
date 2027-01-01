@@ -133,15 +133,6 @@ Bausteinabenteuer und Grundlage für weitere Ausbaustufen (Marcs Wunsch). Eigene
 - **Neue Inhalte**: Zerlegbares in `FORM` + `Dinge.neu`, Bauhaufen mit `new Bau({ id, l, haufen, box })`, Figuren in `HELDEN`/`LEUTE`/`KOPF`. Reihenfolge von `Dinge` nicht ändern, nur anhängen (Speicherstände).
 - **Bild**: eigene Nachbearbeitung und eigene Grafikstufen (`STUFEN`), deshalb ohne `flott.js`/`szene.js`. Prüfen über `window.NOPPEN`.
 
-### Stimmbruch (`stimmbruch.html`)
-
-Karaoke-Party mit eigenem Namen, Look und eigenen Songs (**keine Namen, Logos oder Gestaltung bekannter Karaoke-Spiele** verwenden). Bühne = Host, Handys = Mikrofone über `lobby.js`. Das Handy rechnet die Tonhöhe selbst aus und schickt nur Zahlen mit Zeitstempel (Uhrenabgleich `ping`/`pong`), nie Ton.
-- **Mitgelieferte Songs** in `FERTIG` (Kurzschrift steht darüber): nur gemeinfreie Lieder (Text und Melodie vor 1929) oder eigene. `setze()` wirft einen Fehler, wenn Silben, Noten und Takte nicht zusammenpassen. Die Begleitung rechnet `spieleEin` im Browser.
-- **Songtexte nie aus dem Netz nachladen** oder ins Repo legen; Text und Noten fremder Songs bringt Marc als TXT/LRC-Datei mit (bleiben in IndexedDB `stimmbruch`).
-- **Karaoke ohne Mikrofon** (`Buehne.karaoke`): läuft immer, wenn niemand mit Mikrofon ausgewählt ist (`nurK`); Playlists spielen dann von selbst weiter. Text kommt über Einfügen und Antippen (`tippStart`) oder mit Zeitangaben (LRC).
-- **Spotify**: dieselben Schlüssel wie Hitwerk (`hw.sp.*`), eine Anmeldung gilt für beide. Spotify liefert keine Noten und keinen Text.
-- Abspieler (`bandSpieler`, `dateiSpieler`, `spotifySpieler`) haben alle dieselben Funktionen; Wertung in `wertung`, Zeichnung in `Buehne`. Prüfen über `window.STIMMBRUCH`.
-
 ### Kart Krawall (`kart-krawall.html`)
 
 Objekt `PHY`: Das Reifenmodell (`stepKart`) rechnet Gas, Bremse, Seitenhalt und Drift, Jolt (`assets/jolt/`, 1.1.2, MIT) Federung, Kippen, Sprünge, Stöße und lose Teile. Im Mehrspieler fährt jedes Gerät seine eigenen Karts als Jolt-Fahrzeug, die Karts der anderen sind geführte Körper (`k.pup`). Lädt Jolt nicht, fährt die einfache Physik weiter (`PHY.on` ist dann `false`), beide Wege beim Ändern mitpflegen. Mehrspieler lokal testen: `?net=local` in mehreren Fenstern. `kart-krawall-jolt.html` leitet nur noch weiter.

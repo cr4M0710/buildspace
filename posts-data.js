@@ -1770,16 +1770,4 @@ const posts = [
     titleEn: "Noppenbach",
     excerptEn: "3D adventure in a harbour town made entirely of toy bricks: smash crates and rust bots, assemble a bridge, a gear machine and cannons, and switch between three characters with their own abilities to free the lighthouse from the crab crane. With ten hidden blueprints and five golden bricks. Play alone or on up to four devices via QR code, on iPhone, iPad and computer."
    },
-   {
-    title: "Stimmbruch – Karaoke-Party",
-    excerpt: "Karaoke mit Notenlinie, mitlaufendem Text und Punkten: Ein Gerät ist die Bühne, die Handys sind per QR-Code die Mikrofone. Bis zu vier singen gleichzeitig, alle anderen wünschen sich Songs. Zwölf Songs sind dabei und sofort singbar. Eigene Songs kommen aus Spotify oder als Datei dazu, lassen sich in Playlists sortieren und mit eigener Notenlinie versehen.",
-    date: "2027-01-01",
-    category: "freizeit",
-    subcategory: null,
-    url: "stimmbruch.html",
-    emoji: "🎤",
-    tags: ["spiel", "einzelarbeit", "gruppenarbeit", "mehrgeraete"],
-    titleEn: "Stimmbruch – Karaoke Party",
-    excerptEn: "Karaoke with a note line, scrolling lyrics and points: one device is the stage, phones become the microphones via QR code. Up to four people sing at once while everyone else requests songs. Twelve songs are included and ready to sing. Add your own from Spotify or as files, sort them into playlists and give them their own note line."
-   },
 ];
