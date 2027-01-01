@@ -25,7 +25,7 @@ struct Insel: Codable, Equatable, Identifiable {
     var ebene = 0                              // 0 über Fenstern, 1 auf dem Schreibtisch, 2 am Rand versteckt
     var klappbar = true, zu = false, griff = true, fest = false, namen = true, punkte = true
     var effekte: Bool { schnee || strahlen || feuerwerk }
-    var beschreibung: String { (senkrecht ? "Senkrecht" : "Waagerecht") + " · " + (ebene == 0 ? "über Fenstern" : ebene == 1 ? "auf dem Schreibtisch" : "versteckt sich") }
+    var beschreibung: String { (senkrecht ? "Senkrecht" : "Waagerecht") + " · \(dinge.count) " + (dinge.count == 1 ? "Symbol" : "Symbole") }
 }
 struct Einst: Codable, Equatable { var inseln: [Insel] = []; var begruesst = false; var haptik = true }
 

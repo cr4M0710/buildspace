@@ -68,7 +68,7 @@ final class FeldPanel: NSPanel { override var canBecomeKey: Bool { true }; overr
     private func aussehen() {
         let e = e; if e.grund == 1 { let c = NSColor(hex: e.grundFarbe); farbe.colors = [c.cgColor, (c.blended(withFraction: 0.35, of: .black) ?? c).cgColor]; z.hell = c.usingColorSpace(.sRGB)!.brightnessComponent < 0.8 || c.saturationComponent > 0.4 } else { let a = CGFloat(e.dunkel); farbe.colors = [CGColor(gray: 0.02, alpha: a * 0.8), CGColor(gray: 0.02, alpha: min(1, a * 1.25))]; z.hell = true }
         farbe.startPoint = CGPoint(x: 0.5, y: 1); farbe.endPoint = CGPoint(x: 0.5, y: 0); unscharf.isHidden = e.grund == 1; z.seiten = max(1, seiten.count); z.zuletzt = e.zuletztAn ? Array(e.zuletzt.filter { Lager.bestand[$0] != nil && !e.versteckt.contains($0) }.prefix(7)) : []
-        panel.appearance = NSAppearance(named: z.hell ? .darkAqua : .aqua); let f: NSColor = z.hell ? .white : NSColor(hex: 0x17191E); suche.textColor = f; titel.textColor = f
+        panel.appearance = NSAppearance(named: z.hell ? .darkAqua : .aqua); let f: NSColor = z.hell ? .white : NSColor(hex: 0x17191E); suche.textColor = f; titel.textColor = f; suche.placeholderAttributedString = NSAttributedString(string: "Suchen, rechnen oder fragen", attributes: [.foregroundColor: f.withAlphaComponent(0.6), .font: NSFont.systemFont(ofSize: 16, weight: .regular)]); ring.backgroundColor = f.withAlphaComponent(0.16).cgColor
         for p in z.zuletzt where z.bilder[p] == nil { Bilder.hole(p) { [weak self] b in self?.z.bilder[p] = b } }
     }
     func bilderNeu() { z.bilder = [:]; for k in kacheln.values { k.schl = "" }; if offenJetzt { aussehen(); aufbauen() } }
@@ -96,7 +96,7 @@ final class FeldPanel: NSPanel { override var canBecomeKey: Bool { true }; overr
                 for (i, x) in apps.enumerated() { if offen == p.id { app(x, inOrdner(i, r), max(0.62, r.f), 1) } else { app(x, q, 0.24, 0) } } } else { app(p.id, q, 1, rest) } } }
         for (id, k) in kacheln where !da.contains(id) { k.bild.removeFromSuperlayer(); k.text.removeFromSuperlayer(); k.marke?.removeFromSuperlayer(); kacheln[id] = nil }
         for k in kacheln.values { zeichne(k) }
-        z.seiten = max(1, seiten.count); punkte.isHidden = sucht || offen != nil; if let w = wahl, !sichtbar().contains(w) { wahl = sucht ? treffer?.first : nil }
+        z.seiten = max(1, seiten.count); punkte.isHidden = sucht || offen != nil; unter.isHidden = offen != nil; if let w = wahl, !sichtbar().contains(w) { wahl = sucht ? treffer?.first : nil }
         setAccessibilityChildren([suche] + sichtbar().compactMap { kacheln[$0] }.map { k in let n = Knoten(); n.tu = { [weak self] in self?.starte(k.id) }; n.setAccessibilityRole(.button); n.setAccessibilityLabel(k.ordner ? "Ordner \(platz(k.id)?.name ?? "")" : Lager.name(k.id)); n.setAccessibilityParent(self); n.lage = { [weak self, weak k] in guard let self, let k else { return .zero }; return self.panel.convertToScreen(self.kasten(k)) }; return n })
         wecken()
     }
@@ -113,7 +113,7 @@ final class FeldPanel: NSPanel { override var canBecomeKey: Bool { true }; overr
     private func zaehlerLesen() { guard e.zaehler else { zaehler = [:]; return }; DispatchQueue.global(qos: .utility).async { let r = dockZaehler(); DispatchQueue.main.async { MainActor.assumeIsolated { let k = Dictionary(r.map { (AppKennung.von($0.key), $0.value) }, uniquingKeysWith: { a, _ in a }); var n: [String: String] = [:]; for a in Lager.bestand.values { if let t = k[a.kennung] { n[a.pfad] = t } }; if n != self.zaehler { self.zaehler = n; if self.offenJetzt { self.aufbauen() } } } } } }
 
     // MARK: Ein Bild
-    func wecken() { if takt?.isPaused == true { takt?.isPaused = false; letzte = 0 } }
+    func wecken() { voll = true; if takt?.isPaused == true { takt?.isPaused = false; letzte = 0 } }
     private func kasten(_ k: Kachel) -> NSRect { let g = G * k.s.x; return NSRect(x: k.x.x - scroll.x * W - g / 2, y: k.y.x - g / 2, width: g, height: g) }
     @objc private func bild(_ link: CADisplayLink) {
         let t0 = CACurrentMediaTime(); defer { if messen { arbeit.append(CACurrentMediaTime() - t0) } }; if messen { bildzeiten.append(t0) }
@@ -126,22 +126,21 @@ final class FeldPanel: NSPanel { override var canBecomeKey: Bool { true }; overr
         bahn.position = CGPoint(x: -scroll.x * W, y: 0)
         if zug != nil { zieheHin() }
         for k in kacheln.values {
-            if k.ruht, k !== zug, !erst, k.bild.superlayer != nil, k.fertig == k.stand(G, e.namen, ueber == k.id || wahl == k.id, merge?.id == k.id) { continue }
+            if k.ruht, k !== zug, !voll { continue }
             if k !== zug { f(&k.x, 0.4, 0.08); f(&k.y, 0.4, 0.08) }; f(&k.s, 0.34, 0.14); f(&k.o, 0.26, 0); f(&k.druck, 0.2, 0.2)
             let o = min(1, max(0, k.o.x)), g = G * 1.14 * k.s.x * k.druck.x * (merge?.id == k.id ? 1.14 : 1) * (k === zug ? 1.1 : 1), aus = o < 0.004; k.bild.isHidden = aus
             k.bild.bounds = CGRect(x: 0, y: 0, width: g, height: g); k.bild.position = CGPoint(x: k.x.x, y: k.y.x); k.bild.opacity = Float(o); k.bild.zPosition = k === zug ? 50 : 0
             let hell = e.namen == 0 || (e.namen == 1 && (ueber == k.id || wahl == k.id)); k.text.isHidden = aus || !hell || k === zug || k.s.x < 0.5; let tw = min(cw - 8, 190) * (k.s.ziel < 1 ? max(0.75, k.s.ziel) : 1); k.text.frame = CGRect(x: k.x.x - tw / 2, y: k.y.x - G * k.s.x * 0.5 - 24, width: tw, height: 18); k.text.opacity = Float(o)
             if let q = k.marke { q.position = CGPoint(x: k.x.x + G * k.s.x * 0.42, y: k.y.x + G * k.s.x * 0.42); q.opacity = Float(o); q.isHidden = aus; q.zPosition = k === zug ? 51 : 1 }
-            k.fertig = k.stand(G, e.namen, ueber == k.id || wahl == k.id, merge?.id == k.id)
         }
-        erst = false
-        if let w = wahl, let k = kacheln[w] { let g = G * k.s.x + 22; ring.bounds = CGRect(x: 0, y: 0, width: g, height: g); ring.position = CGPoint(x: k.x.x, y: k.y.x); ring.cornerRadius = g * 0.25; ring.opacity = Float(k.o.x); ring.zPosition = -1; ring.isHidden = false } else { ring.isHidden = true }
+        voll = false
+        if let w = merge?.id ?? wahl, let k = kacheln[w] { let g = G * k.s.x * (merge != nil ? 1.5 : 1) + (merge != nil ? 0 : 22); ring.bounds = CGRect(x: 0, y: 0, width: g, height: g); ring.position = CGPoint(x: k.x.x, y: k.y.x); ring.cornerRadius = g * 0.25; ring.opacity = Float(k.o.x); ring.zPosition = -1; ring.isHidden = false } else { ring.isHidden = true }
         if ordnerDa.x > 0.002 || ordnerDa.ziel > 0 { let t = ordnerDa.x; func mi(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * t }; let r = NSRect(x: mi(ordnerVon.minX, ordnerR.minX), y: mi(ordnerVon.minY, ordnerR.minY), width: max(20, mi(ordnerVon.width, ordnerR.width)), height: max(20, mi(ordnerVon.height, ordnerR.height))); ordnerV.isHidden = false; ordnerV.frame = r; ordnerGlas.frame = ordnerV.bounds; setzeEcke(ordnerGlas, mi(22, 40)); ordnerV.alphaValue = min(1, max(0, t * 1.6)); titel.alphaValue = min(1, max(0, t * 2 - 1)); titel.frame = NSRect(x: W / 2 - 240, y: ordnerR.maxY + 10, width: 480, height: 32) } else { ordnerV.isHidden = true }
         CATransaction.commit()
         if !offenJetzt, auf.x < 0.01 { panel.orderOut(nil); takt?.isPaused = true; letzte = 0; return }
         if ruht, zug == nil { takt?.isPaused = true; letzte = 0 }
     }
-    private var erst = true
+    private var voll = true
 
     // MARK: Seiten
     func geh(_ n: Int) { let m = min(max(0, n), max(0, seiten.count - 1)); if m != seite { seite = m; wahl = nil }; scroll.ziel = CGFloat(m); wecken() }
@@ -208,7 +207,7 @@ final class FeldPanel: NSPanel { override var canBecomeKey: Bool { true }; overr
         if let o = offen, let (a, b) = ort(o) {
             if !ordnerR.insetBy(dx: -20, dy: -20).contains(p) { art = "raus"; dauer = 0.3; tu = { [weak self] in guard let self else { return }; self.seiten[a][b].apps?.removeAll { $0 == k.id }; self.seiten[self.seite].append(Platz(id: k.id)); self.ordnerZu() } }
             else { let r = raster(seiten[a][b].apps?.count ?? 1), c = Int((p.x - r.r.minX - 28) / r.w), z = Int((r.r.maxY - 26 - p.y) / r.h); if c >= 0, c < r.n, z >= 0 { let i = min(z * r.n + c, (seiten[a][b].apps?.count ?? 1) - 1); if seiten[a][b].apps?[i] != k.id { art = "in\(i)"; dauer = 0.12; tu = { [weak self] in self?.seiten[a][b].apps?.removeAll { $0 == k.id }; self?.seiten[a][b].apps?.insert(k.id, at: i); haptik(); self?.aufbauen() } } } }
-        } else if p.x < 46 || p.x > W - 46 { let d = p.x < 46 ? -1 : 1; if seite + d >= 0, seite + d <= seiten.count { art = "seite\(seite + d)"; dauer = 0.55; tu = { [weak self] in guard let self, let (a, b) = self.ort(k.id) else { return }; let n = self.seite + d; if n == self.seiten.count { if self.seiten[self.seiten.count - 1].count < 2 { return }; self.seiten.append([]) }; let x = self.seiten[a].remove(at: b); self.seiten[n].append(x); self.geh(n); haptik(); self.aufbauen() } } }
+        } else if p.x < 46 || p.x > W - 46 { let d = p.x < 46 ? -1 : 1; if seite + d >= 0, seite + d <= seiten.count { art = "seite\(seite + d)"; dauer = 0.55; tu = { [weak self] in guard let self, let (a, b) = self.ort(k.id) else { return }; let n = self.seite + d; if n == self.seiten.count { if self.seiten[self.seiten.count - 1].count < 2 { return }; self.seiten.append([]) }; let x = self.seiten[a].remove(at: b); self.seiten[n].insert(x, at: min(self.seiten[n].count, self.e.fach - 1)); self.geh(n); haptik(); self.aufbauen() } } }
         else { let n = e.spalten, c = Int((p.x - links) / cw), z = Int((oben - p.y) / ch); if p.x > links, c < n, z >= 0, z < e.zeilen { let i = z * n + c, l = seiten[seite]
             if i < l.count, l[i].id != k.id, let q = kacheln[l[i].id] { let m = slot(seite, i), d = hypot(p.x + griff.x * 0.4 + CGFloat(seite) * W - m.x, p.y + griff.y * 0.4 - m.y)
                 if d < G * 0.42, !k.ordner { art = "m\(l[i].id)"; dauer = 0.18; tu = { [weak self] in self?.setzeMerge(q) } } else if d > G * 0.42 { art = "z\(i)"; dauer = 0.24; tu = { [weak self] in self?.versetze(k.id, i) } } }
@@ -232,9 +231,6 @@ final class FeldPanel: NSPanel { override var canBecomeKey: Bool { true }; overr
     }
     func mitte(_ id: String) -> NSPoint? { kacheln[id].map { let r = panel.convertToScreen(kasten($0)); return NSPoint(x: r.midX, y: r.midY) } }
 }
-extension Kachel { func stand(_ g: CGFloat, _ n: Int, _ h: Bool, _ m: Bool) -> String { "\(g)|\(n)|\(h)|\(m)|\(marke == nil)|\(x.x)|\(y.x)|\(s.x)|\(o.x)|\(druck.x)" } }
-private var fertigSchl = 0
-extension Kachel { var fertig: String { get { objc_getAssociatedObject(bild, &fertigSchl) as? String ?? "" } set { objc_setAssociatedObject(bild, &fertigSchl, newValue, .OBJC_ASSOCIATION_RETAIN) } } }
 final class Durch: NSView { override func hitTest(_ p: NSPoint) -> NSView? { nil } }
 final class Knoten: NSAccessibilityElement { var tu: () -> Void = {}, lage: () -> NSRect = { .zero }; override func accessibilityPerformPress() -> Bool { tu(); return true }; override func accessibilityFrame() -> NSRect { lage() } }
 
@@ -246,6 +242,7 @@ final class Knoten: NSAccessibilityElement { var tu: () -> Void = {}, lage: () -
         if let b = merk[k] { f(b); return }
         q.async { let b = symbolBild(p).flatMap { Symbolstil.neu($0, st, c, zeichen) }; if let b { DispatchQueue.main.async { MainActor.assumeIsolated { if merk.count > 900 { merk = [:] }; merk[k] = b; f(b) } } } }
     }
+    static func vorladen() { for p in Lager.bestand.keys { hole(p) { _ in } } }
     static func ordner(_ l: [CGImage], _ hell: Bool) -> CGImage? { let n = 256; guard let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
         let r = CGRect(x: 25, y: 25, width: 206, height: 206), p = CGPath(roundedRect: r, cornerWidth: 48, cornerHeight: 48, transform: nil); c.addPath(p); c.setFillColor(CGColor(gray: hell ? 1 : 0, alpha: hell ? 0.2 : 0.1)); c.fillPath(); c.addPath(p); c.setStrokeColor(CGColor(gray: hell ? 1 : 0, alpha: 0.2)); c.setLineWidth(1.5); c.strokePath(); c.interpolationQuality = .high
         for (i, b) in l.prefix(9).enumerated() { c.draw(b, in: CGRect(x: 41 + CGFloat(i % 3) * 58 - 3, y: 157 - CGFloat(i / 3) * 58 - 3, width: 64, height: 64)) }; return c.makeImage() }
@@ -262,7 +259,7 @@ func dockZaehler() -> [String: String] {
 struct Unter: View { @ObservedObject var z: Zustand; let tu: (String) -> Void, web: () -> Void, claude: () -> Void
     private var f: Color { z.hell ? .white : Color(hex: 0x17191E) }
     var body: some View { Group {
-        if let a = z.antwort { HStack(spacing: 12) { Text("= " + a).font(.system(size: 21, weight: .semibold)).monospacedDigit(); Text(z.kopiert ? "Kopiert" : "↩ kopiert").font(.system(size: 12.5)).opacity(0.7) }.foregroundStyle(f).padding(.horizontal, 20).frame(height: 42).background(Capsule().fill(f.opacity(0.13))) }
+        if let a = z.antwort { HStack(spacing: 12) { Text("= " + a).font(.system(size: 21, weight: .semibold)).monospacedDigit(); Text(z.kopiert ? "Kopiert" : "↩ kopieren").font(.system(size: 12.5)).opacity(0.7) }.foregroundStyle(f).padding(.horizontal, 20).frame(height: 42).background(Capsule().fill(f.opacity(0.13))) }
         else if z.leer != nil { HStack(spacing: 10) { Text("Keine App gefunden.").font(.system(size: 13.5)).foregroundStyle(f.opacity(0.75)); knopf("Im Web suchen", "↩", web); knopf("Claude fragen", "⌘↩", claude) } }
         else if !z.zuletzt.isEmpty { HStack(spacing: 7) { ForEach(z.zuletzt, id: \.self) { p in Button { tu(p) } label: { Group { if let b = z.bilder[p] { Image(decorative: b, scale: 1).resizable().interpolation(.high) } else { Color.clear } }.frame(width: 32, height: 32).padding(2) }.buttonStyle(DruckStil()).help(Lager.name(p)).accessibilityLabel(Lager.name(p)) } }.padding(.horizontal, 9).frame(height: 44).background(Capsule().fill(f.opacity(0.11))) }
     }.frame(maxWidth: .infinity, maxHeight: .infinity) }

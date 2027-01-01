@@ -78,10 +78,7 @@ struct Schild: View { let t: String; var weg = false
         T = floor(max(22, min(CGFloat(i.groesse), (platz - 40) / (n + CGFloat(i.dinge.count + 1) * 0.13 + 0.4))))
         let voll = laenge(i.dinge.map(\.art) + (i.klappbar ? [.pfeil] : []) + (i.griff && !i.fest ? [.griff] : [])), jetzt = laenge(l.map(\.art))
         klapp.ziel = (jetzt - voll) / 2; if erst { klapp.sofort() }
-        L = voll + 2 * (T * 2.8 * max(0, i.lupe - 1) + 40); let P = T * 0.16, seite = quer ? T * CGFloat(i.lupe) + 50 : max(T * CGFloat(i.lupe) + 30, 250)
-        let g = quer ? NSSize(width: L, height: T + 2 * P + 2 * seite) : NSSize(width: T + 2 * P + 2 * seite, height: L)
-        H = g.height; ruheLaenge = voll; let m = mitte(); let rahmen = NSRect(x: m.x - g.width / 2, y: m.y - g.height / 2, width: g.width, height: g.height)
-        if panel.frame != rahmen { panel.setFrame(rahmen, display: false) }; for v in [symbole] { v.frame = buehne.bounds }
+        ruheLaenge = voll; rahmen(0)
         if !erst, reihe == f.filter({ !$0.geht && vor[$0.ding.id] != nil }).map(\.ding.id) {} else if !erst { let x = ordne(0, 0).ruheX; for (k, e) in f.enumerated() { if let v = vor[e.ding.id] { e.du.x += v - x[k] } } }
         if erst || ruhig { for e in elemente { e.da.sofort() } }
         aussehen(); for e in elemente where !e.geht { zeichne(e) }
@@ -91,6 +88,12 @@ struct Schild: View { let t: String; var weg = false
         wecken()
     }
     private var ruheLaenge: CGFloat = 0
+    /// Das Fenster ist größer als die Insel, damit Lupe und Namen Platz haben. Beim Ziehen bekommt es rundum mehr Raum.
+    private func rahmen(_ mehr: CGFloat) {
+        L = ruheLaenge + 2 * (T * 2.8 * max(0, CGFloat(i.lupe) - 1) + 40 + mehr); let dick = T * 1.32, seite = mehr + (quer ? T * CGFloat(i.lupe) + 50 : max(T * CGFloat(i.lupe) + 30, 250))
+        let g = quer ? NSSize(width: L, height: dick + 2 * seite) : NSSize(width: dick + 2 * seite, height: L), m = mitte(); H = g.height
+        let r = NSRect(x: m.x - g.width / 2, y: m.y - g.height / 2, width: g.width, height: g.height); if panel.frame != r { panel.setFrame(r, display: false) }; symbole.frame = buehne.bounds
+    }
     private func laenge(_ a: [Art]) -> CGFloat { a.reduce(CGFloat(0)) { $0 + $1.breite * T } + CGFloat(max(0, a.count - 1)) * T * 0.13 + 2 * T * 0.16 }
     /// Mitte der Insel auf dem Bildschirm, immer ganz im Bild.
     private func mitte() -> NSPoint {
@@ -208,7 +211,7 @@ struct Schild: View { let t: String; var weg = false
         guard let d = druck else { return }; let m = NSEvent.mouseLocation
         if !bewegt, zieht == nil { guard hypot(m.x - d.g.x, m.y - d.g.y) > 5 else { return }
             lupe.ziel = 0; schildDa.ziel = 0; d.e?.druck.ziel = 1
-            if let e = d.e, e.ding.art.gross { if i.fest { druck = nil; return }; zieht = e; griffP = NSPoint(x: min(1, max(0, (d.p.x - e.r.minX) / e.r.width)), y: min(1, max(0, (d.p.y - e.r.minY) / e.r.height))); haptik() }
+            if let e = d.e, e.ding.art.gross { if i.fest { druck = nil; return }; zieht = e; griffP = NSPoint(x: min(1, max(0, (d.p.x - e.r.minX) / e.r.width)), y: min(1, max(0, (d.p.y - e.r.minY) / e.r.height))); haptik(); rahmen(700); ziehP = panel.convertPoint(fromScreen: m); wecken(); return }
             else if !i.fest { bewegt = true } else { druck = nil; return } }
         if bewegt { schiebe(NSPoint(x: start.x + m.x - d.g.x, y: start.y + m.y - d.g.y), m); return }
         guard let e = zieht else { return }; ziehP = p

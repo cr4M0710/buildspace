@@ -15,7 +15,8 @@ extension NSColor {
 let FARBEN: [(name: String, hex: UInt32)] = [("Nacht", 0x14161B), ("Tinte", 0x23508A), ("Petrol", 0x14787A), ("Moos", 0x3F7D4D), ("Bernstein", 0xD98A1F), ("Ziegel", 0xC44E33), ("Beere", 0xA93B6E), ("Flieder", 0x7A67CC), ("Schnee", 0xF4F5F2)]
 
 // MARK: Kleinkram
-var ruhig: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+let imProbelauf = CommandLine.arguments.contains("--probelauf")
+var ruhig: Bool { !imProbelauf && NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 func echterPfad(_ p: String) -> String { URL(fileURLWithPath: p).resolvingSymlinksInPath().path }
 func anzeigeName(_ p: String) -> String { let n = FileManager.default.displayName(atPath: p); return n.hasSuffix(".app") ? String(n.dropLast(4)) : n }
 func schluessel(_ s: NSScreen) -> String { s.localizedName }
@@ -139,11 +140,12 @@ enum Symbolstil {
         let f = NSColor(hex: hex).usingColorSpace(.sRGB)!, fr = Double(f.redComponent), fg = Double(f.greenComponent), fb = Double(f.blueComponent)
         // Bekannte Apps bekommen ein klares Zeichen
         var zeichen: CGImage?
-        if let k = bekannt, let s = NSImage(systemSymbolName: k, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 92, weight: .medium).applying(.init(paletteColors: [.white]))) {
+        if let k = bekannt, let s = NSImage(systemSymbolName: k, accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 92, weight: .medium)) {
             let m = min(118 / s.size.width, 112 / s.size.height, 1.15), g = NSSize(width: s.size.width * m, height: s.size.height * m)
             NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
             if stil != 2 { grund(c, form, innen, stil, fr, fg, fb) } else { c.setFillColor(CGColor(gray: 0, alpha: 1)); c.addPath(form); c.fillPath() }
-            s.draw(in: NSRect(x: 128 - g.width / 2, y: 128 - g.height / 2, width: g.width, height: g.height)); NSGraphicsContext.restoreGraphicsState()
+            let weiss = NSImage(size: s.size, flipped: false) { q in s.draw(in: q); NSColor.white.set(); q.fill(using: .sourceAtop); return true }
+            weiss.draw(in: NSRect(x: 128 - g.width / 2, y: 128 - g.height / 2, width: g.width, height: g.height)); NSGraphicsContext.restoreGraphicsState()
             if stil != 2 { kante(c, form); return c.makeImage() }
             zeichen = c.makeImage(); c.clear(r)
         }
@@ -157,10 +159,10 @@ enum Symbolstil {
         var spitze = 0.15; for i in stride(from: 0, to: n * n, by: 3) where deck[i] > 0.6 { spitze = max(spitze, abs((um ? 1 - hell[i] : hell[i]) - mitte)) }
         func ton(_ i: Int) -> Double { let h = um ? 1 - hell[i] : hell[i]; return min(1, abs(h - mitte) / spitze) }
         if stil == 2 {
-            var punkte: [(CGRect, Double)] = []; let schritt = 7.35, rad = 2.85
-            for gy in 0..<28 { for gx in 0..<28 {
+            var punkte: [(CGRect, Double)] = []; let schritt = 9.364, rad = 4.0
+            for gy in 0..<22 { for gx in 0..<22 {
                 let mx = 25 + (Double(gx) + 0.5) * schritt, my = 25 + (Double(gy) + 0.5) * schritt; var s = 0.0, z = 0.0
-                for dy in stride(from: -3, through: 3, by: 1) { for dx in stride(from: -3, through: 3, by: 1) { let x = Int(mx) + dx, y = Int(my) + dy; guard x >= 0, y >= 0, x < n, y < n else { continue }; s += ton(y * n + x) * deck[y * n + x]; z += 1 } }
+                for dy in stride(from: -4, through: 4, by: 1) { for dx in stride(from: -4, through: 4, by: 1) { let x = Int(mx) + dx, y = Int(my) + dy; guard x >= 0, y >= 0, x < n, y < n else { continue }; s += ton(y * n + x) * deck[y * n + x]; z += 1 } }
                 let v = s / max(z, 1); if form.contains(CGPoint(x: mx, y: 256 - my)) { punkte.append((CGRect(x: mx - rad, y: 256 - my - rad, width: rad * 2, height: rad * 2), v)) }
             } }
             c.clear(r); c.setFillColor(CGColor(srgbRed: 0.045, green: 0.05, blue: 0.06, alpha: 1)); c.addPath(form); c.fillPath()
