@@ -12,7 +12,7 @@ struct Look: Equatable {
 extension Look { var ecke: CGFloat { T * 0.25 } }
 
 /// Welcher Knopf gerade unter der Maus liegt oder gedrückt ist.
-@MainActor final class Zeiger: ObservableObject { static let s = Zeiger(); @Published var ueber: String?, gedrueckt: String? }
+@MainActor final class Zeiger: ObservableObject { static let s = Zeiger(); @Published var ueber: String?; @Published var gedrueckt: String?}
 
 struct Schema: ViewModifier { let s: ColorScheme?; func body(content: Content) -> some View { if let s { content.environment(\.colorScheme, s) } else { content } } }
 
@@ -132,7 +132,7 @@ struct Zifferblatt: View {
 }
 struct KlappKarte: View {
     let text: String, T: CGFloat, b: CGFloat, l: Look
-    @State private var alt = "", dreh = 0.0
+    @State private var alt = ""; @State private var dreh = 0.0
     var body: some View {
         let hell = l.kachel == 2, f = hell ? Color(hex: 0xF7F8FA) : l.kachel == 3 ? l.b : Color(hex: 0x1A1D23), vor = alt.isEmpty ? text : alt
         ZStack {

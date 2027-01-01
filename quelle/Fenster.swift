@@ -10,7 +10,7 @@ enum Bereich: String, CaseIterable, Identifiable { case widgets, vorlagen, raeum
 
 @MainActor final class Fenster: NSObject, ObservableObject, NSWindowDelegate {
     static let s = Fenster()
-    @Published var b = Bereich.widgets, raum = "", paketId: String?
+    @Published var b = Bereich.widgets; @Published var raum = ""; @Published var paketId: String?
     private(set) var win: NSWindow?; var offen: Bool { win?.isVisible == true }
     func zeigen(_ n: Bereich?, raum r: String? = nil) {
         if let n { b = n }; let s = Speicher.s!
@@ -69,7 +69,7 @@ struct GalerieS: View {
     private func dazu(_ d: Ding) { s.dazu(d, raum: f.raum); haptik() }
 }
 @MainActor func ordnerWaehlen() -> URL? { let o = NSOpenPanel(); o.canChooseDirectories = true; o.canChooseFiles = false; o.message = "Ordner wählen"; return o.runModal() == .OK ? o.url : nil }
-struct GalerieKachel: View { let d: Ding; @State private var drauf = false, drin = false; @ObservedObject var f = Fenster.s; @ObservedObject var s = Speicher.s
+struct GalerieKachel: View { let d: Ding; @State private var drauf = false; @State private var drin = false; @ObservedObject var f = Fenster.s; @ObservedObject var s = Speicher.s
     var body: some View { let r = s.e.raeume.first { $0.id == f.raum }
         Button { var x = d; x.id = UUID().uuidString; if x.art == .countdown { x.name = nil; x.datum = nil }; s.dazu(x, raum: f.raum); haptik(); withAnimation(.spring(duration: 0.25)) { drin = true }; DispatchQueue.main.asyncAfter(deadline: .now() + 1) { withAnimation { drin = false } } } label: {
             VStack(spacing: 8) { WidgetSicht(d: d, l: Look(T: 60, kachel: r?.kachel ?? 0, farbe: r?.farbe ?? 0, grund: 0)).allowsHitTesting(false)
@@ -82,7 +82,7 @@ struct Fluss: Layout { let abstand: CGFloat
     private func lege(_ b: CGFloat, _ s: Subviews) -> ([CGPoint], CGSize) { var p: [CGPoint] = [], x: CGFloat = 0, y: CGFloat = 0, h: CGFloat = 0, w: CGFloat = 0; for v in s { let g = v.sizeThatFits(.unspecified); if x > 0, x + g.width > b { x = 0; y += h + abstand; h = 0 }; p.append(CGPoint(x: x, y: y)); x += g.width + abstand; h = max(h, g.height); w = max(w, x - abstand) }; return (p, CGSize(width: w, height: y + h)) }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { lege(proposal.width ?? 600, subviews).1 }
     func placeSubviews(in r: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) { let p = lege(r.width, subviews).0; for (i, v) in subviews.enumerated() { v.place(at: CGPoint(x: r.minX + p[i].x, y: r.minY + p[i].y), proposal: .unspecified) } } }
-struct PaketS: View { let id: String; @ObservedObject var s = Speicher.s; @Environment(\.dismiss) var zu; @State private var adresse = "", wackel = 0.0
+struct PaketS: View { let id: String; @ObservedObject var s = Speicher.s; @Environment(\.dismiss) var zu; @State private var adresse = ""; @State private var wackel = 0.0
     private var d: Ding { s.e.raeume.flatMap(\.dinge).first { $0.id == id } ?? Ding(art: .paket) }
     static let symbole = ["bolt.fill", "graduationcap.fill", "book.fill", "pencil.and.ruler.fill", "globe", "envelope.fill", "briefcase.fill", "gamecontroller.fill", "sportscourt.fill", "music.note", "house.fill", "star.fill", "hammer.fill", "paintbrush.fill"]
     var body: some View { VStack(alignment: .leading, spacing: 14) {
@@ -135,7 +135,7 @@ struct AussehenS: View { @ObservedObject var s = Speicher.s; @ObservedObject var
         Toggle("Punkte zum Wechseln der Räume zeigen", isOn: $s.e.raumwahl) } }
 struct Wahl: View { let l: [String]; @Binding var w: Int; @Namespace private var n
     var body: some View { HStack(spacing: 4) { ForEach(l.indices, id: \.self) { i in Button { withAnimation(.spring(duration: 0.28, bounce: 0.2)) { w = i } } label: { Text(l[i]).font(.system(size: 13, weight: .medium)).foregroundStyle(w == i ? .white : .primary).frame(maxWidth: .infinity).frame(height: 32).background { if w == i { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(AKZENT).matchedGeometryEffect(id: "a", in: n) } }.contentShape(Rectangle()) }.buttonStyle(.plain) } }.padding(3).background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.primary.opacity(0.06))) } }
-struct VerhaltenS: View { @ObservedObject var s = Speicher.s; @State private var an = SMAppService.mainApp.status == .enabled, frei = AXIsProcessTrusted()
+struct VerhaltenS: View { @ObservedObject var s = Speicher.s; @State private var an = SMAppService.mainApp.status == .enabled; @State private var frei = AXIsProcessTrusted()
     var body: some View {
         Karte(t: "Apples Dock") { Zeile(t: "Apples Dock ersetzen", u: "Blendet Apples Dock aus, solange Dockwerk läuft. Beim Beenden kommt es genau so zurück, wie es war, auch nach einem Absturz.") { Toggle("", isOn: Binding(get: { s.e.ersetzen }, set: { s.e.ersetzen = $0; Zentrale.s.ersetzen($0) })).toggleStyle(.switch).labelsHidden() }
             Button("Apps aus Apples Dock übernehmen", systemImage: "square.and.arrow.down") { s.merken(); let r = Fenster.s.raum; s.aendere(r) { r in let da = Set(r.dinge.compactMap(\.pfad)); let neu = AppleDock.apps().filter { !da.contains($0) }.map { Ding(art: .app, pfad: $0) }; let i = r.dinge.lastIndex { $0.art == .app }.map { $0 + 1 } ?? r.dinge.count; r.dinge.insert(contentsOf: neu, at: i) } } }
@@ -144,7 +144,7 @@ struct VerhaltenS: View { @ObservedObject var s = Speicher.s; @State private var
             Zeile(t: "Auf allen Bildschirmen", u: "Jeder Bildschirm merkt sich seinen eigenen Raum.") { Toggle("", isOn: $s.e.alleBildschirme).toggleStyle(.switch).labelsHidden() }
             Zeile(t: "Zähler an den Symbolen", u: frei ? "Zum Beispiel ungelesene Mails." : "Zum Beispiel ungelesene Mails. Braucht die Freigabe „Bedienungshilfen“.") { Toggle("", isOn: Binding(get: { s.e.zaehler }, set: { s.e.zaehler = $0; if $0 { frei = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) }; Zentrale.s.zaehlerLesen(); Zentrale.s.sammeln() })).toggleStyle(.switch).labelsHidden() }
             Zeile(t: "Spürbare Rückmeldung", u: "Leichtes Klicken im Trackpad beim Ziehen.") { Toggle("", isOn: $s.e.haptik).toggleStyle(.switch).labelsHidden() } } } }
-struct InhalteS: View { @ObservedObject var s = Speicher.s; @State private var suche = "", treffer: [(ort: Ort, zusatz: String)] = [], leer = false
+struct InhalteS: View { @ObservedObject var s = Speicher.s; @State private var suche = ""; @State private var treffer: [(ort: Ort, zusatz: String)] = []; @State private var leer = false
     var body: some View {
         Karte(t: "Wetter") { Zeile(t: s.e.ort.name, u: "Dieser Ort wird angezeigt.") { TextField("Anderen Ort suchen", text: $suche).textFieldStyle(.roundedBorder).frame(width: 220).onSubmit { let t = suche; Task { treffer = await Wetter.suche(t); leer = treffer.isEmpty } } }
             if leer { Text("Nichts gefunden. Prüfe die Schreibweise und deine Verbindung.").font(.system(size: 12)).foregroundStyle(.secondary) }

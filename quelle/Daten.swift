@@ -45,8 +45,8 @@ func skript(_ s: String) async -> String? {
 // MARK: System
 @MainActor final class System: ObservableObject {
     static let s = System()
-    @Published var cpu = 0.0, ram = 0.0, ramText = "", frei: Int64 = 0, ganz: Int64 = 1, akku = 1.0, laedt = false, hatAkku = false, rest: Int?, rein = 0.0, raus = 0.0
-    @Published var vCpu = [Double](repeating: 0, count: 40), vRam = [Double](repeating: 0, count: 40), vRein = [Double](repeating: 0, count: 40), vRaus = [Double](repeating: 0, count: 40)
+    @Published var cpu = 0.0; @Published var ram = 0.0; @Published var ramText = ""; @Published var frei: Int64 = 0; @Published var ganz: Int64 = 1; @Published var akku = 1.0; @Published var laedt = false; @Published var hatAkku = false; @Published var rest: Int?; @Published var rein = 0.0; @Published var raus = 0.0
+    @Published var vCpu = [Double](repeating: 0, count: 40); @Published var vRam = [Double](repeating: 0, count: 40); @Published var vRein = [Double](repeating: 0, count: 40); @Published var vRaus = [Double](repeating: 0, count: 40)
     @Published var prozesse: [(name: String, cpu: Double, mb: Double)] = []
     private var alt: (UInt64, UInt64)?, netzAlt: [String: (UInt32, UInt32)] = [:], zeit = Date.distantPast, plattenZeit = Date.distantPast
     var probe = false
@@ -158,8 +158,8 @@ func himmel(_ c: Int, tag: Bool) -> (text: String, symbol: String) {
 @MainActor final class Musik: ObservableObject {
     static let s = Musik()
     enum Quelle: String { case spotify = "com.spotify.client", music = "com.apple.Music" }
-    @Published var titel = "", wer = "", album = "", laeuft = false, dauer = 0.0, bild: NSImage?, ton = NSColor(hex: 0x2A3340)
-    @Published var stelle = 0.0, stelleUm = Date()
+    @Published var titel = ""; @Published var wer = ""; @Published var album = ""; @Published var laeuft = false; @Published var dauer = 0.0; @Published var bild: NSImage?; @Published var ton = NSColor(hex: 0x2A3340)
+    @Published var stelle = 0.0; @Published var stelleUm = Date()
     var quelle: Quelle?
     private var kennung = "", gestartet = false, n = 0
     var da: Bool { !titel.isEmpty }
@@ -228,8 +228,8 @@ struct Aufgabe: Identifiable, Equatable { var id: String; var titel: String; var
 @MainActor final class Kal: ObservableObject {
     static let s = Kal()
     private let lager = EKEventStore()
-    @Published var termine: [Termin] = [], aufgaben: [Aufgabe] = []
-    @Published var darfTermine = EKEventStore.authorizationStatus(for: .event) == .fullAccess, darfAufgaben = EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
+    @Published var termine: [Termin] = []; @Published var aufgaben: [Aufgabe] = []
+    @Published var darfTermine = EKEventStore.authorizationStatus(for: .event) == .fullAccess; @Published var darfAufgaben = EKEventStore.authorizationStatus(for: .reminder) == .fullAccess
     var probe = false
     private var hoert = false
     func laden() {
@@ -279,7 +279,7 @@ func inZeit(_ d: Date, _ jetzt: Date) -> String {
 // MARK: Fokus
 @MainActor final class Fokus: ObservableObject {
     static let s = Fokus()
-    @Published var laeuft = false, pause = false, ende = Date(), rest: TimeInterval = 25 * 60, runden = 0, minuten = 0
+    @Published var laeuft = false; @Published var pause = false; @Published var ende = Date(); @Published var rest: TimeInterval = 25 * 60; @Published var runden = 0; @Published var minuten = 0
     private var uhr: Timer?, tag = ""
     var laenge: TimeInterval { Double(pause ? Speicher.s.e.pauseMin : Speicher.s.e.fokusMin) * 60 }
     func uebrig(_ t: Date) -> TimeInterval { laeuft ? max(0, ende.timeIntervalSince(t)) : rest }

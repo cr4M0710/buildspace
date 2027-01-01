@@ -66,7 +66,7 @@ struct BlasenInhalt: View {
 }
 struct KalenderB: View {
     @ObservedObject var k = Kal.s; @ObservedObject var t = Takt.s
-    @State private var monat = 0, wahl: Date?
+    @State private var monat = 0; @State private var wahl: Date?
     var body: some View {
         let c = Calendar.current, heute = c.startOfDay(for: t.jetzt), m = c.date(byAdding: .month, value: monat, to: c.date(from: c.dateComponents([.year, .month], from: heute))!)!, vor = (c.component(.weekday, from: m) - c.firstWeekday + 7) % 7, n = c.range(of: .day, in: .month, for: m)!.count, w = wahl ?? heute
         HStack(alignment: .top, spacing: 20) {
@@ -165,7 +165,7 @@ struct KlangB: View { @ObservedObject var k = Klang.s
     var body: some View { VStack(alignment: .leading, spacing: 12) { Kopf(t: "Klänge", z: k.laeuft ? "läuft" : nil)
         LazyVGrid(columns: [GridItem(.fixed(92)), GridItem(.fixed(92)), GridItem(.fixed(92))], spacing: 8) { ForEach(KLAENGE.indices, id: \.self) { i in let x = KLAENGE[i], an = k.laeuft && k.art == i; Button { if an { k.aus() } else { k.art = i; k.an() }; haptik() } label: { VStack(spacing: 6) { Image(systemName: x.symbol).font(.system(size: 21, weight: .semibold)); Text(x.name).font(.system(size: 11, weight: .semibold)).lineLimit(2).multilineTextAlignment(.center) }.foregroundStyle(an ? .white : .primary).frame(width: 92, height: 78).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(an ? Color(hex: x.farbe) : .primary.opacity(0.07))) }.buttonStyle(DruckStil()).animation(.spring(duration: 0.25), value: an) } }
         HStack { Image(systemName: "speaker.fill"); Slider(value: $k.laut, in: 0...1); Image(systemName: "speaker.wave.3.fill") }.font(.system(size: 12)).foregroundStyle(.secondary) }.frame(width: 292) } }
-struct OrdnerB: View { let pfad: String; @State private var l: [URL] = [], geladen = false
+struct OrdnerB: View { let pfad: String; @State private var l: [URL] = []; @State private var geladen = false
     var body: some View { VStack(alignment: .leading, spacing: 10) { Kopf(t: FileManager.default.displayName(atPath: pfad), z: "Neueste zuerst")
         if geladen, l.isEmpty { Text("Nichts zu sehen. Falls macOS nachfragt: Zugriff auf den Ordner erlauben.").font(.system(size: 13)).foregroundStyle(.secondary).frame(maxHeight: .infinity) }
         ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(86), spacing: 6), count: 4), spacing: 8) { ForEach(l, id: \.self) { u in Kachelchen(bild: NSWorkspace.shared.icon(forFile: u.path), name: u.lastPathComponent) { NSWorkspace.shared.open(u); Zentrale.s.leisten.forEach { $0.blaseZu() } }.onDrag { NSItemProvider(object: u as NSURL) }.contextMenu { Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([u]) } } } } }.scrollIndicators(.never)
