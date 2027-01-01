@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 final class BlasenPanel: NSPanel { override var canBecomeKey: Bool { true }; var esc: () -> Void = {}; override func cancelOperation(_ s: Any?) { esc() } }
-@MainActor final class BlasenLage: ObservableObject { @Published var auf = false }
+@MainActor final class BlasenLage: ObservableObject { @Published var auf = false; var groesse: (CGSize) -> Void = { _ in } }
 
 @MainActor final class Blase {
     let element: Element; private let p = BlasenPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false), lage = BlasenLage(), h: NSHostingView<BlasenRahmen>
@@ -11,8 +11,9 @@ final class BlasenPanel: NSPanel { override var canBecomeKey: Bool { true }; var
     private static let luft: CGFloat = 26
     var fenster: NSPanel { p }
     init(_ e: Element, _ l: Leiste) {
-        element = e; leiste = l; h = NSHostingView(rootView: BlasenRahmen(d: e.ding, lage: lage)); h.sizingOptions = []
+        element = e; leiste = l; h = NSHostingView(rootView: BlasenRahmen(d: e.ding, lage: lage)); h.sizingOptions = [.intrinsicContentSize]
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = NSWindow.Level(rawValue: l.panel.level.rawValue + 1); p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]; p.isReleasedWhenClosed = false; p.hidesOnDeactivate = false; p.animationBehavior = .none; p.contentView = h
+        lage.groesse = { [weak self] g in DispatchQueue.main.async { MainActor.assumeIsolated { guard let self, g.width > 60, abs(g.width - self.p.frame.width) > 1 || abs(g.height - self.p.frame.height) > 1 else { return }; self.p.setContentSize(g); self.leiste?.wecken() } } }
         p.esc = { [weak l] in l?.blaseZu() }
         p.setContentSize(h.fittingSize); folge(l.panel.convertToScreen(e.r), oben: l.panel.convertToScreen(l.leisteR).maxY); p.orderFrontRegardless(); p.makeKey()
         let nah = ruhig ? Animation.easeOut(duration: 0.12) : .spring(duration: 0.34, bounce: 0.24); DispatchQueue.main.async { MainActor.assumeIsolated { withAnimation(nah) { self.lage.auf = true } } }
@@ -35,6 +36,7 @@ struct BlasenRahmen: View {
     var body: some View {
         BlasenInhalt(d: d).padding(18).background { ZStack { Glas(ecke: 26); RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(nsColor: .windowBackgroundColor).opacity(0.62)); RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.7) } }
             .shadow(color: .black.opacity(0.22), radius: 14, y: 6).padding(26)
+            .background { GeometryReader { g in Color.clear.onChange(of: g.size, initial: true) { _, n in lage.groesse(n) } } }
             .scaleEffect(lage.auf ? 1 : 0.86, anchor: .bottom).offset(y: lage.auf ? 0 : 10).opacity(lage.auf ? 1 : 0).fixedSize()
     }
 }

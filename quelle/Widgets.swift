@@ -212,7 +212,7 @@ struct WetterW: View {
             }
         } else { Kachel(l: l, d: d) { Image(systemName: w.fehler ? "wifi.slash" : "cloud.sun").font(.system(size: T * 0.36)).foregroundStyle(.secondary).symbolEffect(.pulse, isActive: !w.fehler) } }
     }
-    private func bild(_ n: String, _ g: CGFloat) -> some View { Image(systemName: n).symbolRenderingMode(.multicolor).font(.system(size: g * 0.86)) }
+    private func bild(_ n: String, _ g: CGFloat) -> some View { Group { if d.stil == 1 { Image(systemName: n).wetterfarbe() } else { Image(systemName: n).symbolRenderingMode(.multicolor) } }.font(.system(size: g * 0.86)) }
 }
 struct Cover: View {
     let g: CGFloat, e: CGFloat; @ObservedObject var m = Musik.s
@@ -262,7 +262,7 @@ struct SystemW: View {
             VStack(spacing: 0) { Spacer(); ZStack { Kurve(w: s.vRein, max: m, zu: true).fill(LinearGradient(colors: [a.opacity(0.35), a.opacity(0.02)], startPoint: .top, endPoint: .bottom)); Kurve(w: s.vRein, max: m, zu: false).stroke(a, lineWidth: max(1.2, T * 0.032)); Kurve(w: s.vRaus, max: m, zu: false).stroke(b, lineWidth: max(1.2, T * 0.032)) }.frame(height: T * 0.5).padding(.bottom, T * 0.05) }
             HStack { zeile("arrow.down", s.rein, a, T); Spacer(); zeile("arrow.up", s.raus, b, T) }.padding(.horizontal, T * 0.14).padding(.top, T * 0.13) } }
     }
-    private func zeile(_ p: String, _ w: Double, _ f: Color, _ T: CGFloat) -> some View { HStack(spacing: T * 0.04) { Image(systemName: p).font(.system(size: T * 0.14, weight: .heavy)).foregroundStyle(f); Text(tempo(w)).zahl(T * 0.17, .semibold) } }
+    private func zeile(_ p: String, _ w: Double, _ f: Color, _ T: CGFloat) -> some View { HStack(spacing: T * 0.04) { Image(systemName: p).font(.system(size: T * 0.14, weight: .heavy)).foregroundStyle(f); Text(tempoKurz(w)).zahl(T * 0.17, .semibold).fixedSize() } }
 }
 struct FokusW: View {
     let d: Ding, l: Look; @ObservedObject var f = Fokus.s; @ObservedObject var t = Takt.s

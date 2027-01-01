@@ -24,7 +24,7 @@ import SwiftUI
         func termin(_ n: String, _ st: Int, _ mi: Int, _ d: Double, _ f: NSColor) -> Termin { let v = k.date(bySettingHour: st, minute: mi, second: 0, of: h)!; return Termin(id: n, titel: n, von: v, bis: v.addingTimeInterval(d * 60), ganztags: false, farbe: f) }
         Kal.s.termine = [termin("Mathe 7C", 10, 25, 45, .systemBlue), termin("Fachkonferenz", 13, 30, 90, .systemOrange), termin("Training", 18, 30, 90, .systemGreen)]
         Kal.s.aufgaben = [Aufgabe(id: "1", titel: "Arbeit 7C korrigieren", wann: h.addingTimeInterval(9000)), Aufgabe(id: "2", titel: "iPads aufladen"), Aufgabe(id: "3", titel: "Hallenzeiten melden")]
-        let m = Musik.s; m.quelle = .spotify; m.titel = "Morgenlicht"; m.wer = "Beispielband"; m.dauer = 214; m.stelle = 83; m.stelleUm = h; m.laeuft = true
+        let m = Musik.s; m.probe = true; m.quelle = .spotify; m.titel = "Morgenlicht"; m.wer = "Beispielband"; m.dauer = 214; m.stelle = 83; m.stelleUm = h; m.laeuft = true
         m.setze(NSImage(size: NSSize(width: 300, height: 300), flipped: false) { r in NSGradient(colors: [NSColor(hex: 0xF29F4B), NSColor(hex: 0xB43E63), NSColor(hex: 0x2B2A5E)])!.draw(in: r, angle: -60); NSColor(hex: 0xFFE3A8).setFill(); NSBezierPath(ovalIn: NSRect(x: 95, y: 110, width: 110, height: 110)).fill(); return true })
         let s = System.s; s.probe = true; s.cpu = 0.27; s.ram = 0.62; s.frei = 312_000_000_000; s.ganz = 994_000_000_000; s.akku = 0.83; s.hatAkku = true; s.rest = 412; s.rein = 1_840_000; s.raus = 212_000
         for i in 0..<40 { let x = Double(i); let a: Double = 0.13 * sin(x * 0.7), b: Double = 0.08 * sin(x * 1.9); s.vCpu[i] = 0.22 + a + b; s.vRam[i] = 0.6 + 0.02 * sin(x * 0.4); s.vRein[i] = max(0, 1.1e6 + 1e6 * sin(x * 0.45)); s.vRaus[i] = max(0, 2e5 + 1.6e5 * cos(x * 0.6)) }
@@ -47,9 +47,10 @@ import SwiftUI
             l.messen = false; await warte(0.4); await foto(o, "02-lupe"); pruef("Lupe", app.r.width > l.T * 1.38, app.r.width / l.T)
             let z = zip(l.bildzeiten.dropFirst(), l.bildzeiten).map { $0 - $1 }.sorted(); print("Bilder \(l.bildzeiten.count), erstes nach \(String(format: "%.0f", ((l.bildzeiten.first ?? 0) - t0) * 1000)) ms")
             if z.count > 20 { print(String(format: "Bildabstand Median %.1f ms, 95 Prozent unter %.1f ms, längster %.1f ms", z[z.count / 2] * 1000, z[z.count * 95 / 100] * 1000, z.last! * 1000)) }
+            let w = l.arbeit.sorted(); if let x = w.last { print(String(format: "Rechenzeit je Bild: Median %.2f ms, längste %.2f ms", w[w.count / 2] * 1000, x * 1000)) }
             await gleite(frei); await warte(0.6); pruef("wieder ruhig", l.steht && abs(app.r.width - l.T) < 0.5)
             // Karten
-            for (a, n) in [(Art.uhr, "kalender"), (.wetter, "wetter")] { if let p = l.mitte(a) { await klick(p); await warte(0.5); pruef("Karte \(n)", l.blaseOffen); await foto(o, "03-\(n)"); await klick(p); await warte(0.4); pruef("Karte \(n) zu", !l.blaseOffen) } }
+            for (a, n) in [(Art.uhr, "kalender"), (.wetter, "wetter")] { if let p = l.mitte(a) { await klick(p); await warte(0.5); pruef("Karte \(n)", l.blaseOffen && (l.blase?.fenster.frame.width ?? 0) > 250 && (l.blase?.fenster.frame.height ?? 0) > 200, l.blase?.fenster.frame ?? .zero); await foto(o, "03-\(n)"); await klick(p); await warte(0.4); pruef("Karte \(n) zu", !l.blaseOffen) } }
             // Umsortieren
             let vor = l.raum.dinge.map(\.id), e = l.elemente.filter { $0.ding.art == .app }[1], r1 = l.panel.convertToScreen(e.r); await gleite(NSPoint(x: r1.midX, y: r1.midY)); await warte(0.4); let g = l.panel.convertToScreen(e.r); maus(NSPoint(x: g.midX, y: g.midY), .leftMouseDown); await warte(0.05); await gleite(NSPoint(x: g.midX + l.T * 2.6, y: g.midY + 6), .leftMouseDragged, 24); await warte(0.35); await foto(o, "04-ziehen"); maus(NSEvent.mouseLocation, .leftMouseUp); await warte(0.6)
             let nach = l.raum.dinge.map(\.id); pruef("umsortiert", nach != vor && Set(nach) == Set(vor), "\(vor.firstIndex(of: e.ding.id) ?? -1) → \(nach.firstIndex(of: e.ding.id) ?? -1)")
@@ -61,7 +62,7 @@ import SwiftUI
             if let e = l.elemente.first(where: { $0.ding.art == .fokus }), let z = zonen(e.ding).first { let r = l.panel.convertToScreen(e.r); await klick(NSPoint(x: r.minX + z.r.midX * l.T, y: r.maxY - z.r.midY * l.T)); pruef("Timer läuft", Fokus.s.laeuft && !l.blaseOffen); Fokus.s.umschalten() }
             for (a, n) in [(Art.fokus, "fokus"), (.musik, "musik"), (.klang, "klang")] { if let e = l.elemente.first(where: { $0.ding.art == a }) { l.zeigeBlase(e); await warte(0.6); await foto(o, "07-\(n)"); l.blaseZu(); await warte(0.3) } }
             for v in ["Technik", "Bernstein", "Papier"] { s.aendere(l.raum.id) { Vorlage.alle.first { $0.name == v }!.anwenden(&$0) }; await warte(0.9); await foto(o, "08-\(v)") }
-            s.aendere(l.raum.id) { Vorlage.alle[3].anwenden(&$0) }; await warte(0.7); if let e = l.elemente.first(where: { $0.ding.art == .cpu }) { l.zeigeBlase(e); await warte(0.6); await foto(o, "09-system"); l.blaseZu() }
+            s.aendere(l.raum.id) { $0.grund = 1 }; await warte(0.6); await foto(o, "08-klar"); s.aendere(l.raum.id) { Vorlage.alle[3].anwenden(&$0) }; await warte(0.7); if let e = l.elemente.first(where: { $0.ding.art == .cpu }) { l.zeigeBlase(e); await warte(0.6); await foto(o, "09-system"); l.blaseZu() }
             if let e = l.elemente.first(where: { $0.ding.art == .ordner }) { try? "a".write(toFile: NSHomeDirectory() + "/Downloads/Beispiel.txt", atomically: true, encoding: .utf8); l.zeigeBlase(e); await warte(1.4); await foto(o, "10-ordner"); l.blaseZu(); await warte(0.4) }
             Zentrale.s.wechsel(l.schirm, zu: s.e.raeume[1].id); await warte(0.7); for a in [Art.stunde, .aufgaben] { if let e = l.elemente.first(where: { $0.ding.art == a }) { l.zeigeBlase(e); await warte(0.6); await foto(o, "11-\(a.rawValue)"); l.blaseZu(); await warte(0.3) } }
             // Ausblenden und am Rand holen

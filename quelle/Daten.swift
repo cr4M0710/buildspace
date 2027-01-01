@@ -108,6 +108,8 @@ func skript(_ s: String) async -> String? {
     }
 }
 func tempo(_ b: Double) -> String { b < 1000 ? "\(Int(b)) B/s" : b < 1e6 ? "\(Int(b / 1000)) KB/s" : String(format: "%.1f MB/s", b / 1e6).replacingOccurrences(of: ".", with: ",") }
+/// Ohne „/s“, für enge Widgets.
+func tempoKurz(_ b: Double) -> String { String(tempo(b).dropLast(2)) }
 func giga(_ b: Int64) -> String { let g = Double(b) / 1e9; return g >= 1000 ? String(format: "%.1f TB", g / 1000).replacingOccurrences(of: ".", with: ",") : "\(Int(g)) GB" }
 
 // MARK: Wetter (Open-Meteo, ohne Anmeldung)
@@ -183,8 +185,9 @@ func himmel(_ c: Int, tag: Bool) -> (text: String, symbol: String) {
         if Zentrale.s.gebraucht.contains(.musik) { Task { await fragen() } }
     }
     /// Beim Start und ab und zu nachsehen, was die laufende App spielt.
+    var probe = false
     func schlag() {
-        n += 1
+        if probe { return }; n += 1
         if !gestartet || n % 20 == 0 { gestartet = true; if quelle == nil { quelle = [.spotify, .music].first { q in !NSRunningApplication.runningApplications(withBundleIdentifier: q.rawValue).isEmpty } }
             if let q = quelle { if NSRunningApplication.runningApplications(withBundleIdentifier: q.rawValue).isEmpty { titel = ""; laeuft = false; bild = nil; quelle = nil } else { Task { await fragen() } } } }
     }

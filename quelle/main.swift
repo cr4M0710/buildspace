@@ -26,7 +26,7 @@ import Carbon.HIToolbox
     }
     private func begruessen() {
         let w = NSWindow(contentRect: .zero, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false); w.titlebarAppearsTransparent = true; w.isReleasedWhenClosed = false
-        w.contentView = NSHostingView(rootView: Willkommen { [weak self] ja in self?.gruss?.close(); self?.gruss = nil; Speicher.s.e.begruesst = true; if ja { Speicher.s.e.ersetzen = true; Zentrale.s.ersetzen(true) } }); w.setContentSize(w.contentView!.fittingSize); w.center(); gruss = w; NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil)
+        w.contentView = NSHostingView(rootView: Willkommen { [weak self] ja in self?.gruss?.close(); self?.gruss = nil; Speicher.s.e.begruesst = true; if ja { Speicher.s.e.ersetzen = true; Zentrale.s.ersetzen(true) } }); let g = NSHostingController(rootView: Willkommen { _ in }.ignoresSafeArea()).sizeThatFits(in: NSSize(width: 600, height: 800)); w.setContentSize(g); w.center(); gruss = w; NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil)
     }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows f: Bool) -> Bool { Fenster.s.zeigen(nil); return false }
     func applicationWillTerminate(_ n: Notification) { guard let s = Speicher.s, probe == nil else { return }; s.sichern(); AppleDock.zurueck(Zentrale.s.sicherung()) }

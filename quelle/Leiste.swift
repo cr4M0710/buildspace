@@ -32,7 +32,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
     var blase: Blase?; var blaseOffen: Bool { blase != nil }
     private var gedrueckt: (e: Element, zone: String?, p: NSPoint)?, zieht: Element?, ziehP = NSPoint.zero, griff = NSPoint.zero, draussen = false
     private var fremd = false, abwurf: Element?, wischen: CGFloat = 0, gewischt = false
-    var bildzeiten: [Double] = [], messen = false
+    var arbeit: [Double] = [], bildzeiten: [Double] = [], messen = false
     var raum: Raum { Speicher.s.raum(schirm) }
     var taktSteht: Bool { takt?.isPaused ?? true }
 
@@ -44,7 +44,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         buehne.addSubview(symbole); buehne.addSubview(schild); schild.alphaValue = 0
         buehne.registerForDraggedTypes([.fileURL, .URL, .string])
         stelle(s); panel.orderFrontRegardless()
-        takt = buehne.displayLink(target: self, selector: #selector(bild)); takt?.add(to: .main, forMode: .common)
+        takt = buehne.displayLink(target: self, selector: #selector(bild)); takt?.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120); takt?.add(to: .main, forMode: .common)
         aufbauen()
     }
     func weg() { takt?.invalidate(); takt = nil; blaseZu(); panel.orderOut(nil) }
@@ -102,15 +102,15 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         if grundArt != r.grund {
             grundAnsicht.removeFromSuperview(); grundArt = r.grund
             let ecke = T * 0.41; let v = NSView(); v.wantsLayer = true
-            if r.grund != 3 { let g = glasAnsicht(ecke, klar: r.grund == 1); g.autoresizingMask = [.width, .height]; g.frame = v.bounds; v.addSubview(g) }
+            if r.grund != 3 { let g = glasAnsicht(ecke, klar: r.grund < 2); g.autoresizingMask = [.width, .height]; g.frame = v.bounds; v.addSubview(g) }
             let o = NSView(); o.wantsLayer = true; o.autoresizingMask = [.width, .height]; o.frame = v.bounds; farbEbene = CAGradientLayer(); kante = CAShapeLayer(); o.layer?.addSublayer(farbEbene); o.layer?.addSublayer(kante); v.addSubview(o)
             farbEbene.cornerCurve = .continuous; farbEbene.masksToBounds = true; kante.fillColor = nil; kante.lineWidth = 0.75
             grundAnsicht = v; buehne.addSubview(v, positioned: .below, relativeTo: buehne.subviews.first)
         }
         let p = PALETTE[min(max(r.farbe, 0), PALETTE.count - 1)], c: [NSColor]
-        switch r.grund { case 2: c = [NSColor(hex: 0x1C1F26, 0.86), NSColor(hex: 0x0D0F13, 0.9)]; case 3: c = [NSColor(hex: 0xFCFCFA), NSColor(hex: 0xEFEFEB)]; case 4: c = [NSColor(hex: p.a, 0.9), NSColor(hex: p.b, 0.94)]; default: c = [.clear, .clear] }
+        switch r.grund { case 2: c = [NSColor(hex: 0x1C1F26, 0.86), NSColor(hex: 0x0D0F13, 0.9)]; case 3: c = [NSColor(hex: 0xFCFCFA), NSColor(hex: 0xEFEFEB)]; case 4: c = [NSColor(hex: p.a, 0.9), NSColor(hex: p.b, 0.94)]; case 0: let d = buehne.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua; c = d ? [NSColor(hex: 0x16181D, 0.42), NSColor(hex: 0x16181D, 0.5)] : [NSColor(white: 1, alpha: 0.46), NSColor(white: 1, alpha: 0.38)]; default: c = [.clear, .clear] }
         farbEbene.colors = c.map(\.cgColor); farbEbene.startPoint = CGPoint(x: 0, y: 1); farbEbene.endPoint = CGPoint(x: r.grund == 4 ? 1 : 0, y: 0)
-        kante.strokeColor = (r.grund == 3 ? NSColor.black.withAlphaComponent(0.1) : NSColor.white.withAlphaComponent(r.grund < 2 ? 0.0 : 0.2)).cgColor
+        kante.strokeColor = (r.grund == 3 ? NSColor.black.withAlphaComponent(0.1) : NSColor.white.withAlphaComponent(r.grund < 2 ? 0.3 : 0.2)).cgColor
     }
     private func bildEbene(_ e: Element) -> CALayer { if let b = e.ebene { return b }; let b = CALayer(); b.contentsGravity = .resizeAspect; b.minificationFilter = .trilinear; b.magnificationFilter = .linear; b.actions = ["contents": NSNull()]; symbole.layer?.addSublayer(b); e.ebene = b; return b }
     private func zeichne(_ e: Element, _ l: Look, _ r: Raum) {
@@ -123,7 +123,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
             if k != e.bildSchluessel { e.bildSchluessel = k; b.contents = symbolBild(d, r) }
             if d.art == .app, let p = d.pfad { let an = laeuft(p) != nil
                 if an, e.punkt == nil { let q = CALayer(); symbole.layer?.addSublayer(q); e.punkt = q } else if !an { e.punkt?.removeFromSuperlayer(); e.punkt = nil }
-                e.punkt?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.7).cgColor
+                let dunkel = buehne.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua; e.punkt?.backgroundColor = (dunkel ? NSColor.white : .black).withAlphaComponent(0.7).cgColor
                 if [2, 4].contains(r.grund) { e.punkt?.backgroundColor = NSColor.white.withAlphaComponent(0.85).cgColor } else if r.grund == 3 { e.punkt?.backgroundColor = NSColor.black.withAlphaComponent(0.6).cgColor }
             }
         } else {
@@ -154,7 +154,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
 
     // MARK: Ein Bild
     @objc private func bild(_ link: CADisplayLink) {
-        let jetzt = link.targetTimestamp; let dt = CGFloat(letzte == 0 ? link.duration : min(jetzt - letzte, 0.05)); if messen { bildzeiten.append(CACurrentMediaTime()) }; letzte = jetzt
+        let anfang = CACurrentMediaTime(); defer { if messen { arbeit.append(CACurrentMediaTime() - anfang) } }; let jetzt = link.targetTimestamp; let dt = CGFloat(letzte == 0 ? link.duration : min(jetzt - letzte, 0.05)); if messen { bildzeiten.append(CACurrentMediaTime()) }; letzte = jetzt
         let schnell = ruhig; var ruht = true
         func f(_ x: inout Feder, _ d: CGFloat, _ b: CGFloat = 0.12) { if schnell { x.sofort() } else { x.schritt(dt, dauer: d, federn: b) }; if !x.ruht { ruht = false } }
         f(&lupe, lupe.ziel > lupe.x ? 0.24 : 0.34, 0); f(&versatz, versteckt ? 0.34 : 0.42, versteckt ? 0 : 0.18); f(&schildDa, 0.22, 0)
@@ -179,7 +179,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
             if e === zieht { x = ziehP.x - griff.x * (e.ding.art.istSymbol ? w : e.ding.breite * T); y = ziehP.y - griff.y * T; if e.ding.art.istSymbol { w = T } }
             let art = e.ding.art, da = min(1, max(0, e === zieht ? 1 : e.da.x))
             if art.istSymbol, let b = e.ebene {
-                let g = w, k = g * (e === zieht ? 1.06 : e.druck.x); e.r = NSRect(x: x, y: y, width: g, height: g)
+                let g = w, opt: CGFloat = e.ding.eigenesBild != nil || art == .ordner || art == .papierkorb ? 1 : art == .app ? 1.13 : 1.07, k = g * opt * (e === zieht ? 1.06 : e.druck.x); e.r = NSRect(x: x, y: y, width: g, height: g)
                 b.frame = NSRect(x: x + (g - k) / 2, y: y + (g - k) / 2, width: k, height: k); b.opacity = Float(da * (e === zieht && draussen ? 0.55 : 1)); b.zPosition = e === zieht ? 10 : 0
                 if let q = e.punkt { let d = max(3, T * 0.072); q.frame = NSRect(x: x + g / 2 - d / 2, y: rand - runter + P * 0.32, width: d, height: d); q.cornerRadius = d / 2; q.opacity = e === zieht ? 0 : Float(da) }
                 let z = e.ding.pfad.flatMap { Zentrale.s.zaehler[$0] } ?? ""
@@ -249,7 +249,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
     }
     func ziehe(_ p: NSPoint) {
         if let g = gedrueckt, zieht == nil, hypot(p.x - g.p.x, p.y - g.p.y) > 5, g.zone == nil, g.e.ding.art != .raumwahl {
-            blaseZu(); zieht = g.e; g.e.druck.ziel = 1; lupe.ziel = 0; griff = NSPoint(x: min(1, max(0, (g.p.x - g.e.r.minX) / g.e.r.width)), y: min(1, max(0, (g.p.y - g.e.r.minY) / g.e.r.height))); schildDa.ziel = 0; haptik(); g.e.sicht.map { buehne.addSubview($0, positioned: .above, relativeTo: symbole) }
+            blaseZu(); zieht = g.e; g.e.druck.ziel = 1; lupe.ziel = 0; griff = NSPoint(x: min(1, max(0, (g.p.x - g.e.r.minX) / g.e.r.width)), y: min(1, max(0, (g.p.y - g.e.r.minY) / g.e.r.height))); schildDa.ziel = 0; haptik(); if let s = panel.screen { panel.setFrame(NSRect(x: panel.frame.minX, y: panel.frame.minY, width: panel.frame.width, height: s.frame.height), display: false); symbole.frame = buehne.bounds }; g.e.sicht.map { buehne.addSubview($0, positioned: .above, relativeTo: symbole) }
         }
         guard let e = zieht else { return }
         ziehP = p; let raus = p.y > rand + T * 2.1; if raus != draussen { draussen = raus; haptik(); e.da.ziel = raus ? 0 : 1; if raus { schildText("Entfernen", true) }; schildDa.ziel = raus ? 1 : 0 }
@@ -417,6 +417,7 @@ final class Buehne: NSView {
     override func mouseDragged(with e: NSEvent) { l?.ziehe(e.locationInWindow) }
     override func mouseUp(with e: NSEvent) { l?.hoch(e.locationInWindow) }
     override func rightMouseDown(with e: NSEvent) { l?.menue(e.locationInWindow) }
+    override func viewDidChangeEffectiveAppearance() { super.viewDidChangeEffectiveAppearance(); DispatchQueue.main.async { MainActor.assumeIsolated { self.l?.aufbauen() } } }
     override func scrollWheel(with e: NSEvent) { l?.wische(e) }
     override func draggingEntered(_ i: NSDraggingInfo) -> NSDragOperation { l?.drueber(i) ?? [] }
     override func draggingUpdated(_ i: NSDraggingInfo) -> NSDragOperation { l?.drueber(i) ?? [] }
