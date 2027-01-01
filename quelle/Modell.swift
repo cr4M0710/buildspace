@@ -3,16 +3,16 @@ import AppKit
 import SwiftUI
 
 enum Art: String, Codable, CaseIterable {
-    case app, aktive, ordner, papierkorb, paket, trenner, uhr, datum, termine, aufgaben, wetter, musik, cpu, ram, netz, speicher, akku, fokus, stunde, countdown, klang, bild, raumwahl
+    case app, aktive, ordner, papierkorb, paket, trenner, uhr, datum, termine, aufgaben, wetter, musik, cpu, ram, netz, speicher, akku, fokus, stunde, countdown, klang, bild, raumwahl, minimiert
     /// Wird als scharfes Bild gezeichnet und von der Lupe vergrößert.
-    var istSymbol: Bool { [.app, .aktive, .ordner, .papierkorb, .paket].contains(self) }
+    var istSymbol: Bool { [.app, .aktive, .ordner, .papierkorb, .paket, .minimiert].contains(self) }
     var istWidget: Bool { !istSymbol && self != .trenner && self != .raumwahl }
     var titel: String {
         switch self {
         case .app: "App"; case .aktive: "Laufende Apps"; case .ordner: "Ordner"; case .papierkorb: "Papierkorb"; case .paket: "Startpaket"; case .trenner: "Trenner"
         case .uhr: "Uhr"; case .datum: "Datum"; case .termine: "Termine"; case .aufgaben: "Erinnerungen"; case .wetter: "Wetter"; case .musik: "Musik"
         case .cpu: "Prozessor"; case .ram: "Arbeitsspeicher"; case .netz: "Netzwerk"; case .speicher: "Speicherplatz"; case .akku: "Akku"
-        case .fokus: "Fokus-Timer"; case .stunde: "Schulstunde"; case .countdown: "Countdown"; case .klang: "Klänge"; case .bild: "Bild oder GIF"; case .raumwahl: "Räume"
+        case .fokus: "Fokus-Timer"; case .stunde: "Schulstunde"; case .countdown: "Countdown"; case .klang: "Klänge"; case .bild: "Bild oder GIF"; case .raumwahl: "Räume"; case .minimiert: "Minimiertes Fenster"
         }
     }
     var groessen: [Int] {
@@ -106,6 +106,9 @@ struct Einst: Codable, Equatable {
     var fokusMin = 25, pauseMin = 5
     var stunden: [Schulstunde] = [("1. Stunde", 470, 515), ("2. Stunde", 515, 560), ("Pause", 560, 580), ("3. Stunde", 580, 625), ("4. Stunde", 625, 670), ("Pause", 670, 690), ("5. Stunde", 690, 735), ("6. Stunde", 735, 780)].map { Schulstunde(name: $0.0, von: $0.1, bis: $0.2) }
     var begruesst = false
+    var oben: [Ding] = []                      // Widgets in der Menüleiste
+    var minis = true                           // minimierte Fenster zeigen
+    var minisGefragt = false
     var ordnerFrei: [String] = []              // Ordner, die schon einmal geöffnet wurden (vorher keine Vorschau, sonst fragt macOS ungebeten)
 
     /// Fehlende Felder aus älteren Versionen bekommen die Vorgabe, statt dass die ganze Datei verworfen wird.
@@ -155,8 +158,9 @@ func uhrzeit(_ m: Int) -> String { String(format: "%d:%02d", m / 60, m % 60) }
     var kannZurueck: Bool { !frueher.isEmpty }
     func zurueck() { if let r = frueher.popLast() { e.raeume = r } }
     func aendere(_ raum: String, _ f: (inout Raum) -> Void) { if let i = e.raeume.firstIndex(where: { $0.id == raum }) { f(&e.raeume[i]) } }
-    func aendereDing(_ id: String, _ f: (inout Ding) -> Void) { for r in e.raeume.indices { if let i = e.raeume[r].dinge.firstIndex(where: { $0.id == id }) { f(&e.raeume[r].dinge[i]) } } }
-    func entferne(_ id: String) { merken(); for r in e.raeume.indices { e.raeume[r].dinge.removeAll { $0.id == id } } }
+    func aendereDing(_ id: String, _ f: (inout Ding) -> Void) { for r in e.raeume.indices { if let i = e.raeume[r].dinge.firstIndex(where: { $0.id == id }) { f(&e.raeume[r].dinge[i]) } }; if let i = e.oben.firstIndex(where: { $0.id == id }) { f(&e.oben[i]) } }
+    func obenDazu(_ d: Ding) { var d = d; d.id = UUID().uuidString; d.groesse = min(d.groesse, 2); d.stil = 0; e.oben.append(d) }
+    func entferne(_ id: String) { if e.oben.contains(where: { $0.id == id }) { e.oben.removeAll { $0.id == id }; return }; merken(); for r in e.raeume.indices { e.raeume[r].dinge.removeAll { $0.id == id } } }
     /// Neue Widgets kommen links neben die Apps, Apps und Ordner nach rechts.
     func dazu(_ d: Ding, raum: String, bei: Int? = nil) {
         merken()

@@ -3,10 +3,10 @@ import AppKit
 import SwiftUI
 import ServiceManagement
 
-enum Bereich: String, CaseIterable, Identifiable { case widgets, vorlagen, raeume, aussehen, verhalten, inhalte, hilfe
+enum Bereich: String, CaseIterable, Identifiable { case widgets, oben, vorlagen, raeume, aussehen, verhalten, inhalte, hilfe
     var id: String { rawValue }
-    var titel: String { switch self { case .widgets: "Widgets"; case .vorlagen: "Vorlagen"; case .raeume: "Räume"; case .aussehen: "Aussehen"; case .verhalten: "Verhalten"; case .inhalte: "Inhalte"; case .hilfe: "Hilfe" } }
-    var symbol: String { switch self { case .widgets: "square.grid.2x2.fill"; case .vorlagen: "wand.and.stars"; case .raeume: "square.stack.fill"; case .aussehen: "paintpalette.fill"; case .verhalten: "cursorarrow.motionlines"; case .inhalte: "slider.horizontal.3"; case .hilfe: "questionmark.circle.fill" } } }
+    var titel: String { switch self { case .widgets: "Widgets"; case .oben: "Menüleiste"; case .vorlagen: "Vorlagen"; case .raeume: "Räume"; case .aussehen: "Aussehen"; case .verhalten: "Verhalten"; case .inhalte: "Inhalte"; case .hilfe: "Hilfe" } }
+    var symbol: String { switch self { case .widgets: "square.grid.2x2.fill"; case .oben: "menubar.rectangle"; case .vorlagen: "wand.and.stars"; case .raeume: "square.stack.fill"; case .aussehen: "paintpalette.fill"; case .verhalten: "cursorarrow.motionlines"; case .inhalte: "slider.horizontal.3"; case .hilfe: "questionmark.circle.fill" } } }
 
 @MainActor final class Fenster: NSObject, ObservableObject, NSWindowDelegate {
     static let s = Fenster()
@@ -35,7 +35,7 @@ struct Haupt: View {
             Divider()
             ScrollView { VStack(alignment: .leading, spacing: 18) {
                 Text(f.b.titel).font(.system(size: 26, weight: .bold))
-                switch f.b { case .widgets: GalerieS(); case .vorlagen: VorlagenS(); case .raeume: RaeumeS(); case .aussehen: AussehenS(); case .verhalten: VerhaltenS(); case .inhalte: InhalteS(); case .hilfe: HilfeS() }
+                switch f.b { case .widgets: GalerieS(); case .oben: ObenS(); case .vorlagen: VorlagenS(); case .raeume: RaeumeS(); case .aussehen: AussehenS(); case .verhalten: VerhaltenS(); case .inhalte: InhalteS(); case .hilfe: HilfeS() }
             }.padding(.horizontal, 28).padding(.top, 30).padding(.bottom, 28).frame(maxWidth: .infinity, alignment: .leading) }.id(f.b)
         }.ignoresSafeArea().tint(AKZENT).frame(minWidth: 760, minHeight: 500).background(Color(nsColor: .windowBackgroundColor))
             .sheet(item: Binding(get: { f.paketId.map { PaketId(id: $0) } }, set: { f.paketId = $0?.id })) { PaketS(id: $0.id) }
@@ -142,7 +142,8 @@ struct VerhaltenS: View { @ObservedObject var s = Speicher.s; @State private var
         Karte(t: "Wann ist die Leiste da?") { Wahl(l: ["Immer", "Weicht Fenstern aus", "Nur am Rand"], w: $s.e.verhalten); Text(["Sie liegt immer über deinen Fenstern.", "Sie verschwindet, sobald ein Fenster sie berühren würde, und kommt am unteren Rand zurück.", "Sie erscheint, wenn du die Maus an den unteren Rand schiebst."][min(max(s.e.verhalten, 0), 2)]).font(.system(size: 12)).foregroundStyle(.secondary) }
         Karte { Zeile(t: "Beim Anmelden starten") { Toggle("", isOn: Binding(get: { an }, set: { x in try? x ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister(); an = SMAppService.mainApp.status == .enabled })).toggleStyle(.switch).labelsHidden() }
             Zeile(t: "Auf allen Bildschirmen", u: "Jeder Bildschirm merkt sich seinen eigenen Raum.") { Toggle("", isOn: $s.e.alleBildschirme).toggleStyle(.switch).labelsHidden() }
-            Zeile(t: "Zähler an den Symbolen", u: frei ? "Zum Beispiel ungelesene Mails." : "Zum Beispiel ungelesene Mails. Braucht die Freigabe „Bedienungshilfen“.") { Toggle("", isOn: Binding(get: { s.e.zaehler }, set: { s.e.zaehler = $0; if $0 { frei = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary) }; Zentrale.s.zaehlerLesen(); Zentrale.s.sammeln() })).toggleStyle(.switch).labelsHidden() }
+            Zeile(t: "Minimierte Fenster zeigen", u: frei ? "Sie liegen rechts in der Leiste. Ein Klick holt sie zurück." : "Sie liegen rechts in der Leiste. Braucht die Freigabe „Bedienungshilfen“.") { HStack { if s.e.minis, !frei { Button("Freigeben …") { Minis.freigeben() } }; Toggle("", isOn: Binding(get: { s.e.minis }, set: { s.e.minis = $0; if $0 { Minis.freigeben() } })).toggleStyle(.switch).labelsHidden() } }.onReceive(Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()) { _ in if AXIsProcessTrusted() != frei { frei.toggle(); Minis.s.lesen() } }
+            Zeile(t: "Zähler an den Symbolen", u: frei ? "Zum Beispiel ungelesene Mails." : "Zum Beispiel ungelesene Mails. Braucht die Freigabe „Bedienungshilfen“.") { Toggle("", isOn: Binding(get: { s.e.zaehler }, set: { s.e.zaehler = $0; if $0 { Minis.freigeben() }; Zentrale.s.zaehlerLesen(); Zentrale.s.sammeln() })).toggleStyle(.switch).labelsHidden() }
             Zeile(t: "Spürbare Rückmeldung", u: "Leichtes Klicken im Trackpad beim Ziehen.") { Toggle("", isOn: $s.e.haptik).toggleStyle(.switch).labelsHidden() } } } }
 struct InhalteS: View { @ObservedObject var s = Speicher.s; @State private var suche = ""; @State private var treffer: [(ort: Ort, zusatz: String)] = []; @State private var leer = false
     var body: some View {
@@ -154,7 +155,7 @@ struct InhalteS: View { @ObservedObject var s = Speicher.s; @State private var s
             Button("Stunde hinzufügen", systemImage: "plus") { let b = s.e.stunden.map(\.bis).max() ?? 480; s.e.stunden.append(Schulstunde(name: "Stunde", von: min(b, 1390), bis: min(b + 45, 1435))) } }
         Karte(t: "Fokus-Timer") { Stepper("Fokus: \(s.e.fokusMin) Minuten", value: $s.e.fokusMin, in: 5...120, step: 5); Stepper("Pause: \(s.e.pauseMin) Minuten", value: $s.e.pauseMin, in: 1...60) } } }
 struct HilfeS: View {
-    private let l: [(String, String, String)] = [("hand.draw", "Umsortieren", "Symbol oder Widget anklicken, halten und ziehen."), ("arrow.up.to.line", "Entfernen", "Nach oben aus der Leiste ziehen, bis „Entfernen“ erscheint."), ("plus.app", "Hinzufügen", "Apps, Ordner und Dateien aus dem Finder in die Leiste ziehen."), ("doc.badge.arrow.up", "Dateien ablegen", "Datei auf eine App ziehen öffnet sie dort. Auf einen Ordner ziehen verschiebt sie, auf den Papierkorb wirft sie weg."), ("contextualmenu.and.cursorarrow", "Größe und Aussehen", "Rechtsklick auf ein Widget."), ("square.stack", "Räume", "Zwei Finger waagerecht über die Leiste, oder ⌃⌥← und ⌃⌥→."), ("eye.slash", "Leiste ein- und ausblenden", "⌃⌥D")]
+    private let l: [(String, String, String)] = [("hand.draw", "Umsortieren", "Symbol oder Widget anklicken, halten und ziehen."), ("arrow.up.to.line", "Entfernen", "Nach oben aus der Leiste ziehen, bis „Entfernen“ erscheint."), ("plus.app", "Hinzufügen", "Apps, Ordner und Dateien aus dem Finder in die Leiste ziehen."), ("doc.badge.arrow.up", "Dateien ablegen", "Datei auf eine App ziehen öffnet sie dort. Auf einen Ordner ziehen verschiebt sie, auf den Papierkorb wirft sie weg."), ("contextualmenu.and.cursorarrow", "Größe und Aussehen", "Rechtsklick auf ein Widget."), ("menubar.rectangle", "Menüleiste", "Kleine Widgets oben am Bildschirm. Auswählen unter „Menüleiste“, verschieben mit ⌘ und ziehen."), ("macwindow", "Minimierte Fenster", "Sie liegen rechts in der Leiste. Ein Klick holt sie zurück."), ("square.stack", "Räume", "Zwei Finger waagerecht über die Leiste, oder ⌃⌥← und ⌃⌥→."), ("eye.slash", "Leiste ein- und ausblenden", "⌃⌥D")]
     var body: some View { Karte { ForEach(l, id: \.1) { x in HStack(spacing: 14) { Image(systemName: x.0).font(.system(size: 17, weight: .medium)).foregroundStyle(AKZENT).frame(width: 28); VStack(alignment: .leading, spacing: 1) { Text(x.1).font(.system(size: 13.5, weight: .semibold)); Text(x.2).font(.system(size: 12.5)).foregroundStyle(.secondary) } } } }
         Karte(t: "Datenschutz") { Text("Dockwerk sammelt nichts. Ins Internet geht nur zweierlei: die Wetterabfrage bei Open-Meteo mit den Koordinaten deines Ortes und das Albumbild von Spotify.").font(.system(size: 12.5)).foregroundStyle(.secondary) }
         Text("Dockwerk \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")").font(.system(size: 12)).foregroundStyle(.tertiary) } }

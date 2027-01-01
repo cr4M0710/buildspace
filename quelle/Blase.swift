@@ -6,25 +6,31 @@ final class BlasenPanel: NSPanel { override var canBecomeKey: Bool { true }; var
 @MainActor final class BlasenLage: ObservableObject { @Published var auf = false; var groesse: (CGSize) -> Void = { _ in } }
 
 @MainActor final class Blase {
-    let element: Element; private let p = BlasenPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false), lage = BlasenLage(), h: NSHostingView<BlasenRahmen>
-    private weak var leiste: Leiste?; private var horcher: [Any] = []
+    let element: Element?; private let p = BlasenPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false), lage = BlasenLage(), h: NSHostingView<BlasenRahmen>
+    private weak var schirm: NSScreen?; private let nachOben: Bool; private var anker = NSRect.zero, kante: CGFloat = 0, horcher: [Any] = []
     private static let luft: CGFloat = 26
     var fenster: NSPanel { p }
-    init(_ e: Element, _ l: Leiste) {
-        element = e; leiste = l; h = NSHostingView(rootView: BlasenRahmen(d: e.ding, lage: lage)); h.sizingOptions = [.intrinsicContentSize]
-        p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = NSWindow.Level(rawValue: l.panel.level.rawValue + 1); p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]; p.isReleasedWhenClosed = false; p.hidesOnDeactivate = false; p.animationBehavior = .none; p.contentView = h
-        lage.groesse = { [weak self] g in DispatchQueue.main.async { MainActor.assumeIsolated { guard let self, g.width > 60, abs(g.width - self.p.frame.width) > 1 || abs(g.height - self.p.frame.height) > 1 else { return }; self.p.setContentSize(g); self.leiste?.wecken() } } }
-        p.esc = { [weak l] in l?.blaseZu() }
-        p.setContentSize(h.fittingSize); folge(l.panel.convertToScreen(e.r), oben: l.panel.convertToScreen(l.leisteR).maxY); p.orderFrontRegardless(); p.makeKey()
-        let nah = ruhig ? Animation.easeOut(duration: 0.12) : .spring(duration: 0.34, bounce: 0.24); DispatchQueue.main.async { MainActor.assumeIsolated { withAnimation(nah) { self.lage.auf = true } } }
-        horcher = [NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak l] _ in MainActor.assumeIsolated { l?.blaseZu() } } as Any,
-                   NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self, weak l] e in MainActor.assumeIsolated { if let self, e.window !== self.p, e.window !== l?.panel { l?.blaseZu() } }; return e } as Any]
-        if [.cpu, .ram, .speicher, .akku, .netz].contains(e.ding.art) { System.s.prozesseLesen() }
-        if e.ding.art == .ordner, let q = e.ding.pfad, !Speicher.s.e.ordnerFrei.contains(q) { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { Speicher.s.e.ordnerFrei.append(q) } } }
+    convenience init(_ e: Element, _ l: Leiste) {
+        self.init(e.ding, element: e, stufe: NSWindow.Level(rawValue: l.panel.level.rawValue + 1), oben: false, ausnahme: l.panel) { [weak l] in l?.blaseZu() }
+        folge(l.panel.convertToScreen(e.r), kante: l.panel.convertToScreen(l.leisteR).maxY, schirm: l.panel.screen); zeigen()
     }
-    func folge(_ r: NSRect, oben: CGFloat) {
-        guard let s = leiste?.panel.screen ?? NSScreen.main else { return }; let g = p.frame.size
-        let o = NSPoint(x: round(min(max(s.frame.minX - Self.luft + 10, r.midX - g.width / 2), s.frame.maxX - g.width + Self.luft - 10)), y: round(oben + 10 - Self.luft)); if p.frame.origin != o { p.setFrameOrigin(o) }
+    /// oben: Die Karte hängt unter der Menüleiste, sonst steht sie über dem Dock.
+    init(_ d: Ding, element e: Element? = nil, stufe: NSWindow.Level, oben: Bool, ausnahme: NSWindow?, schliessen: @escaping () -> Void) {
+        element = e; nachOben = oben; h = NSHostingView(rootView: BlasenRahmen(d: d, oben: oben, lage: lage)); h.sizingOptions = [.intrinsicContentSize]
+        p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false; p.level = stufe; p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]; p.isReleasedWhenClosed = false; p.hidesOnDeactivate = false; p.animationBehavior = .none; p.contentView = h
+        lage.groesse = { [weak self] g in DispatchQueue.main.async { MainActor.assumeIsolated { guard let self, g.width > 60, abs(g.width - self.p.frame.width) > 1 || abs(g.height - self.p.frame.height) > 1 else { return }; self.p.setContentSize(g); self.setze() } } }
+        p.esc = schliessen
+        p.setContentSize(h.fittingSize)
+        horcher = [NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { _ in MainActor.assumeIsolated { schliessen() } } as Any,
+                   NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self, weak ausnahme] e in MainActor.assumeIsolated { if let self, e.window !== self.p, e.window !== ausnahme { schliessen() } }; return e } as Any]
+        if [.cpu, .ram, .speicher, .akku, .netz].contains(d.art) { System.s.prozesseLesen() }
+        if d.art == .ordner, let q = d.pfad, !Speicher.s.e.ordnerFrei.contains(q) { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { Speicher.s.e.ordnerFrei.append(q) } } }
+    }
+    func zeigen() { p.orderFrontRegardless(); p.makeKey(); let nah = ruhig ? Animation.easeOut(duration: 0.12) : .spring(duration: 0.34, bounce: 0.24); DispatchQueue.main.async { MainActor.assumeIsolated { withAnimation(nah) { self.lage.auf = true } } } }
+    func folge(_ r: NSRect, kante k: CGFloat, schirm s: NSScreen?) { anker = r; kante = k; if let s { schirm = s }; setze() }
+    private func setze() {
+        guard anker != .zero, let s = schirm ?? NSScreen.main else { return }; let g = p.frame.size, r = anker
+        let o = NSPoint(x: round(min(max(s.frame.minX - Self.luft + 10, r.midX - g.width / 2), s.frame.maxX - g.width + Self.luft - 10)), y: round(nachOben ? kante - 6 - g.height + Self.luft : kante + 10 - Self.luft)); if p.frame.origin != o { p.setFrameOrigin(o) }
     }
     func zu() { horcher.forEach(NSEvent.removeMonitor); horcher = []; withAnimation(ruhig ? .easeOut(duration: 0.1) : .easeIn(duration: 0.14)) { lage.auf = false }; let p = p; DispatchQueue.main.asyncAfter(deadline: .now() + 0.17) { p.orderOut(nil) } }
 }
@@ -32,12 +38,12 @@ struct Glas: NSViewRepresentable { let ecke: CGFloat
     func makeNSView(context: Context) -> NSView { glasAnsicht(ecke) }
     func updateNSView(_ v: NSView, context: Context) { glasEcke(v, ecke) } }
 struct BlasenRahmen: View {
-    let d: Ding; @ObservedObject var lage: BlasenLage
+    let d: Ding; var oben = false; @ObservedObject var lage: BlasenLage
     var body: some View {
         BlasenInhalt(d: d).padding(18).background { ZStack { Glas(ecke: 26); RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color(nsColor: .windowBackgroundColor).opacity(0.62)); RoundedRectangle(cornerRadius: 26, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.7) } }
             .shadow(color: .black.opacity(0.22), radius: 14, y: 6).padding(26)
             .background { GeometryReader { g in Color.clear.onChange(of: g.size, initial: true) { _, n in lage.groesse(n) } } }
-            .scaleEffect(lage.auf ? 1 : 0.86, anchor: .bottom).offset(y: lage.auf ? 0 : 10).opacity(lage.auf ? 1 : 0).fixedSize()
+            .scaleEffect(lage.auf ? 1 : 0.86, anchor: oben ? .top : .bottom).offset(y: lage.auf ? 0 : oben ? -10 : 10).opacity(lage.auf ? 1 : 0).fixedSize()
     }
 }
 struct Kopf: View { let t: String; var z: String? = nil
@@ -163,11 +169,11 @@ struct StundenB: View {
     var body: some View { let l = StundenLage(s.e.stunden, t.jetzt), b = Color(hex: 0x4E8DF5)
         VStack(alignment: .leading, spacing: 4) { Kopf(t: "Heute in der Schule").padding(.bottom, 6)
             ForEach(s.e.stunden.sorted { $0.von < $1.von }) { x in let j = l.jetzt?.id == x.id; HStack { Text(x.name).font(.system(size: 13, weight: j ? .bold : .medium)); Spacer(); if j { Text("noch \(l.rest) Min").font(.system(size: 12, weight: .bold)).foregroundStyle(b) }; Text("\(uhrzeit(x.von)) – \(uhrzeit(x.bis))").font(.system(size: 12)).monospacedDigit().foregroundStyle(.secondary) }.padding(.horizontal, 10).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(j ? b.opacity(0.14) : .clear)) }
-            Button("Zeiten ändern …") { Zentrale.s.leisten.forEach { $0.blaseZu() }; Fenster.s.zeigen(.inhalte) }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).padding(.top, 8).padding(.leading, 10)
+            Button("Zeiten ändern …") { Zentrale.s.kartenZu(); Fenster.s.zeigen(.inhalte) }.buttonStyle(.plain).font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary).padding(.top, 8).padding(.leading, 10)
         }.frame(width: 290) }
 }
 struct CountdownB: View { let id: String; @State var name: String; @State var datum: Date
-    var body: some View { VStack(alignment: .leading, spacing: 12) { Kopf(t: "Countdown", z: { let n = tageBis(datum, Date()); return n == 0 ? "heute" : n == 1 ? "1 Tag" : "\(n) Tage" }()); TextField("Worauf wartest du? Zum Beispiel Osterferien", text: $name).textFieldStyle(.roundedBorder); DatePicker("", selection: $datum, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden(); Button("Übernehmen") { Speicher.s.aendereDing(id) { $0.name = name.isEmpty ? nil : name; $0.datum = datum }; Zentrale.s.leisten.forEach { $0.blaseZu() } }.keyboardShortcut(.defaultAction).controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing) }.frame(width: 268) } }
+    var body: some View { VStack(alignment: .leading, spacing: 12) { Kopf(t: "Countdown", z: { let n = tageBis(datum, Date()); return n == 0 ? "heute" : n == 1 ? "1 Tag" : "\(n) Tage" }()); TextField("Worauf wartest du? Zum Beispiel Osterferien", text: $name).textFieldStyle(.roundedBorder); DatePicker("", selection: $datum, displayedComponents: .date).datePickerStyle(.graphical).labelsHidden(); Button("Übernehmen") { Speicher.s.aendereDing(id) { $0.name = name.isEmpty ? nil : name; $0.datum = datum }; Zentrale.s.kartenZu() }.keyboardShortcut(.defaultAction).controlSize(.large).frame(maxWidth: .infinity, alignment: .trailing) }.frame(width: 268) } }
 struct KlangB: View { @ObservedObject var k = Klang.s
     var body: some View { VStack(alignment: .leading, spacing: 12) { Kopf(t: "Klänge", z: k.laeuft ? "läuft" : nil)
         LazyVGrid(columns: [GridItem(.fixed(92)), GridItem(.fixed(92)), GridItem(.fixed(92))], spacing: 8) { ForEach(KLAENGE.indices, id: \.self) { i in let x = KLAENGE[i], an = k.laeuft && k.art == i; Button { if an { k.aus() } else { k.art = i; k.an() }; haptik() } label: { VStack(spacing: 6) { Image(systemName: x.symbol).font(.system(size: 21, weight: .semibold)); Text(x.name).font(.system(size: 11, weight: .semibold)).lineLimit(2).multilineTextAlignment(.center) }.foregroundStyle(an ? .white : .primary).frame(width: 92, height: 78).background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(an ? Color(hex: x.farbe) : .primary.opacity(0.07))) }.buttonStyle(DruckStil()).animation(.spring(duration: 0.25), value: an) } }
@@ -175,11 +181,11 @@ struct KlangB: View { @ObservedObject var k = Klang.s
 struct OrdnerB: View { let pfad: String; @State private var l: [URL] = []; @State private var geladen = false
     var body: some View { VStack(alignment: .leading, spacing: 10) { Kopf(t: FileManager.default.displayName(atPath: pfad), z: "Neueste zuerst")
         if geladen, l.isEmpty { Text("Nichts zu sehen. Falls macOS nachfragt: Zugriff auf den Ordner erlauben.").font(.system(size: 13)).foregroundStyle(.secondary).frame(maxHeight: .infinity) }
-        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(86), spacing: 6), count: 4), spacing: 8) { ForEach(l, id: \.self) { u in Kachelchen(bild: NSWorkspace.shared.icon(forFile: u.path), name: u.lastPathComponent) { NSWorkspace.shared.open(u); Zentrale.s.leisten.forEach { $0.blaseZu() } }.onDrag { NSItemProvider(object: u as NSURL) }.contextMenu { Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([u]) } } } } }.scrollIndicators(.never)
+        ScrollView { LazyVGrid(columns: Array(repeating: GridItem(.fixed(86), spacing: 6), count: 4), spacing: 8) { ForEach(l, id: \.self) { u in Kachelchen(bild: NSWorkspace.shared.icon(forFile: u.path), name: u.lastPathComponent) { NSWorkspace.shared.open(u); Zentrale.s.kartenZu() }.onDrag { NSItemProvider(object: u as NSURL) }.contextMenu { Button("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([u]) } } } } }.scrollIndicators(.never)
         Button { NSWorkspace.shared.open(URL(fileURLWithPath: pfad)) } label: { Label("Im Finder öffnen", systemImage: "arrow.up.forward").font(.system(size: 12, weight: .medium)) }.buttonStyle(.plain).foregroundStyle(.secondary) }.frame(width: 368, height: 330).task { let p = pfad; l = await Task.detached { Ordner.neueste(p, 40) }.value; geladen = true } } }
 struct Kachelchen: View { let bild: NSImage, name: String, tu: () -> Void; @State private var drauf = false
     var body: some View { Button(action: tu) { VStack(spacing: 5) { Image(nsImage: bild).resizable().interpolation(.high).frame(width: 48, height: 48).scaleEffect(drauf ? 1.08 : 1); Text(name).font(.system(size: 11, weight: .medium)).lineLimit(2).multilineTextAlignment(.center).frame(height: 28, alignment: .top) }.frame(width: 80).padding(4).background(RoundedRectangle(cornerRadius: 13, style: .continuous).fill(.primary.opacity(drauf ? 0.08 : 0))).contentShape(Rectangle()) }.buttonStyle(DruckStil()).onHover { drauf = $0 }.animation(.spring(duration: 0.22, bounce: 0.35), value: drauf).help(name) } }
 struct AktiveB: View { @State private var l: [NSRunningApplication] = []
     var body: some View { VStack(alignment: .leading, spacing: 10) { Kopf(t: "Laufende Apps", z: "\(l.count)")
-        LazyVGrid(columns: Array(repeating: GridItem(.fixed(86), spacing: 6), count: 4), spacing: 8) { ForEach(l, id: \.processIdentifier) { a in Kachelchen(bild: a.icon ?? NSImage(), name: a.localizedName ?? "") { if let u = a.bundleURL { NSWorkspace.shared.openApplication(at: u, configuration: NSWorkspace.OpenConfiguration()) }; Zentrale.s.leisten.forEach { $0.blaseZu() } }.contextMenu { Button("Beenden") { a.terminate(); l.removeAll { $0 == a } } } } } }.frame(width: 368).onAppear { laden() } }
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(86), spacing: 6), count: 4), spacing: 8) { ForEach(l, id: \.processIdentifier) { a in Kachelchen(bild: a.icon ?? NSImage(), name: a.localizedName ?? "") { if let u = a.bundleURL { NSWorkspace.shared.openApplication(at: u, configuration: NSWorkspace.OpenConfiguration()) }; Zentrale.s.kartenZu() }.contextMenu { Button("Beenden") { a.terminate(); l.removeAll { $0 == a } } } } } }.frame(width: 368).onAppear { laden() } }
     private func laden() { l = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() } } }

@@ -19,7 +19,7 @@ import AppKit
         // Speichern, alte Dateien
         var e = Einst(); e.raeume = Vorlage.erste(["/System/Applications/Mail.app"]); e.lupe = 1.7
         pruef("hin und zurück", (try? JSONEncoder().encode(e)).flatMap(Einst.lies) == e)
-        pruef("alte Datei", Einst.lies(Data(#"{"lupe":1.3,"raeume":[]}"#.utf8))?.lupe == 1.3 && Einst.lies(Data(#"{"lupe":1.3}"#.utf8))?.stunden.count == 8); pruef("kaputte Datei", Einst.lies(Data("quatsch".utf8)) == nil)
+        pruef("alte Datei", Einst.lies(Data(#"{"lupe":1.3,"raeume":[]}"#.utf8))?.lupe == 1.3 && Einst.lies(Data(#"{"lupe":1.3}"#.utf8))?.stunden.count == 8); pruef("1.0-Datei bekommt neue Felder", Einst.lies(Data(#"{"lupe":1.3}"#.utf8)).map { $0.minis && $0.oben.isEmpty } == true); pruef("kaputte Datei", Einst.lies(Data("quatsch".utf8)) == nil)
         for v in Vorlage.alle { var r = e.raeume[0]; v.anwenden(&r); pruef("Vorlage \(v.name)", Set(r.dinge.map(\.id)).count == r.dinge.count && r.dinge.contains { $0.art == .app }) }
         // Zeiten
         var k = Calendar(identifier: .gregorian); k.timeZone = TimeZone(identifier: "Europe/Berlin")!; func d(_ t: Int, _ h: Int, _ m: Int) -> Date { k.date(from: DateComponents(year: 2027, month: 1, day: t, hour: h, minute: m))! }      // 4.1.2027 = Montag

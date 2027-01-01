@@ -22,11 +22,11 @@ import Carbon.HIToolbox
         if probe == nil { if Speicher.s.e.ersetzen { Zentrale.s.ersetzen(true) } else { AppleDock.zurueck(Zentrale.s.sicherung()) } }     // Rest eines Absturzes aufräumen
         Zentrale.s.los(); tasten()
         if let p = probe { Probelauf.los(p); return }
-        if !Speicher.s.e.begruesst { begruessen() }
+        if !Speicher.s.e.begruesst { begruessen() } else { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { MainActor.assumeIsolated { Minis.einmalFragen() } } }
     }
     private func begruessen() {
         let w = NSWindow(contentRect: .zero, styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false); w.titlebarAppearsTransparent = true; w.isReleasedWhenClosed = false
-        w.contentView = NSHostingView(rootView: Willkommen { [weak self] ja in self?.gruss?.close(); self?.gruss = nil; Speicher.s.e.begruesst = true; if ja { Speicher.s.e.ersetzen = true; Zentrale.s.ersetzen(true) } }); let g = NSHostingController(rootView: Willkommen { _ in }.ignoresSafeArea()).sizeThatFits(in: NSSize(width: 600, height: 800)); w.setContentSize(g); w.center(); gruss = w; NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil)
+        w.contentView = NSHostingView(rootView: Willkommen { [weak self] ja in self?.gruss?.close(); self?.gruss = nil; Speicher.s.e.begruesst = true; if ja { Speicher.s.e.ersetzen = true; Zentrale.s.ersetzen(true) }; DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { MainActor.assumeIsolated { Minis.einmalFragen() } } }); let g = NSHostingController(rootView: Willkommen { _ in }.ignoresSafeArea()).sizeThatFits(in: NSSize(width: 600, height: 800)); w.setContentSize(g); w.center(); gruss = w; NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil)
     }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows f: Bool) -> Bool { Fenster.s.zeigen(nil); return false }
     func applicationWillTerminate(_ n: Notification) { guard let s = Speicher.s, probe == nil else { return }; s.sichern(); AppleDock.zurueck(Zentrale.s.sicherung()) }
@@ -43,7 +43,7 @@ import Carbon.HIToolbox
         m.removeAllItems(); func p(_ t: String, _ s: String?, an: Bool = false, _ f: @escaping () -> Void) -> NSMenuItem { let i = MenuPunkt(t, f); if let s { i.image = NSImage(systemSymbolName: s, accessibilityDescription: nil) }; i.state = an ? .on : .off; return i }
         let l = Zentrale.s.leisten.first
         for r in Speicher.s.e.raeume { m.addItem(p(r.name, r.symbol, an: l?.raum.id == r.id) { if let l { Zentrale.s.wechsel(l.schirm, zu: r.id) } }) }
-        m.addItem(.separator()); m.addItem(p("Widgets hinzufügen …", "plus.square.on.square") { Fenster.s.zeigen(.widgets) }); m.addItem(p("Einstellungen …", "gearshape") { Fenster.s.zeigen(.aussehen) })
+        m.addItem(.separator()); m.addItem(p("Widgets hinzufügen …", "plus.square.on.square") { Fenster.s.zeigen(.widgets) }); m.addItem(p("Widgets oben in der Menüleiste …", "menubar.rectangle") { Fenster.s.zeigen(.oben) }); m.addItem(p("Einstellungen …", "gearshape") { Fenster.s.zeigen(.aussehen) })
         m.addItem(p((l?.versteckt == true ? "Leiste einblenden" : "Leiste ausblenden") + "   ⌃⌥D", l?.versteckt == true ? "eye" : "eye.slash") { l?.umschalten() })
         m.addItem(p("Apples Dock ersetzen", "dock.rectangle", an: Speicher.s.e.ersetzen) { Speicher.s.e.ersetzen.toggle(); Zentrale.s.ersetzen(Speicher.s.e.ersetzen) })
         m.addItem(.separator()); m.addItem(p("Dockwerk beenden", "power") { NSApp.terminate(nil) })

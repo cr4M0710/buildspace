@@ -66,6 +66,8 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         for d in r.dinge {
             if d.art == .aktive, d.stil == 0 { z += laufende().filter { !fest.contains(AppKennung.von($0)) }.map { Ding(id: "lauf:" + $0, art: .app, pfad: $0) } } else { z.append(d) }
         }
+        // Minimierte Fenster stehen wie bei Apple rechts, direkt vor dem Papierkorb
+        let m = Minis.s.liste.map { Ding(id: $0.id, art: .minimiert, pfad: $0.pfad, name: $0.titel) }; if !m.isEmpty { z.insert(contentsOf: m, at: z.last?.art == .papierkorb ? z.count - 1 : z.count) }
         return z
     }
     func laufende() -> [String] { NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }.sorted { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }.compactMap { $0.bundleURL?.path }.reduce(into: [String]()) { x, p in if !x.contains(where: { AppKennung.von($0) == AppKennung.von(p) }) { x.append(p) } } }
@@ -140,8 +142,9 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
     private func symbolBild(_ d: Ding, _ r: Raum) -> CGImage? {
         let p = PALETTE[min(max(d.farbe ?? (d.art == .ordner ? 0 : r.farbe), 0), PALETTE.count - 1)], a = Color(hex: p.a), b = Color(hex: p.b)
         if let e = d.eigenesBild, let i = NSImage(contentsOfFile: e) { var f = CGRect(x: 0, y: 0, width: 384, height: 384); return i.cgImage(forProposedRect: &f, context: nil, hints: nil) }
-        if d.pfad == Self.kalender { return Self.rendern(KalenderBild(), 6) }
+        if d.art == .app, d.pfad == Self.kalender { return Self.rendern(KalenderBild(), 6) }
         switch d.art {
+        case .minimiert: return Self.rendern(FensterBild(app: NSWorkspace.shared.icon(forFile: echterPfad(d.pfad ?? "/"))), 6)
         case .papierkorb: return Self.rendern(PapierkorbBild(voll: Papierkorb.voll), 6)
         case .paket: return Self.rendern(PaketBild(symbol: d.symbol ?? "bolt.fill", a: a, b: b), 6)
         case .ordner: let q = d.pfad ?? "", frei = Speicher.s.e.ordnerFrei.contains(q), o = NSHomeDirectory()
@@ -182,13 +185,13 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
                 let g = w, opt: CGFloat = e.ding.eigenesBild != nil || art == .ordner || art == .papierkorb ? 1 : art == .app ? 1.13 : 1.07, k = g * opt * (e === zieht ? 1.06 : e.druck.x); e.r = NSRect(x: x, y: y, width: g, height: g)
                 b.frame = NSRect(x: x + (g - k) / 2, y: y + (g - k) / 2, width: k, height: k); b.opacity = Float(da * (e === zieht && draussen ? 0.55 : 1)); b.zPosition = e === zieht ? 10 : 0
                 if let q = e.punkt { let d = max(3, T * 0.072); q.frame = NSRect(x: x + g / 2 - d / 2, y: rand - runter + P * 0.32, width: d, height: d); q.cornerRadius = d / 2; q.opacity = e === zieht ? 0 : Float(da) }
-                let z = e.ding.pfad.flatMap { Zentrale.s.zaehler[AppKennung.von($0)] } ?? ""
+                let z = (art == .app ? e.ding.pfad : nil).flatMap { Zentrale.s.zaehler[AppKennung.von($0)] } ?? ""
                 if z != e.zahlText { e.zahlText = z; e.zahl?.removeFromSuperlayer(); e.zahl = nil; if !z.isEmpty, let c = Self.rendern(ZaehlerBild(text: z), 4) { let q = CALayer(); q.contents = c; q.minificationFilter = .trilinear; q.zPosition = 5; symbole.layer?.addSublayer(q); e.zahl = q } }
                 if let q = e.zahl, let c = q.contents { let i = c as! CGImage, h = g * 0.36; q.frame = NSRect(x: x + g - h * 0.82 - h * (CGFloat(i.width) / CGFloat(i.height) - 1) / 2, y: y + g - h * 0.9, width: h * CGFloat(i.width) / CGFloat(i.height), height: h); q.opacity = Float(da) }
             } else if let s = e.sicht {
                 e.r = NSRect(x: x, y: y, width: max(1, e.ding.breite * T), height: T); s.setFrameOrigin(NSPoint(x: x - (e.ding.breite * T - (e === zieht ? e.ding.breite * T : w)) / 2, y: y)); s.alphaValue = e.geht ? da * da : da * (e === zieht && draussen ? 0.55 : 1)
             }
-            let m = Zentrale.s.bearbeiten && ![.raumwahl].contains(art) && !e.ding.id.hasPrefix("lauf:") && e !== zieht
+            let m = Zentrale.s.bearbeiten && ![.raumwahl, .minimiert].contains(art) && !e.ding.id.hasPrefix("lauf:") && e !== zieht
             if m, e.minus.superlayer == nil { deckel.addSublayer(e.minus) }
             if e.minus.superlayer != nil { let g = max(16, T * 0.34); e.minus.frame = NSRect(x: e.r.minX - g * 0.3, y: e.r.maxY - g * 0.72, width: g, height: g); e.minus.opacity = m ? Float(da) : 0 }
         }
@@ -197,7 +200,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         else if let e = unter { schildX = e.r.midX; schild.setFrameOrigin(NSPoint(x: min(max(8, schildX - schild.frame.width / 2), panel.frame.width - schild.frame.width - 8), y: e.r.maxY + 10)) }
         schild.alphaValue = schildDa.x
         CATransaction.commit()
-        if blase != nil, let e = blase?.element { blase?.folge(panel.convertToScreen(e.r), oben: panel.frame.minY + rand + hoehe) }
+        if blase != nil, let e = blase?.element { blase?.folge(panel.convertToScreen(e.r), kante: panel.frame.minY + rand + hoehe, schirm: panel.screen) }
         if ruht, zieht == nil { takt?.isPaused = true; letzte = 0 }
     }
     private lazy var deckel: CALayer = { let v = NSView(frame: buehne.bounds); v.wantsLayer = true; v.autoresizingMask = [.width, .height]; buehne.addSubview(v, positioned: .above, relativeTo: symbole); return v.layer! }()
@@ -248,7 +251,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         let z = zone(e, p); gedrueckt = (e, z, p); if z == nil { e.druck.ziel = 0.9 } else { Zeiger.s.gedrueckt = e.ding.id + "/" + z! }; wecken()
     }
     func ziehe(_ p: NSPoint) {
-        if let g = gedrueckt, zieht == nil, hypot(p.x - g.p.x, p.y - g.p.y) > 5, g.zone == nil, g.e.ding.art != .raumwahl {
+        if let g = gedrueckt, zieht == nil, hypot(p.x - g.p.x, p.y - g.p.y) > 5, g.zone == nil, ![.raumwahl, .minimiert].contains(g.e.ding.art) {
             blaseZu(); zieht = g.e; g.e.druck.ziel = 1; lupe.ziel = 0; griff = NSPoint(x: min(1, max(0, (g.p.x - g.e.r.minX) / g.e.r.width)), y: min(1, max(0, (g.p.y - g.e.r.minY) / g.e.r.height))); schildDa.ziel = 0; haptik(); if let s = panel.screen { panel.setFrame(NSRect(x: panel.frame.minX, y: panel.frame.minY, width: panel.frame.width, height: s.frame.height), display: false); symbole.frame = buehne.bounds }; g.e.sicht.map { buehne.addSubview($0, positioned: .above, relativeTo: symbole) }
         }
         guard let e = zieht else { return }
@@ -279,7 +282,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
     private func reihenfolge(_ e: Element) {
         let r = raum; var z: [Ding] = [], platz = false; let sammel = r.dinge.first { $0.art == .aktive && $0.stil == 0 }
         let vorher = liste().map(\.id); guard elemente.filter({ !$0.geht }).map(\.ding.id) != vorher else { return }
-        for x in elemente where !x.geht && x.ding.art != .raumwahl {
+        for x in elemente where !x.geht && ![.raumwahl, .minimiert].contains(x.ding.art) {
             if x.ding.id.hasPrefix("lauf:") {
                 if x === e { let i = elemente.firstIndex { $0 === e }!, nachbarn = [i - 1, i + 1].filter { elemente.indices.contains($0) }.map { elemente[$0].ding.id.hasPrefix("lauf:") }
                     if !nachbarn.contains(true) || nachbarn.first == false { var d = x.ding; d.id = UUID().uuidString; x.ding = d; z.append(d); continue } }
@@ -296,6 +299,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         case (.musik, "spiel"): Musik.s.spiel(); case (.musik, "weiter"): Musik.s.weiter(); case (.musik, "zurueck"): Musik.s.zurueck()
         case (.fokus, "spiel"): Fokus.s.umschalten(); case (.klang, "spiel"): Klang.s.umschalten()
         case (.raumwahl, _): Zentrale.s.wechsel(schirm, um: 1)
+        case (.minimiert, _): Minis.s.hole(d.id)
         case (.app, _): appKlick(e)
         case (.paket, _): e.huepft = CACurrentMediaTime(); wecken(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.56) { MainActor.assumeIsolated { e.huepft = nil } }; if (d.ziele ?? []).isEmpty { Fenster.s.paket(d.id) } else { for z in d.ziele! { Self.oeffne(z) } }
         case (.papierkorb, _): NSWorkspace.shared.open(URL(fileURLWithPath: NSHomeDirectory() + "/.Trash"))
@@ -313,7 +317,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         if let a = laeuft(p) { if a.isActive, a.bundleIdentifier != "com.apple.finder" { a.hide(); return } } else { e.huepft = CACurrentMediaTime(); wecken() }
         NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: p), configuration: NSWorkspace.OpenConfiguration())      // öffnet auch minimierte Fenster wieder
     }
-    func zeigeBlase(_ e: Element) { blaseZu(); setzeUnter(nil); schildDa.ziel = 0; blase = Blase(e, self); wecken(); Zentrale.s.sammeln() }
+    func zeigeBlase(_ e: Element) { blaseZu(); Oben.s.zu(); setzeUnter(nil); schildDa.ziel = 0; blase = Blase(e, self); wecken(); Zentrale.s.sammeln() }
     func blaseZu() { guard let b = blase else { return }; blase = nil; b.zu(); Zentrale.s.sammeln(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { MainActor.assumeIsolated { Zentrale.s.maus() } } }
     func zeige(art: Art) { guard let e = elemente.first(where: { $0.ding.art == art && !$0.geht }) else { return }; if versteckt { zeigen(false) }; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { MainActor.assumeIsolated { self.zeigeBlase(e) } } }
 
@@ -325,7 +329,11 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
         blaseZu(); let e = element(p), m = NSMenu(), s = Speicher.s!
         func i(_ t: String, _ b: String? = nil, an: Bool = false, _ f: @escaping () -> Void) -> NSMenuItem { let x = MenuPunkt(t, f); if let b { x.image = NSImage(systemSymbolName: b, accessibilityDescription: nil) }; x.state = an ? .on : .off; return x }
         func unterM(_ t: String, _ b: String, _ l: [NSMenuItem]) -> NSMenuItem { let x = NSMenuItem(title: t, action: nil, keyEquivalent: ""), n = NSMenu(); x.image = NSImage(systemSymbolName: b, accessibilityDescription: nil); l.forEach(n.addItem); x.submenu = n; return x }
-        if let e { let d = e.ding, fest = !d.id.hasPrefix("lauf:")
+        if let e, e.ding.art == .minimiert { let id = e.ding.id, q = e.ding.pfad ?? ""
+            m.addItem(i("Fenster zurückholen", "arrow.up.left.and.arrow.down.right") { Minis.s.hole(id) }); m.addItem(i("Fenster schließen", "xmark") { Minis.s.schliesse(id) })
+            if let a = laeuft(q) { m.addItem(i("\(a.localizedName ?? "App") beenden", "xmark.circle") { a.terminate() }) }
+            m.addItem(.separator())
+        } else if let e { let d = e.ding, fest = !d.id.hasPrefix("lauf:")
             if d.art == .app, let q = d.pfad {
                 let a = laeuft(q)
                 if a == nil { m.addItem(i("Öffnen", "arrow.up.forward.app") { self.appKlick(e) }) } else { m.addItem(i(a!.isHidden ? "Einblenden" : "Ausblenden", a!.isHidden ? "eye" : "eye.slash") { if a!.isHidden { a!.unhide() } else { a!.hide() } }); if a!.bundleIdentifier != "com.apple.finder" { m.addItem(i("Beenden", "xmark.circle") { a!.terminate() }) } }
@@ -342,6 +350,7 @@ func glasEcke(_ v: NSView, _ e: CGFloat) { if #available(macOS 26.0, *), let g =
             if d.art == .wetter { m.addItem(i("Ort ändern …", "mappin.and.ellipse") { Fenster.s.zeigen(.inhalte) }) }
             if d.art == .stunde { m.addItem(i("Stundenzeiten …", "clock") { Fenster.s.zeigen(.inhalte) }) }
             if d.art == .papierkorb { m.addItem(i("Papierkorb leeren …", "trash.slash") { Papierkorb.leeren() }) }
+            if OBEN.contains(d.art), !s.e.oben.contains(where: { $0.art == d.art }) { m.addItem(i("Auch oben in der Menüleiste", "menubar.arrow.up.rectangle") { s.obenDazu(d) }) }
             if d.art == .raumwahl { for r in s.e.raeume { m.addItem(i(r.name, r.symbol, an: r.id == raum.id) { Zentrale.s.wechsel(self.schirm, zu: r.id) }) } }
             else if fest { m.addItem(i("Entfernen", "minus.circle") { s.entferne(d.id) }) }
             m.addItem(.separator())
