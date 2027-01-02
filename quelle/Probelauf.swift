@@ -19,7 +19,7 @@ import CryptoKit
     } }
 @MainActor enum Probelauf {
     static func warte(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }
-    static func los(_ o: String, _ win: NSWindow) { Task { @MainActor in let P = Selbsttest.p, l = Lager.s!, w = Weg.s
+    static func los(_ o: String, _ win: NSWindow) { Task { @MainActor in func P(_ n: String, _ ok: Bool, _ x: Any = "") { Selbsttest.p(n, ok, x) }; let l = Lager.s!, w = Weg.s
         func foto(_ n: String) async { await warte(0.7); let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture"); p.arguments = ["-x", "-o", "-l\(win.attachedSheet?.windowNumber ?? win.windowNumber)", "\(o)/\(n).png"]; try? p.run(); while p.isRunning { await warte(0.03) } }
         func taste(_ c: UInt16, _ t: String) { for a in [NSEvent.EventType.keyDown, .keyUp] { if let e = NSEvent.keyEvent(with: a, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: win.windowNumber, context: nil, characters: t, charactersIgnoringModifiers: t, isARepeat: false, keyCode: c) { NSApp.sendEvent(e) } } }
         func klick(_ x: CGFloat, _ y: CGFloat) async { let p = NSPoint(x: x, y: win.contentView!.bounds.height - y); for a in [NSEvent.EventType.leftMouseDown, .leftMouseUp] { if let e = NSEvent.mouseEvent(with: a, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: win.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) } }; await warte(0.4) }
