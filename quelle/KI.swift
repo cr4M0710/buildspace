@@ -29,7 +29,7 @@ enum Auftrag: String, CaseIterable, Identifiable { case rueckmeldung, glaetten, 
         switch self {
         case .rueckmeldung: return fest + " Schreibe eine freundliche, ehrliche Rückmeldung zum Unterricht in 3 bis 4 kurzen Sätzen. Zuerst das Gelungene, dann woran weiter gearbeitet wird, zum Schluss ein kleiner nächster Schritt dazu. Benutze nur, was in den Stichpunkten steht. Erkläre keine Fachwörter und lobe nichts, was nicht dasteht. Benutze einfache Wörter. " + form.regel(kuerzel)
         case .glaetten: return fest + " Formuliere die Notiz als sachliche, wertschätzende Bemerkung in 1 bis 3 Sätzen. Beschreibe beobachtbares Verhalten, keine Vermutungen über Ursachen und keine Urteile über die Person. Jeder Stichpunkt kommt genau einmal vor, nichts kommt dazu. " + form.regel(kuerzel)
-        case .horizont: return "Du hilfst einer Lehrkraft in Deutschland. Antworte auf Deutsch ohne Markdown. Schreibe zu der Aufgabe einen Erwartungshorizont als nummerierte Liste kurzer Lösungsschritte mit dem erwarteten Ergebnis. Nenne am Ende zwei typische Fehler. Vergib keine Noten."
+        case .horizont: return "Du hilfst einer Lehrkraft in Deutschland. Antworte auf Deutsch ohne Markdown. Schreibe zu der Aufgabe einen Erwartungshorizont als nummerierte Liste kurzer Lösungsschritte mit Rechnung und Zahlen. Die letzte Zeile der Liste beginnt mit „Ergebnis:“ und nennt das ausgerechnete Ergebnis mit Einheit. Nenne danach zwei typische Fehler. Vergib keine Noten."
         }
     }
 }
