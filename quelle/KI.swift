@@ -57,7 +57,7 @@ private final class KeineUmleitung: NSObject, URLSessionTaskDelegate { func urlS
     nonisolated static func empfehlung(_ gb: Int) -> Vorschlag {
         switch gb {
         case ..<12: return Vorschlag(modell: "qwen3.5:2b", gb: 2.7, warum: "klein und sparsam, damit andere Programme weiterlaufen")
-        case ..<20: return Vorschlag(modell: "qwen3.5:4b", gb: 3.4, warum: "gute Texte und genug Platz für andere Programme")
+        case ..<20: return Vorschlag(modell: "qwen3.5:4b", gb: 4, warum: "gute Texte und genug Platz für andere Programme")
         case ..<30: return Vorschlag(modell: "gemma4:12b", gb: 7.7, warum: "deutlich bessere deutsche Texte")
         default: return Vorschlag(modell: "gemma4:26b", gb: 18, warum: "die besten Texte, die auf deinem Mac flüssig laufen")
         }
@@ -88,7 +88,7 @@ private final class KeineUmleitung: NSObject, URLSessionTaskDelegate { func urlS
     nonisolated static func schreibe(modell: String, system: String, text: String, vorbild: (String, String)? = nil, jedes: @escaping @MainActor (String) -> Void) async throws -> String {
         let b: [String: Any] = ["model": modell, "stream": true, "think": false, "keep_alive": "5m", "options": ["temperature": 0.2, "num_ctx": 4096, "num_predict": 900], "messages": [["role": "system", "content": system]] + (vorbild.map { [["role": "user", "content": $0.0], ["role": "assistant", "content": $0.1]] } ?? []) + [["role": "user", "content": text]]]
         let (z, a) = try await netz.bytes(for: sende("api/chat", b)); var r = ""
-        guard (a as? HTTPURLResponse)?.statusCode == 200 else { var t = ""; for try await l in z.lines { t += l }; throw Hinweis("Ollama meldet einen Fehler: " + ((try? JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any])?["error"] as? String ?? "unbekannt")) }
+        guard (a as? HTTPURLResponse)?.statusCode == 200 else { var t = ""; for try await l in z.lines { t += l }; let e = (try? JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any])?["error"] as? String ?? "unbekannt"; throw Hinweis(e.contains("requires") && e.contains("available") ? "Für dieses Modell ist gerade zu wenig Arbeitsspeicher frei. Schließe andere Programme oder wähle in den Einstellungen ein kleineres Modell." : "Ollama meldet einen Fehler: " + e) }
         for try await l in z.lines { try Task.checkCancellation(); guard let j = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any] else { continue }; if let e = j["error"] as? String { throw Hinweis(e) }; if let c = (j["message"] as? [String: Any])?["content"] as? String, !c.isEmpty { r += c; let s = r; await jedes(s) } }
         r = r.replacingOccurrences(of: "(?s)<think>.*?</think>", with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines); guard !r.isEmpty else { throw Hinweis("Das Modell hat nichts geschrieben. Versuch es noch einmal.") }; return r
     }
