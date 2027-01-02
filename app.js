@@ -105,6 +105,11 @@ const I18N = {
     programsManual: "Anleitung",
     programsInstall: "In drei Schritten startklar",
     programsShare: "Teilen",
+    programsShots: "Bilder aus dem Programm",
+    programsPrev: "Vorheriges Bild",
+    programsNext: "Nächstes Bild",
+    programsFeatures: "Das kann das Programm",
+    programsNote: "Gut zu wissen",
     setLook: "Aussehen",
     lookOpen: "Anpassen",
     lookTitle: "Aussehen",
@@ -202,6 +207,11 @@ const I18N = {
     programsManual: "Manual (German)",
     programsInstall: "Ready in three steps",
     programsShare: "Share",
+    programsShots: "Screenshots",
+    programsPrev: "Previous image",
+    programsNext: "Next image",
+    programsFeatures: "What it does",
+    programsNote: "Good to know",
     setLook: "Look",
     lookOpen: "Customise",
     lookTitle: "Look",
@@ -2054,250 +2064,119 @@ function renderPromptlabor() {
   content.innerHTML = `<h1 class="sr-only">${t("promptlabLabel")}</h1>`;
 }
 
-/* Programme zum Herunterladen (#/programme). Neue Programme hier anhängen;
-   Dateien liegen in downloads/, Vorschaubilder in assets/programme/. */
-const PROGRAMS = [
-  {
-    id: "heft2pdf",
-    title: "Heft2PDF",
-    version: "2.3",
-    platform: "macOS 11 oder neuer",
-    platformEn: "macOS 11 or later",
-    icon: "assets/programme/heft2pdf-icon.png",
-    shot: "assets/programme/heft2pdf-vorschau.jpg",
-    text: "Blättert ein digitales Heft automatisch durch, fotografiert jede Seite in voller Retina-Auflösung und speichert alles als eine PDF. Du markierst die Seite einmal mit einem Rahmen, wählst, wie umgeblättert wird, und die App erledigt den Rest. Auf Wunsch erkennt sie auch den Text: Die PDF wird durchsuchbar, Aufgaben lassen sich markieren und kopieren.",
-    textEn: "Automatically pages through a digital workbook, captures every page in full Retina resolution and saves everything as one PDF. Mark the page once with a frame, choose how to turn the page, and the app does the rest. It can also recognise the text, so the PDF becomes searchable and tasks can be selected and copied.",
-    steps: [
-      "ZIP herunterladen und mit Doppelklick entpacken.",
-      "Im Ordner <b>Installieren.command</b> doppelklicken. Meldet macOS „nicht verifizierter Entwickler“: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
-      "Heft2PDF startet von selbst und zeigt, welche zwei Freigaben es braucht."
-    ],
-    stepsEn: [
-      "Download the ZIP and double-click to unpack it.",
-      "Double-click <b>Installieren.command</b> in the folder. If macOS reports an “unidentified developer”: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
-      "Heft2PDF starts by itself and shows the two permissions it needs."
-    ],
-    note: "Bitte nur für Hefte nutzen, die du speichern darfst (eigenes Material oder passende Lizenz).",
-    noteEn: "Please only use it for workbooks you are allowed to save (your own material or a suitable licence).",
-    download: { href: "downloads/heft2pdf-mac.zip", name: "Heft2PDF-Mac.zip", size: "0,5 MB", type: "ZIP" },
-    share: "programme/heft2pdf.html",
-    manual: { href: "downloads/heft2pdf-anleitung.pdf", name: "Heft2PDF-Anleitung.pdf", size: "1,2 MB", type: "PDF" }
-  },
-  {
-    id: "cockpit",
-    title: "Cockpit",
-    version: "3.2",
-    platform: "macOS 11 oder neuer · iPad als Web-App",
-    platformEn: "macOS 11 or later · iPad as web app",
-    icon: "assets/programme/cockpit-icon.png",
-    shot: "assets/programme/cockpit-vorschau.jpg",
-    text: "Die Startzentrale für den Schulalltag: IServ, WebUntis, iDoceo, Edumaps, Mail, Kalender, Erinnerungen, Jamf und Apple School Manager mit einem Klick öffnen, in der Mac-App dazu deine WhatsApp-Chats direkt im Fenster. Eine KI-Schnellzeile schickt Text samt Vorlage an Claude, ChatGPT, DeepL Write oder WhatsApp. Dazu ein Kalender mit Tagesplan und Abos (WebUntis, IServ), Projekte & To-dos (In Planung, In Bearbeitung, Fertig), Lesezeichen, ein Whiteboard für Stift und Finger und PDFs, die du mit Stift oder Textfeld beschriftest. Mitteilungen erinnern an Termine und Fälliges, die Suche findet auch alle buildspace-Tools, ein Widget zeigt die Aufrufe der Webseite. Die Startseite funktioniert wie Widgets auf iPhone und iPad: Widgets und einzelne Apps frei verschieben und in der Größe ändern. Mit dem Google-Konto ist überall dasselbe Cockpit da – auf Mac, iPad und im Browser, samt PDFs und Bildern. Deine Mac-Termine und Abos erscheinen so auch auf iPad und iPhone. Internetseiten öffnen auf Wunsch als Tabs direkt im Cockpit – mit deinen Chrome-Lesezeichen. Kalender mit Tag, Woche, Monat und Jahr. Erinnerungen und Wetter als Widgets, eine frei anordenbare Startseite mit Lücken und ein Timer, den du mit einem Tipp startest.",
-    textEn: "A launchpad for the school day: open IServ, WebUntis, iDoceo, Edumaps, Mail, Calendar, Reminders, Jamf and Apple School Manager with one click; the Mac app also shows your WhatsApp chats right in the window. A quick AI bar sends text with a template to Claude, ChatGPT, DeepL Write or WhatsApp. Plus a calendar with a day plan and subscriptions (WebUntis, IServ), projects & to-dos (planned, in progress, done), bookmarks, a whiteboard for pen and finger, and PDFs you can annotate with a pen or text boxes. Notifications remind you of appointments and due tasks, search also finds every buildspace tool, and a widget shows the site's page views. The start page works like widgets on iPhone and iPad: move and resize widgets and individual apps freely. Sign in with Google to get the same Cockpit everywhere – Mac, iPad and browser, PDFs and images included. Your Mac calendar and subscriptions then show up on iPad and iPhone too. Web pages can open as tabs right inside Cockpit – with your Chrome bookmarks. Calendar with day, week, month and year views. Reminders and weather widgets, a freely arranged home screen with gaps, and a one-tap timer.",
-    steps: [
-      "ZIP herunterladen und mit Doppelklick entpacken.",
-      "Im Ordner <b>Installieren.command</b> doppelklicken. Meldet macOS „nicht verifizierter Entwickler“: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
-      "Cockpit startet von selbst. Namen eintippen, unter <b>Kalender › Quellen</b> verbinden und die Adressen mit orangem Punkt (IServ, Jamf) eintragen. Fürs iPad: <b>Öffnen</b> › Teilen › Zum Home-Bildschirm."
-    ],
-    stepsEn: [
-      "Download the ZIP and double-click to unpack it.",
-      "Double-click <b>Installieren.command</b> in the folder. If macOS reports an “unidentified developer”: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
-      "Cockpit starts by itself. Enter your name, connect under <b>Calendar › Sources</b> and fill in the addresses with an orange dot (IServ, Jamf). For the iPad: <b>Open</b> › Share › Add to Home Screen."
-    ],
-    note: "Alles bleibt auf deinem Gerät. Cockpit speichert keine Zugangsdaten und liest Termine nur, ohne sie zu ändern. Von Version 1.x einfach drüber installieren, deine Daten bleiben.",
-    noteEn: "Everything stays on your device. Cockpit stores no login details and only reads appointments without changing them. Install over version 1.x; your data is kept.",
-    open: { href: "cockpit/" },
-    download: { href: "downloads/cockpit-mac.zip", name: "Cockpit-Mac.zip", size: "2,9 MB", type: "ZIP" },
-    manual: { href: "downloads/cockpit-anleitung.pdf", name: "Cockpit-Anleitung.pdf", size: "4,0 MB", type: "PDF" },
-    share: "programme/cockpit.html"
-  },
-  {
-    id: "padwerk",
-    title: "Padwerk",
-    version: "1.0",
-    platform: "macOS 14 oder neuer · MacBook-Trackpad oder Magic Trackpad",
-    platformEn: "macOS 14 or later · MacBook trackpad or Magic Trackpad",
-    icon: "assets/programme/padwerk-icon.png",
-    shot: "assets/programme/padwerk-vorschau.jpg",
-    text: "Macht dein Trackpad zum Bedienfeld. Halte die rechte ⌘-Taste, und die Ränder werden zu Reglern für Lautstärke, Helligkeit, Zoom oder Tabs. Oben liegen bis zu acht Tasten, in der Mitte zeichnest du Formen oder nutzt ein Tastenfeld. Lässt du los, ist das Trackpad wieder normal. Alles lässt sich frei belegen, auch für jede App anders: Apps, Dateien und Webseiten öffnen, Tastenkürzel, Kurzbefehle, fertige Texte, Fenster anordnen. Mit Vorlagen für Unterricht am Beamer, Korrigieren, PowerPoint, Safari und mehr.",
-    textEn: "Turns your trackpad into a control pad. Hold the right ⌘ key and the edges become sliders for volume, brightness, zoom or tabs. Up to eight buttons sit along the top, and in the middle you draw shapes or use a button grid. Let go and the trackpad is back to normal. Everything can be customised, even per app: open apps, files and websites, keyboard shortcuts, Shortcuts, text snippets, window layouts. Includes templates for teaching with a projector, marking, PowerPoint, Safari and more. The app itself is in German.",
-    steps: [
-      "ZIP herunterladen und mit Doppelklick entpacken.",
-      "<b>Padwerk</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
-      "Padwerk führt dich zur Freigabe <b>Bedienungshilfen</b>. Einschalten, rechte ⌘-Taste halten, am Rand streichen."
-    ],
-    stepsEn: [
-      "Download the ZIP and double-click to unpack it.",
-      "Drag <b>Padwerk</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
-      "Padwerk takes you to the <b>Accessibility</b> permission. Turn it on, hold the right ⌘ key and slide along an edge."
-    ],
-    note: "Padwerk speichert keine Berührungen und geht nicht ins Internet. Deine Belegungen liegen nur auf deinem Mac.",
-    noteEn: "Padwerk records no touches and never goes online. Your layouts stay on your Mac.",
-    download: { href: "downloads/padwerk-mac.zip", name: "Padwerk-Mac.zip", size: "0,9 MB", type: "ZIP" },
-    manual: { href: "downloads/padwerk-anleitung.pdf", name: "Padwerk-Anleitung.pdf", size: "0,4 MB", type: "PDF" },
-    share: "programme/padwerk.html"
-  },
-  {
-    id: "randnotiz",
-    title: "Randnotiz",
-    version: "1.1",
-    platform: "macOS 14 oder neuer",
-    platformEn: "macOS 14 or later",
-    icon: "assets/programme/randnotiz-icon.png",
-    shot: "assets/programme/randnotiz-vorschau.jpg",
-    text: "Notizen und Aufgaben als farbige Reiter am Bildschirmrand. Maus an den Rand, und die Notiz fährt über jede App aus. Maus weg, und sie ist wieder verschwunden. Mit Checklisten, Diktat, Suche und Vorlagen für Stunde, Elterngespräch und Konferenz. Schreibst du „morgen 7:15“ in eine Aufgabe, leuchtet der Reiter zur passenden Zeit. Ein Timer zeigt die Restzeit am Rand, und „24*3,50=“ rechnet sich selbst aus. Wird der Bildschirm auf den Beamer gespiegelt, blendet Randnotiz die Notizen aus. Auf Wunsch gleicht die App mit Apple Notizen und Erinnerungen auf dem iPhone ab.",
-    textEn: "Notes and tasks as coloured tabs at the edge of your screen. Move the mouse to the edge and the note slides out over any app. Move away and it is gone again. Includes checklists, dictation, search and templates for lessons, parent meetings and staff meetings. Write a time into a task and its tab glows when it is due. A timer shows the remaining time at the edge, and “24*3,50=” works itself out. When the screen is mirrored to a projector, Randnotiz hides your notes. It can also sync with Apple Notes and Reminders on your iPhone. The app itself is in German.",
-    steps: [
-      "ZIP herunterladen und mit Doppelklick entpacken.",
-      "<b>Randnotiz</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
-      "Maus an den rechten Bildschirmrand bewegen und auf einen Namen zeigen."
-    ],
-    stepsEn: [
-      "Download the ZIP and double-click to unpack it.",
-      "Drag <b>Randnotiz</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
-      "Move the mouse to the right edge of the screen and point at a name."
-    ],
-    note: "Die Notizen liegen verschlüsselt auf deinem Mac, ohne Konto. Der iPhone-Abgleich ist anfangs aus und läuft über deine iCloud. Bei erweitertem Bildschirm bleiben die Notizen sichtbar, ⌃⌥H blendet sie aus.",
-    noteEn: "Your notes are stored encrypted on your Mac, with no account. iPhone sync is off at first and uses your own iCloud. On an extended display your notes stay visible; ⌃⌥H hides them.",
-    download: { href: "downloads/randnotiz-mac.zip", name: "Randnotiz-Mac.zip", size: "1,5 MB", type: "ZIP" },
-    manual: { href: "downloads/randnotiz-anleitung.pdf", name: "Randnotiz-Anleitung.pdf", size: "0,5 MB", type: "PDF" },
-    share: "programme/randnotiz.html"
-  },
-  {
-    id: "lichtsprung",
-    title: "Lichtsprung",
-    version: "1.0",
-    platform: "macOS 14 oder neuer · iPhone ohne App",
-    platformEn: "macOS 14 or later · no iPhone app needed",
-    icon: "assets/programme/lichtsprung-icon.png",
-    shot: "assets/programme/lichtsprung-vorschau.jpg",
-    text: "Wirf Fotos vom iPhone auf den Mac. Halte das iPhone neben den Bildschirm und zieh ein Foto über den Rand: Es fliegt mit einem Lichteffekt hinüber und liegt als Datei auf dem Schreibtisch. Zur Wahl stehen Regenbogen, Portal mit Rakete, Vulkan und ein Handballtor mit Torwart. Auch Videos, PDFs und ganze Stapel gehen. Auf dem iPhone brauchst du keine App, ein QR-Code verbindet beide Geräte im selben WLAN. Auf Wunsch liegt das Foto gleich in der Zwischenablage.",
-    textEn: "Throw photos from your iPhone onto your Mac. Hold the iPhone next to the screen and drag a photo over the edge: it flies across with a light effect and lands as a file on your desktop. Choose between a rainbow, a portal with a rocket, a volcano and a handball goal with a keeper. Videos, PDFs and whole stacks work too. There is no app to install on the iPhone; a QR code connects both devices on the same Wi-Fi. If you like, the photo also goes straight to the clipboard. The app itself is in German.",
-    steps: [
-      "ZIP herunterladen und mit Doppelklick entpacken.",
-      "<b>Lichtsprung</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
-      "QR-Code mit der iPhone-Kamera scannen, Fotos auswählen und zum Rand ziehen."
-    ],
-    stepsEn: [
-      "Download the ZIP and double-click to unpack it.",
-      "Drag <b>Lichtsprung</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
-      "Scan the QR code with the iPhone camera, choose photos and drag them to the edge."
-    ],
-    note: "Die Dateien gehen direkt vom iPhone zum Mac, nicht über das Internet. Die Übertragung ist mit einem Code geschützt, aber nicht verschlüsselt: Im Schul-WLAN bitte keine Fotos von Schülerinnen und Schülern senden.",
-    noteEn: "Files go straight from the iPhone to the Mac, not over the internet. The transfer is protected by a code but not encrypted, so please don't send photos of students over a school network.",
-    download: { href: "downloads/lichtsprung-mac.zip", name: "Lichtsprung-Mac.zip", size: "1,2 MB", type: "ZIP" },
-    manual: { href: "downloads/lichtsprung-anleitung.pdf", name: "Lichtsprung-Anleitung.pdf", size: "0,2 MB", type: "PDF" },
-    share: "programme/lichtsprung.html"
-  },
-  {
-    id: "dockwerk",
-    title: "Dockwerk",
-    version: "1.1",
-    platform: "macOS 14 oder neuer",
-    platformEn: "macOS 14 or later",
-    icon: "assets/programme/dockwerk-icon.png",
-    shot: "assets/programme/dockwerk-vorschau.jpg",
-    text: "Ein eigenes Dock mit kleinen Widgets. Neben deinen Apps liegen Uhr, Wetter, Termine, Erinnerungen, Musik, Fokus-Timer, Klänge und die Werte deines Macs. Ein Klick öffnet bei den meisten eine Karte mit mehr. Für die Schule zeigt Dockwerk, wie lange die Stunde noch dauert. Kleine Widgets passen auch oben in die Menüleiste, und minimierte Fenster liegen wie gewohnt im Dock. Verschiedene Leisten für Alltag, Schule und Fokus wechselst du mit zwei Fingern oder automatisch nach Uhrzeit. Farben, Größe und Lupe stellst du selbst ein. Dockwerk ersetzt Apples Dock oder läuft daneben, und beim Beenden kommt Apples Dock wieder zurück.",
-    textEn: "Your own Dock with small widgets. Next to your apps you get a clock, weather, events, reminders, music, a focus timer, sounds and your Mac's stats. Clicking most of them opens a card with more. For school, Dockwerk shows how much of the lesson is left. Small widgets also fit in the menu bar at the top, and minimised windows sit in the Dock as usual. Switch between different bars for everyday life, school and focus with two fingers, or automatically by time of day. Colours, size and magnification are up to you. Dockwerk replaces Apple's Dock or runs next to it, and Apple's Dock comes back when you quit. The app itself is in German.",
-    steps: [
-      "ZIP herunterladen und mit Doppelklick entpacken.",
-      "<b>Dockwerk</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
-      "Wählen, ob Dockwerk Apples Dock ersetzt. Dann unter Einstellungen › <b>Inhalte</b> deinen Ort und deine Stundenzeiten eintragen."
-    ],
-    stepsEn: [
-      "Download the ZIP and double-click to unpack it.",
-      "Drag <b>Dockwerk</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
-      "Choose whether Dockwerk replaces Apple's Dock. Then set your town and lesson times under Einstellungen › <b>Inhalte</b>."
-    ],
-    note: "Dockwerk sammelt nichts. Ins Internet gehen nur die Wetterabfrage und Ortssuche bei Open-Meteo und das Laden des Albumbilds von Spotify. Termine und Erinnerungen bleiben auf deinem Mac.",
-    noteEn: "Dockwerk collects nothing. It only goes online for weather and town search at Open-Meteo and to load album covers from Spotify. Events and reminders stay on your Mac.",
-    download: { href: "downloads/dockwerk-mac.zip", name: "Dockwerk-Mac.zip", size: "2,8 MB", type: "ZIP" },
-    manual: { href: "downloads/dockwerk-anleitung.pdf", name: "Dockwerk-Anleitung.pdf", size: "1,2 MB", type: "PDF" },
-    share: "programme/dockwerk.html"
-  },
-  {
-    id: "kachelfeld",
-    title: "Kachelfeld",
-    version: "1.0",
-    platform: "macOS 14 oder neuer",
-    platformEn: "macOS 14 or later",
-    icon: "assets/programme/kachelfeld-icon.png",
-    shot: "assets/programme/kachelfeld-vorschau.jpg",
-    text: "Alle deine Apps im Vollbild, so wie früher im Launchpad. Du blätterst durch Seiten, legst Ordner an und findest jede App, sobald du lostippst. Ein Klick auf „Ordnen“ sortiert alles nach Zweck in Ordner, mit Vorschau und Rückgängig. Das Suchfeld rechnet auch und gibt Fragen ans Web oder an Claude weiter. Symbole zeigt Kachelfeld auf Wunsch einheitlich in Rauch, als Punktraster oder in einer Farbe. Öffnen kannst du es mit einer Fingergeste, einem Tastenkürzel, einer Bildschirmecke oder aus dem Dock.",
-    textEn: "All your apps in full screen, the way Launchpad used to show them. Flip through pages, make folders and find any app as soon as you start typing. One click on “Ordnen” sorts everything into folders by purpose, with preview and undo. The search field also does sums and passes questions on to the web or Claude. If you like, icons appear in one matching style: smoke, dot matrix or a single colour. Open it with a trackpad gesture, a keyboard shortcut, a screen corner or from the Dock. The app itself is in German.",
-    steps: [
-      "ZIP herunterladen und mit Doppelklick entpacken.",
-      "<b>Kachelfeld</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
-      "Mit <b>ctrl + alt + K</b> öffnen. Für die Trackpad-Geste Apples eigene App-Geste ausschalten: Systemeinstellungen › Trackpad › <b>Weitere Gesten</b>."
-    ],
-    stepsEn: [
-      "Download the ZIP and double-click to unpack it.",
-      "Drag <b>Kachelfeld</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
-      "Open it with <b>ctrl + alt + K</b>. To use the trackpad gesture, turn off Apple's own apps gesture: System Settings › Trackpad › <b>More Gestures</b>."
-    ],
-    note: "Kachelfeld sammelt nichts und geht selbst nicht ins Internet. Nur „Im Web suchen“ und „Claude fragen“ geben deinen Suchtext an DuckDuckGo oder Claude in deinem Browser weiter.",
-    noteEn: "Kachelfeld collects nothing and does not go online itself. Only “Im Web suchen” and “Claude fragen” pass your search text to DuckDuckGo or Claude in your browser.",
-    download: { href: "downloads/kachelfeld-mac.zip", name: "Kachelfeld-Mac.zip", size: "979 KB", type: "ZIP" },
-    manual: { href: "downloads/kachelfeld-anleitung.pdf", name: "Kachelfeld-Anleitung.pdf", size: "263 KB", type: "PDF" },
-    share: "programme/kachelfeld.html"
-  },
-  {
-    id: "dockinseln",
-    title: "Dockinseln",
-    version: "1.0",
-    platform: "macOS 14 oder neuer",
-    platformEn: "macOS 14 or later",
-    icon: "assets/programme/dockinseln-icon.png",
-    shot: "assets/programme/dockinseln-vorschau.jpg",
-    text: "Beliebig viele kleine Docks, genau da, wo du sie brauchst. Jede Insel bekommt eigene Apps, Ordner, Dateien und Webseiten, liegt waagerecht oder senkrecht und lässt sich frei verschieben und einklappen. Du wählst, auf welchem Bildschirm sie liegt und ob sie über den Fenstern bleibt, auf dem Schreibtisch liegt oder sich am Rand versteckt. Liquid Glass, Farben, Rand, Lupe und Symbole stellst du für jede Insel selbst ein, dazu gibt es Schnee, Strahlen und Feuerwerk. Apples Dock bleibt, wie es ist.",
-    textEn: "As many small docks as you like, exactly where you need them. Each island gets its own apps, folders, files and websites, sits horizontally or vertically, and can be moved freely and collapsed. You choose which screen it is on and whether it stays above windows, rests on the desktop or hides at the edge. Liquid Glass, colours, border, magnification and icons are set per island, plus snow, rays and fireworks. Apple's Dock stays as it is. The app itself is in German.",
-    steps: [
-      "ZIP herunterladen und mit Doppelklick entpacken.",
-      "<b>Dockinseln</b> in den Ordner <b>Programme</b> ziehen und öffnen. Beim ersten Mal blockiert macOS den Start: Systemeinstellungen › Datenschutz &amp; Sicherheit › <b>Dennoch öffnen</b>.",
-      "Drei Inseln sind schon da. Am Griff ziehen verschiebt sie, ein Rechtsklick öffnet die Einstellungen, <b>ctrl + alt + I</b> blendet alle aus und ein."
-    ],
-    stepsEn: [
-      "Download the ZIP and double-click to unpack it.",
-      "Drag <b>Dockinseln</b> into the <b>Applications</b> folder and open it. macOS blocks the first launch: System Settings › Privacy &amp; Security › <b>Open Anyway</b>.",
-      "Three islands are already there. Drag the handle to move them, right-click for settings, and press <b>ctrl + alt + I</b> to hide or show them all."
-    ],
-    note: "Dockinseln geht nicht ins Internet und sammelt nichts.",
-    noteEn: "Dockinseln does not go online and collects nothing.",
-    download: { href: "downloads/dockinseln-mac.zip", name: "Dockinseln-Mac.zip", size: "940 KB", type: "ZIP" },
-    manual: { href: "downloads/dockinseln-anleitung.pdf", name: "Dockinseln-Anleitung.pdf", size: "896 KB", type: "PDF" },
-    share: "programme/dockinseln.html"
-  }
-];
+/* Programme zum Herunterladen (#/programme): Inhalte stehen in programme-daten.js. */
+const progFile = (f) => `${f.type}, ${getLang() === "en" ? f.size.replace(",", ".") : f.size}`;
 
+/* Liste: kleine Einträge wie bei den Tools, rechts daneben Anleitung und darunter Download. */
 function renderPrograms() {
   const en = getLang() === "en";
   breadcrumb.innerHTML = `<a href="#/">${t("home")}</a><span class="sep">›</span><span class="current">${t("programsLabel")}</span>`;
-  const file = (f) => `${f.type}, ${en ? f.size.replace(",", ".") : f.size}`;
+  const tool = (f, glyph, label, p) => `<a class="prog-tool" href="${f.href}" download="${f.name}" aria-label="${escapeHtml(`${p.title}: ${label} (${progFile(f)})`)}" title="${escapeHtml(`${label} (${progFile(f)})`)}">${glyph}</a>`;
   content.innerHTML = `
     <h1 class="section-label">${escapeHtml(t("programsLabel"))}</h1>
     <p class="prog-intro">${escapeHtml(t("programsSub"))}</p>
-    ${PROGRAMS.map((p) => `
-    <article class="mp-card prog-card" id="${p.id}" aria-labelledby="prog-${p.id}">
+    <ul class="post-list prog-list">${PROGRAMS.map((p) => `
+      <li class="post-list-item">
+        <div class="post-card prog-item">
+          <a class="post-card-link" href="#/programme/${p.id}" aria-label="${escapeHtml(p.title)}"></a>
+          <span class="post-thumb" aria-hidden="true"><img class="prog-thumb-shot" src="${p.shot}" alt="" width="1600" height="1067" loading="lazy" decoding="async"><img class="prog-thumb-icon" src="${p.icon}" alt="" width="64" height="64"></span>
+          <div class="post-card-body">
+            <h2>${escapeHtml(p.title)}</h2>
+            <p class="post-excerpt">${escapeHtml(en ? p.kurzEn : p.kurz)}</p>
+            <span class="post-meta">Version ${escapeHtml(p.version)}</span>
+          </div>
+          <div class="prog-tools">
+            ${p.manual ? tool(p.manual, DOC_GLYPH, t("programsManual"), p) : ""}
+            ${p.download ? tool(p.download, DOWNLOAD_GLYPH, t("programsDownload"), p) : ""}
+          </div>
+        </div>
+      </li>`).join("")}
+    </ul>
+  `;
+}
+
+/* Detailseite eines Programms (#/programme/<id>): Bilder zum Durchwischen, ausführliche Beschreibung, Installation. */
+function renderProgram(p) {
+  const en = getLang() === "en";
+  const n = p.bilder.length;
+  breadcrumb.innerHTML = `<a href="#/">${t("home")}</a><span class="sep">›</span><a href="#/programme">${t("programsLabel")}</a><span class="sep">›</span><span class="current">${escapeHtml(p.title)}</span>`;
+  content.innerHTML = `
+    <article class="prog-page">
       <div class="prog-head">
         <img class="prog-icon" src="${p.icon}" alt="" width="64" height="64">
         <div>
-          <h2 id="prog-${p.id}">${escapeHtml(p.title)}</h2>
+          <h1>${escapeHtml(p.title)}</h1>
           <p class="prog-meta">Version ${escapeHtml(p.version)} · ${escapeHtml(en ? p.platformEn : p.platform)}</p>
         </div>
       </div>
-      <p class="prog-text">${escapeHtml(en ? p.textEn : p.text)}</p>
+      <p class="prog-text">${escapeHtml(en ? p.introEn : p.intro)}</p>
       <div class="prog-actions">
-        ${p.open ? `<a class="mp-copy prog-dl" href="${p.open.href}" target="_blank" rel="noopener">${OPEN_GLYPH}<span>${escapeHtml(t("programsOpen"))}</span></a>` : ""}
-        ${p.download ? `<a class="mp-copy prog-dl" href="${p.download.href}" download="${p.download.name}">${DOWNLOAD_GLYPH}<span>${escapeHtml(t("programsDownload"))}</span><small>${file(p.download)}</small></a>` : ""}
-        ${p.manual ? `<a class="mp-example prog-dl" href="${p.manual.href}" download="${p.manual.name}">${DOC_GLYPH}<span>${escapeHtml(t("programsManual"))}</span><small>${file(p.manual)}</small></a>` : ""}
+        ${p.download ? `<a class="mp-copy prog-dl" href="${p.download.href}" download="${p.download.name}">${DOWNLOAD_GLYPH}<span>${escapeHtml(t("programsDownload"))}</span><small>${progFile(p.download)}</small></a>` : ""}
+        ${p.open ? `<a class="mp-example prog-dl" href="${p.open.href}" target="_blank" rel="noopener">${OPEN_GLYPH}<span>${escapeHtml(t("programsOpen"))}</span></a>` : ""}
+        ${p.manual ? `<a class="mp-example prog-dl" href="${p.manual.href}" download="${p.manual.name}">${DOC_GLYPH}<span>${escapeHtml(t("programsManual"))}</span><small>${progFile(p.manual)}</small></a>` : ""}
         ${p.share ? `<button type="button" class="mp-example prog-dl prog-share" data-share="${p.share}" data-title="${escapeHtml(p.title)}">${SHARE_GLYPH}<span>${escapeHtml(t("programsShare"))}</span></button>` : ""}
         <span class="mp-status prog-status" role="status" aria-live="polite"></span>
       </div>
-      <img class="prog-shot" src="${p.shot}" alt="${escapeHtml(p.title)}" loading="lazy" width="1600" height="1067">
-      <h3 class="prog-sub">${escapeHtml(t("programsInstall"))}</h3>
+      <section class="prog-gallery" aria-label="${escapeHtml(t("programsShots"))}">
+        <div class="prog-strip" tabindex="0">${p.bilder.map((b, i) => `
+          <figure class="prog-slide">
+            <img src="${b[0]}" alt="${escapeHtml(en ? b[2] : b[1])}" width="1440" height="900" draggable="false"${i > 1 ? ' loading="lazy"' : ""} decoding="async">
+            <figcaption>${escapeHtml(en ? b[2] : b[1])}</figcaption>
+          </figure>`).join("")}
+        </div>
+        <div class="prog-nav">
+          <button type="button" class="prog-arrow" data-dir="-1" aria-label="${escapeHtml(t("programsPrev"))}" disabled>${PREV_GLYPH}</button>
+          <span class="prog-count">1 / ${n}</span>
+          <button type="button" class="prog-arrow" data-dir="1" aria-label="${escapeHtml(t("programsNext"))}">${NEXT_GLYPH}</button>
+        </div>
+      </section>
+      <h2 class="prog-sub">${escapeHtml(t("programsFeatures"))}</h2>
+      <div class="prog-features">${(en ? p.mehrEn : p.mehr).map((m) => `<section><h3>${escapeHtml(m[0])}</h3><p>${escapeHtml(m[1])}</p></section>`).join("")}</div>
+      <h2 class="prog-sub">${escapeHtml(t("programsInstall"))}</h2>
       <ol class="mp-steps prog-steps">${(en ? p.stepsEn : p.steps).map((x) => `<li>${x}</li>`).join("")}</ol>
+      <h2 class="prog-sub">${escapeHtml(t("programsNote"))}</h2>
       <p class="prog-note">${escapeHtml(en ? p.noteEn : p.note)}</p>
-    </article>`).join("")}
+    </article>
   `;
+  initGallery(content.querySelector(".prog-gallery"));
+}
+
+/* Wischen übernimmt der Browser (scroll-snap); hier nur Pfeile, Pfeiltasten und Zähler. */
+function initGallery(box) {
+  const strip = box.querySelector(".prog-strip");
+  const slides = [...strip.children];
+  const count = box.querySelector(".prog-count");
+  const arrows = [...box.querySelectorAll(".prog-arrow")];
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const pos = (i) => Math.min(strip.scrollWidth - strip.clientWidth, slides[i].offsetLeft - slides[0].offsetLeft);
+  let cur = 0;
+  const show = (i) => {
+    cur = i;
+    count.textContent = `${i + 1} / ${slides.length}`;
+    arrows[0].disabled = i === 0;
+    arrows[1].disabled = i === slides.length - 1;
+  };
+  let lock = 0;
+  const go = (i) => {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    lock = Date.now() + 500;
+    show(i);
+    strip.scrollTo({ left: pos(i), behavior: calm.matches ? "instant" : "smooth" });
+  };
+  strip.addEventListener("scroll", () => {
+    if (Date.now() < lock) return;
+    const x = strip.scrollLeft;
+    if (x >= strip.scrollWidth - strip.clientWidth - 4) return show(slides.length - 1);
+    let best = 0;
+    slides.forEach((s, i) => { if (Math.abs(pos(i) - x) < Math.abs(pos(best) - x)) best = i; });
+    show(best);
+  }, { passive: true });
+  arrows.forEach((b) => b.addEventListener("click", () => go(cur + Number(b.dataset.dir))));
+  strip.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    go(cur + (e.key === "ArrowRight" ? 1 : -1));
+  });
 }
 
 /* Teilen: eigene Seite mit Vorschaubild (programme/<id>.html), damit WhatsApp,
@@ -2318,6 +2197,8 @@ document.addEventListener("click", (e) => {
   if (b) shareProgram(b);
 });
 
+const PREV_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg>';
+const NEXT_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg>';
 const SHARE_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m-4 4 4-4 4 4"/><path d="M7 11H6a1.5 1.5 0 0 0-1.5 1.5v6A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5v-6A1.5 1.5 0 0 0 18 11h-1"/></svg>';
 const OPEN_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg>';
 const DOWNLOAD_GLYPH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5"/><path d="M5 19.5h14"/></svg>';
@@ -2356,7 +2237,9 @@ function render() {
   } else if (segments[0] === "promptlabor") {
     renderPromptlabor();
   } else if (segments[0] === "programme") {
-    renderPrograms();
+    const prog = PROGRAMS.find((p) => p.id === segments[1]);
+    if (prog) renderProgram(prog);
+    else renderPrograms();
   } else if (segments[0] === "vertretung") {
     renderVertretung();
   } else if (segments[0] === "kursmappe") {
@@ -2427,9 +2310,8 @@ function holdScroll(getY) {
   })();
 }
 
-/* Direktlinks innerhalb einer Ansicht: #/programme/cockpit, #/promptlabor/slash-codes */
+/* Direktlinks innerhalb einer Ansicht: #/promptlabor/slash-codes */
 function deepTarget(segments) {
-  if (segments[0] === "programme" && segments[1]) return document.getElementById(segments[1]);
   if (segments[0] === "promptlabor" && segments[1] === "slash-codes") return document.getElementById("slashcodes");
   return null;
 }
