@@ -27,12 +27,18 @@ enum Auftrag: String, CaseIterable, Identifiable { case rueckmeldung, glaetten, 
     func anweisung(_ form: Form, _ kuerzel: String?) -> String {
         let fest = "Du hilfst einer Lehrkraft in Deutschland beim Formulieren. Antworte auf Deutsch und gib nur den fertigen Text aus, ohne Einleitung, Überschrift oder Markdown. Erfinde nichts dazu. Nenne niemals eine Note, Punktzahl oder Notenstufe und schlage keine vor."
         switch self {
-        case .rueckmeldung: return fest + " Schreibe eine ermutigende, ehrliche Rückmeldung in 3 bis 5 kurzen Sätzen. Zuerst das Gelungene, dann woran weiter gearbeitet wird, zum Schluss ein konkreter nächster Schritt. Benutze einfache Wörter. " + form.regel(kuerzel)
-        case .glaetten: return fest + " Formuliere die Notiz als sachliche, wertschätzende Bemerkung in 1 bis 3 Sätzen. Beschreibe beobachtbares Verhalten, keine Vermutungen über Ursachen und keine Urteile über die Person. " + form.regel(kuerzel)
+        case .rueckmeldung: return fest + " Schreibe eine freundliche, ehrliche Rückmeldung zum Unterricht in 3 bis 4 kurzen Sätzen. Zuerst das Gelungene, dann woran weiter gearbeitet wird, zum Schluss ein kleiner nächster Schritt dazu. Benutze nur, was in den Stichpunkten steht. Erkläre keine Fachwörter und lobe nichts, was nicht dasteht. Benutze einfache Wörter. " + form.regel(kuerzel)
+        case .glaetten: return fest + " Formuliere die Notiz als sachliche, wertschätzende Bemerkung in 1 bis 3 Sätzen. Beschreibe beobachtbares Verhalten, keine Vermutungen über Ursachen und keine Urteile über die Person. Jeder Stichpunkt kommt genau einmal vor, nichts kommt dazu. " + form.regel(kuerzel)
         case .horizont: return "Du hilfst einer Lehrkraft in Deutschland. Antworte auf Deutsch ohne Markdown. Schreibe zu der Aufgabe einen Erwartungshorizont als nummerierte Liste kurzer Lösungsschritte mit dem erwarteten Ergebnis. Nenne am Ende zwei typische Fehler. Vergib keine Noten."
         }
     }
 }
+extension Auftrag { /// Ein kurzes Vorbild hält auch kleine Modelle bei der Sache.
+    func vorbild(_ f: Form, _ k: String?) -> (String, String)? { let n = k ?? "", du = f == .du, er = f == .er ? "er" : "sie", ihr = f == .er ? "ihm" : "ihr"
+        switch self {
+        case .rueckmeldung: let e = "Gelungen: Terme vereinfachen\nNoch üben: Klammern auflösen\narbeitet konzentriert"; return (e, du ? "\(n), du vereinfachst Terme sicher und arbeitest konzentriert. Beim Auflösen von Klammern passieren dir noch Fehler. Schreibe beim nächsten Mal jeden Zwischenschritt auf. Dann findest du Fehler leichter." : "\(n) vereinfacht Terme sicher und arbeitet konzentriert. Beim Auflösen von Klammern passieren \(ihr) noch Fehler. Als Nächstes schreibt \(er) jeden Zwischenschritt auf, um Fehler leichter zu finden.")
+        case .glaetten: return ("hilft anderen gern, quatscht oft dazwischen, material 2x vergessen", du ? "\(n), du hilfst anderen gern. Im Unterricht sprichst du häufig dazwischen. Dein Material hast du zweimal vergessen." : "\(n) hilft anderen gern. Im Unterricht spricht \(er) häufig dazwischen. Das Material fehlte zweimal.")
+        case .horizont: return nil } } }
 enum Form: String, CaseIterable, Identifiable { case du, sie, er; var id: String { rawValue }; var name: String { ["du": "Du-Form", "sie": "sie", "er": "er"][rawValue]! }
     func regel(_ k: String?) -> String { switch self { case .du: return "Sprich die Person mit „du“ an." + (k.map { " Beginne mit „\($0),“. \($0) ist ein Platzhalter für den Namen, schreibe ihn genau so." } ?? ""); default: return "Schreibe über die Person in der dritten Person mit „\(rawValue)“." + (k.map { " Nenne sie im ersten Satz „\($0)“. \($0) ist ein Platzhalter für den Namen, schreibe ihn genau so." } ?? "") } } }
 
@@ -79,8 +85,8 @@ private final class KeineUmleitung: NSObject, URLSessionTaskDelegate { func urlS
     }
     func ladenStoppen() { ladeAufgabe?.cancel() }
 
-    nonisolated static func schreibe(modell: String, system: String, text: String, jedes: @escaping @MainActor (String) -> Void) async throws -> String {
-        let b: [String: Any] = ["model": modell, "stream": true, "think": false, "keep_alive": "5m", "options": ["temperature": 0.4, "num_ctx": 4096, "num_predict": 900], "messages": [["role": "system", "content": system], ["role": "user", "content": text]]]
+    nonisolated static func schreibe(modell: String, system: String, text: String, vorbild: (String, String)? = nil, jedes: @escaping @MainActor (String) -> Void) async throws -> String {
+        let b: [String: Any] = ["model": modell, "stream": true, "think": false, "keep_alive": "5m", "options": ["temperature": 0.2, "num_ctx": 4096, "num_predict": 900], "messages": [["role": "system", "content": system]] + (vorbild.map { [["role": "user", "content": $0.0], ["role": "assistant", "content": $0.1]] } ?? []) + [["role": "user", "content": text]]]
         let (z, a) = try await netz.bytes(for: sende("api/chat", b)); var r = ""
         guard (a as? HTTPURLResponse)?.statusCode == 200 else { var t = ""; for try await l in z.lines { t += l }; throw Hinweis("Ollama meldet einen Fehler: " + ((try? JSONSerialization.jsonObject(with: Data(t.utf8)) as? [String: Any])?["error"] as? String ?? "unbekannt")) }
         for try await l in z.lines { try Task.checkCancellation(); guard let j = try? JSONSerialization.jsonObject(with: Data(l.utf8)) as? [String: Any] else { continue }; if let e = j["error"] as? String { throw Hinweis(e) }; if let c = (j["message"] as? [String: Any])?["content"] as? String, !c.isEmpty { r += c; let s = r; await jedes(s) } }

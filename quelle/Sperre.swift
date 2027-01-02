@@ -18,7 +18,7 @@ struct Sperre: View { @EnvironmentObject var l: Lager
         Divider(); Button("Sicherung einspielen …") { einspielen() }.buttonStyle(Neben(breit: true)); if !l.fehler.isEmpty { Text(l.fehler).font(.system(size: 12.5)).foregroundStyle(F.rot) }
     }
     @ViewBuilder private var schluessel: some View {
-        kopf("Dein Wiederherstellungsschlüssel", "Er öffnet den Tresor, wenn du das Passwort vergisst. Schreib ihn auf und bewahre ihn getrennt vom Mac auf. Er wird nur jetzt gezeigt.")
+        kopf("Dein Notfallschlüssel", "Er öffnet den Tresor, wenn du das Passwort vergisst. Schreib ihn auf und bewahre ihn getrennt vom Mac auf. Er wird nur jetzt gezeigt.")
         let t = (notschluessel ?? "").split(separator: "-").map(String.init)
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) { ForEach(Array(t.enumerated()), id: \.offset) { x in Text(x.element).font(.system(size: 17, weight: .semibold, design: .monospaced)).foregroundStyle(F.tinte).frame(maxWidth: .infinity).frame(height: 44).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(F.flach)) } }.accessibilityElement().accessibilityLabel(notschluessel ?? "")
         Toggle("Ich habe ihn aufgeschrieben", isOn: $notiert).toggleStyle(.checkbox).font(.system(size: 14)).foregroundStyle(F.tinte)
@@ -36,8 +36,8 @@ struct Sperre: View { @EnvironmentObject var l: Lager
         HStack { Button("Passwort vergessen?") { vergessen = true; pw = "" }; Spacer(); Button("Sicherung einspielen …") { einspielen() } }.buttonStyle(.plain).font(.system(size: 13, weight: .medium)).foregroundStyle(F.blau)
     }
     @ViewBuilder private var retten: some View {
-        kopf("Mit Schlüssel öffnen", "Gib deinen Wiederherstellungsschlüssel ein und leg ein neues Passwort fest.")
-        Beschriftet(t: "Wiederherstellungsschlüssel") { TextField("XXXX-XXXX-…", text: $code).feld() }; Beschriftet(t: "Neues Passwort, mindestens 12 Zeichen") { SecureField("", text: $pw).feld() }
+        kopf("Mit Schlüssel öffnen", "Gib deinen Notfallschlüssel ein und leg ein neues Passwort fest.")
+        Beschriftet(t: "Notfallschlüssel") { TextField("XXXX-XXXX-…", text: $code).feld() }; Beschriftet(t: "Neues Passwort, mindestens 12 Zeichen") { SecureField("", text: $pw).feld() }
         LadeKnopf(titel: "Öffnen und Passwort ändern", breit: true, gesperrt: pw.count < 12 ? "Das neue Passwort braucht mindestens 12 Zeichen." : nil) { try await l.oeffnen(notschluessel: code, neu: pw); aufdrehen(); code = ""; pw = ""; vergessen = false; try? await Task.sleep(nanoseconds: 420_000_000); l.los() }
         Button("Zurück") { vergessen = false }.buttonStyle(Neben(breit: true))
     }

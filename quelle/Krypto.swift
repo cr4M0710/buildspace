@@ -33,7 +33,7 @@ enum Krypto {
     }
     static func passwortSetzen(_ h: inout Huelle, _ dek: SymmetricKey, _ p: String) throws { guard p.count >= 12 else { throw Hinweis("Das Passwort braucht mindestens 12 Zeichen.") }; h.salz = try zufall(16); h.runden = 600_000; h.pw = try zu(roh(dek), ausPasswort(p, h.salz, h.runden), h.id, "pw") }
     static func mitPasswort(_ h: Huelle, _ p: String) throws -> SymmetricKey { guard !p.isEmpty else { throw Hinweis("Gib dein Passwort ein.") }; let k = try ausPasswort(p, h.salz, h.runden); guard let d = try? auf(h.pw, k, h.id, "pw") else { throw Hinweis("Das Passwort stimmt nicht.") }; return SymmetricKey(data: d) }
-    static func mitNotschluessel(_ h: Huelle, _ s: String) throws -> SymmetricKey { guard let d = try? auf(h.rec, ausNotschluessel(s, h.id), h.id, "rec") else { throw Hinweis("Der Wiederherstellungsschlüssel stimmt nicht.") }; return SymmetricKey(data: d) }
+    static func mitNotschluessel(_ h: Huelle, _ s: String) throws -> SymmetricKey { guard let d = try? auf(h.rec, ausNotschluessel(s, h.id), h.id, "rec") else { throw Hinweis("Der Notfallschlüssel stimmt nicht.") }; return SymmetricKey(data: d) }
 
     // Touch ID: privater Schlüssel liegt in der Secure Enclave und gibt nur nach Fingerabdruck ein Ergebnis heraus
     static func verpacke(_ dek: SymmetricKey, fuer p: P256.KeyAgreement.PublicKey, id: String) throws -> (gegen: Data, dek: Data) { let e = P256.KeyAgreement.PrivateKey(); return (e.publicKey.x963Representation, try zu(roh(dek), gemeinsam(e.sharedSecretFromKeyAgreement(with: p), id), id, "touch")) }
