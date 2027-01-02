@@ -1,0 +1,26 @@
+name: Klassentresor bauen
+on:
+  push:
+    branches: [klassentresor-bau]
+permissions:
+  contents: write
+jobs:
+  bauen:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen und prüfen
+        run: |
+          mkdir -p fotos; rm -f fotos/* Klassentresor.zip; A="$RUNNER_TEMP/aus/Klassentresor.app/Contents/MacOS/Klassentresor"
+          { sw_vers; xcrun swift --version 2>&1 | head -2; ./bauen.sh "$RUNNER_TEMP/aus" && "$A" --selbsttest && {
+            brew install ollama >/dev/null 2>&1; (ollama serve >/tmp/ollama.log 2>&1 &); sleep 5; ollama pull qwen3.5:2b >/dev/null 2>&1; ollama list
+            perl -e 'alarm 900; exec @ARGV' "$A" --probelauf "$PWD/fotos" -AppleLanguages "(de)" -AppleLocale de_DE; echo "Ende: $?"; }; } > fotos/protokoll.txt 2>&1 || true
+          tail -80 fotos/protokoll.txt
+      - name: Ablegen
+        if: always()
+        run: |
+          (cd "$RUNNER_TEMP/aus" && test -x Klassentresor.app/Contents/MacOS/Klassentresor && ditto -c -k --keepParent Klassentresor.app "$GITHUB_WORKSPACE/Klassentresor.zip") || true
+          git config user.name "klassentresor-bau"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A . && git commit -qm "Klassentresor: gebaut [still]" && git push -q
